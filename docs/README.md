@@ -2,8 +2,12 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-Hub for three **coupled but isolated** normative trees — see **[SEPARATION.md](SEPARATION.md)** (protocol · practice · SDK). Optional editor hosts live under [`../plugins/`](../plugins/) and are **non-authoritative**.  
+Hub for three **coupled but isolated** normative trees — see **[SEPARATION.md](SEPARATION.md)** (protocol · practice · SDK). **Informative** research lives under [`papers/`](papers/); optional editor hosts under [`../plugins/`](../plugins/) are **non-authoritative**.  
 **What XAIOP is:** [overview/introduction.md](overview/introduction.md).  
+
+> **Research paper:** [**XAIOP: A Cursor-Construction Wire Protocol for Bidirectional True-Streaming Structured Data — Design, Implementation and Evaluation**](papers/xaiop-cursor-construction-wire.md)  
+> English summary · [简体中文全文](papers/xaiop-cursor-construction-wire.zh-CN.md) — start here for the design, implementation and evaluation narrative. *Informative research; the sealed protocol text remains normative.*
+
 **Frozen / sealed** = immutable protocol package versions — [meta/releases.md](meta/releases.md) · [meta/status-and-versioning.md](meta/status-and-versioning.md) (`META-VER`).  
 **Latest tip:** Official product SDKs **Node · Java · Python · Go** `0.16.0` ↔ protocol **0.7.0** Draft (**this tree**; registries still **0.15.1** until publish). Go parity: [sdk/go/ALIGNMENT.md](sdk/go/ALIGNMENT.md) (product golden **60** · core-wire **152**).  
 **Node npm:** last published [`@bylan280/xaiop@0.15.1`](https://www.npmjs.com/package/@bylan280/xaiop) — this tree **0.16.0**. [release-notes-2026-08-27-sdk-0.16.0.md](meta/release-notes-2026-08-27-sdk-0.16.0.md) · [nodejs-npm 0.15.1](meta/release-notes-2026-08-09-nodejs-npm.md).  
@@ -18,6 +22,7 @@ Hub for three **coupled but isolated** normative trees — see **[SEPARATION.md]
 protocol  →  practice  →  sdk  →  meta
                 ↘ archive (target seals; not the live path)
 
+papers/   (informative research; does not define the wire)
 plugins/  (optional hosts; outside this authority chain — see SEPARATION §0)
 ```
 
@@ -28,6 +33,7 @@ plugins/  (optional hosts; outside this authority chain — see SEPARATION §0)
 | **SDK** | [sdk/](sdk/) | Language APIs |
 | **Meta** | [meta/](meta/) | Releases, seal rules, revisions |
 | **Archive** | [archive/](archive/) | Target-sealed snapshots (not live hubs) |
+| **Papers** *(informative)* | [papers/](papers/) | Research manuscripts — **not** the wire |
 | **Plugins** *(non-normative)* | [../plugins/](../plugins/) | Optional editor hosts — **not** the wire |
 
 ---
@@ -64,6 +70,18 @@ Index: [sdk/README.md](sdk/README.md) · catalog: [sdk/behavioral-contract.md](s
 | Java | [sdk/java/](sdk/java/) · **[ALIGNMENT](sdk/java/ALIGNMENT.md)** · [install](sdk/java/README.md#install) | [../xaiop-sdk/java/](../xaiop-sdk/java/) — Maven Central **`io.github.aboutuip:xaiop`** **0.16.0** — protocol **0.7.0** Draft |
 | Python | [sdk/python/](sdk/python/) · **[ALIGNMENT](sdk/python/ALIGNMENT.md)** | [../xaiop-sdk/python/](../xaiop-sdk/python/) — `xaiop` **0.16.0** — protocol **0.7.0** Draft |
 | Go | [sdk/go/](sdk/go/) · **[ALIGNMENT](sdk/go/ALIGNMENT.md)** · [install](sdk/go/README.md#install) | [../xaiop-sdk/go/](../xaiop-sdk/go/) — `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.16.0** — protocol **0.7.0** Draft |
+
+---
+
+## Papers
+
+Index: [papers/README.md](papers/README.md)
+
+Start with the [English summary](papers/xaiop-cursor-construction-wire.md) or the [Simplified Chinese full text](papers/xaiop-cursor-construction-wire.zh-CN.md). The paper is **informative** — it describes, evaluates and contextualizes the wire; it does not define it.
+
+| Paper | Language | Scope |
+| --- | --- | --- |
+| [XAIOP: A Cursor-Construction Wire Protocol for Bidirectional True-Streaming Structured Data — Design, Implementation and Evaluation](papers/xaiop-cursor-construction-wire.md) | English summary · [简体中文全文](papers/xaiop-cursor-construction-wire.zh-CN.md) | Protocol design, implementation, evaluation, addressing cost, WS sessions, truncation recovery, archived LLM experiment |
 
 ---
 

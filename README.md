@@ -32,7 +32,13 @@
   <a href="docs/protocol/syntax.md"><img alt="Protocol docs" src="https://img.shields.io/badge/docs-Protocol-14b8a6?style=flat-square&labelColor=0b1220" /></a>
   <a href="docs/practice/"><img alt="Practice docs" src="https://img.shields.io/badge/docs-Practice-f59e0b?style=flat-square&labelColor=0b1220" /></a>
   <a href="docs/sdk/"><img alt="SDK docs" src="https://img.shields.io/badge/docs-SDK-22c55e?style=flat-square&labelColor=0b1220" /></a>
+  <a href="docs/papers/xaiop-cursor-construction-wire.md"><img alt="Paper" src="https://img.shields.io/badge/docs-Paper-f59e0b?style=flat-square&labelColor=0b1220" /></a>
 </p>
+
+---
+
+> **Paper (2026-08-31):** [**XAIOP: A Cursor-Construction Wire Protocol for Bidirectional True-Streaming Structured Data — Design, Implementation and Evaluation**](docs/papers/xaiop-cursor-construction-wire.md)  
+> English summary · [简体中文全文](docs/papers/xaiop-cursor-construction-wire.zh-CN.md) — protocol design, phase materialization, four-language implementation, five-scheme evaluation, bidirectional WebSocket sessions, truncation recovery, and the archived LLM structured-output experiment. *Informative research; the sealed protocol text remains normative.*
 
 ---
 
@@ -100,6 +106,7 @@ Materializes as:
   - **Java** `io.github.aboutuip:xaiop` **0.16.0** ([Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop)) — [API](docs/sdk/java/) · [install](docs/sdk/java/README.md#install) · [ALIGNMENT](docs/sdk/java/ALIGNMENT.md) · [code](xaiop-sdk/java/)
   - **Python** `xaiop` **0.16.0** — [API](docs/sdk/python/API.md) · [ALIGNMENT](docs/sdk/python/ALIGNMENT.md) · [code](xaiop-sdk/python/) · [demo](demos/python/)
   - **Go** `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.16.0** ([pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.16.0)) — [API](docs/sdk/go/API.md) · [install](docs/sdk/go/README.md#install) · [ALIGNMENT](docs/sdk/go/ALIGNMENT.md) · [code](xaiop-sdk/go/) · [demo](demos/go/)
+- **Papers** — [docs/papers/](docs/papers/) — [XAIOP cursor-construction wire paper](docs/papers/xaiop-cursor-construction-wire.md) (English summary · [简体中文全文](docs/papers/xaiop-cursor-construction-wire.zh-CN.md)) — **informative** research, not the wire
 - **Plugins** — [plugins/](plugins/) — **optional, non-authoritative** editor hosts (not the wire; see [docs/SEPARATION.md](docs/SEPARATION.md) §0). First host: [VS Code / Cursor](plugins/vscode-xaiop/) — presentation / lint UI / live inspect / encode UX only
 - **Preview docs** — same origin as lab: `cd views && npm run dev` → [http://127.0.0.1:5173/docs/](http://127.0.0.1:5173/docs/) (Docsify over `docs/`; shared dark theme)
 - **Lab UI** — [views/](views/) → [http://127.0.0.1:5173/](http://127.0.0.1:5173/) — playground / live stream / API markdown render

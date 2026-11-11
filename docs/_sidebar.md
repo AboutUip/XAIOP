@@ -2,6 +2,10 @@
 * [Introduction](/overview/introduction.md)
 * [Separation](/SEPARATION.md)
 
+* **Papers**
+  * [Index](/papers/README.md)
+  * [XAIOP cursor-construction wire paper](/papers/xaiop-cursor-construction-wire.md)
+
 * **Overview**
   * [design principles](/overview/design-principles.md)
   * [introduction](/overview/introduction.md)

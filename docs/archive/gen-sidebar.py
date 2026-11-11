@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 OUT = DOCS / "_sidebar.md"
 
-SKIP_DIRS = {".vitepress", "node_modules", "metrics", "themes", "vendor"}
+SKIP_DIRS = {".vitepress", "node_modules", "metrics", "themes", "vendor", "media"}
 SKIP_FILES = {"index.html", "_sidebar.md", "_navbar.md", "_404.md", "theme-boot.js"}
 
 SECTION_LABEL = {
@@ -21,6 +21,7 @@ SECTION_LABEL = {
     "practice": "Practice",
     "sdk": "SDK",
     "meta": "Meta",
+    "papers": "Papers",
     "archive": "Archive",
     "terminology": "Terminology",
     "requirements": "Requirements",
@@ -28,9 +29,16 @@ SECTION_LABEL = {
 }
 
 
+TITLE_OVERRIDES = {
+    "xaiop-cursor-construction-wire.md": "XAIOP cursor-construction wire paper",
+}
+
+
 def title_for(name: str) -> str:
     if name == "README.md":
         return "Index"
+    if name in TITLE_OVERRIDES:
+        return TITLE_OVERRIDES[name]
     base = name.replace(".md", "")
     return base.replace("-", " ")
 
@@ -80,6 +88,7 @@ def main() -> None:
         "",
     ]
     for top in [
+        "papers",
         "overview",
         "protocol",
         "practice",

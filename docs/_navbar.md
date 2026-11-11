@@ -1,6 +1,7 @@
 * [English hub](#/README)
 * [中文枢纽](/README.zh-CN.md)
 * [Protocol](/protocol/README.md)
+* [Paper](/papers/xaiop-cursor-construction-wire.md)
 * [Practice](/practice/README.md)
 * [SDK API](/sdk/nodejs/API.md)
 * [Release notes](/meta/release-notes-2026-08-04.md)

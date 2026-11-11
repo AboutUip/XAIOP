@@ -2,8 +2,12 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-**耦合但隔离**的三棵规范树枢纽 — 见 **[SEPARATION.zh-CN.md](SEPARATION.zh-CN.md)**（协议 · 实践 · SDK）。可选编辑器宿主在 [`../plugins/`](../plugins/)，**无规范效力**。  
+**耦合但隔离**的三棵规范树枢纽 — 见 **[SEPARATION.zh-CN.md](SEPARATION.zh-CN.md)**（协议 · 实践 · SDK）。**参考性**研究文稿在 [`papers/`](papers/)；可选编辑器宿主在 [`../plugins/`](../plugins/)，**无规范效力**。  
 **XAIOP 是什么：** [overview/introduction.zh-CN.md](overview/introduction.zh-CN.md)。  
+
+> **论文：** [**XAIOP：面向双向真流式结构化数据传输的游标构造线协议——设计、实现与评估**](papers/xaiop-cursor-construction-wire.zh-CN.md)  
+> 简体中文全文 · [English summary](papers/xaiop-cursor-construction-wire.md) — 从设计、实现到评估的完整叙述，建议先读这里。*参考性研究；规范仍以封存协议文本为准。*
+
 **Frozen / 已封存** = 不可变协议包版本 — [meta/releases.zh-CN.md](meta/releases.zh-CN.md) · [meta/status-and-versioning.zh-CN.md](meta/status-and-versioning.zh-CN.md)（`META-VER`）。  
 **现行 tip：** 官方产品 SDK **Node · Java · Python · Go** `0.16.0` ↔ 协议 **0.7.0** Draft（**本树**；登记处在上架前仍是 **0.15.1**）。Go 对等：[sdk/go/ALIGNMENT.zh-CN.md](sdk/go/ALIGNMENT.zh-CN.md)（产品黄金 **60** · core-wire **152**）。  
 **Node npm：** 上次发布 [`@bylan280/xaiop@0.15.1`](https://www.npmjs.com/package/@bylan280/xaiop) — 本树 **0.16.0**。[release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](meta/release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) · [nodejs-npm 0.15.1](meta/release-notes-2026-08-09-nodejs-npm.zh-CN.md)。  
@@ -18,6 +22,7 @@
 协议 (protocol)  →  practice  →  sdk  →  meta
                      ↘ archive（目标封存，非现行主路径）
 
+papers/   （参考性研究；不定义线格式）
 plugins/  （可选宿主；不在本权威链上 — 见 SEPARATION §0）
 ```
 
@@ -28,6 +33,7 @@ plugins/  （可选宿主；不在本权威链上 — 见 SEPARATION §0）
 | **SDK** | [sdk/](sdk/) | 各语言 API |
 | **元** | [meta/](meta/) | 发行、封存规则、修订 |
 | **封存** | [archive/](archive/) | 目标封存快照（非现行枢纽） |
+| **论文** *（参考性）* | [papers/](papers/) | 研究文稿 — **不是**线定义 |
 | **插件** *（非规范）* | [../plugins/](../plugins/) | 可选编辑器宿主 — **不是**线定义 |
 
 ---
@@ -64,6 +70,18 @@ LLM 发射 / 评测口径已迁入目标封存：[archive/practice-llm-emit-2026
 | Java | [sdk/java/](sdk/java/) · **[ALIGNMENT](sdk/java/ALIGNMENT.zh-CN.md)** · [安装](sdk/java/README.zh-CN.md#安装) | [../xaiop-sdk/java/](../xaiop-sdk/java/) — Maven Central **`io.github.aboutuip:xaiop`** **0.16.0** — 协议 **0.7.0** Draft |
 | Python | [sdk/python/](sdk/python/) · **[ALIGNMENT](sdk/python/ALIGNMENT.zh-CN.md)** | [../xaiop-sdk/python/](../xaiop-sdk/python/) — `xaiop` **0.16.0** — 协议 **0.7.0** Draft |
 | Go | [sdk/go/](sdk/go/) · **[ALIGNMENT](sdk/go/ALIGNMENT.zh-CN.md)** · [安装](sdk/go/README.zh-CN.md#安装) | [../xaiop-sdk/go/](../xaiop-sdk/go/) — `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.16.0** — 协议 **0.7.0** Draft |
+
+---
+
+## 论文
+
+索引：[papers/README.zh-CN.md](papers/README.zh-CN.md)
+
+建议从 [简体中文全文](papers/xaiop-cursor-construction-wire.zh-CN.md) 或 [English summary](papers/xaiop-cursor-construction-wire.md) 开始。论文是**参考性**研究——它描述、评估并定位协议，但不定义协议。
+
+| 论文 | 语言 | 范围 |
+| --- | --- | --- |
+| [XAIOP：面向双向真流式结构化数据传输的游标构造线协议——设计、实现与评估](papers/xaiop-cursor-construction-wire.zh-CN.md) | 简体中文全文 · [English summary](papers/xaiop-cursor-construction-wire.md) | 协议设计与实现、评估、寻址与修订成本、WS 会话、截断恢复、封存 LLM 实验 |
 
 ---
 

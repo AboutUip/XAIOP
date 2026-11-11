@@ -32,7 +32,13 @@
   <a href="docs/protocol/syntax.zh-CN.md"><img alt="协议文档" src="https://img.shields.io/badge/docs-%E5%8D%8F%E8%AE%AE-14b8a6?style=flat-square&labelColor=0b1220" /></a>
   <a href="docs/practice/"><img alt="实践文档" src="https://img.shields.io/badge/docs-%E5%AE%9E%E8%B7%B5-f59e0b?style=flat-square&labelColor=0b1220" /></a>
   <a href="docs/sdk/"><img alt="SDK 文档" src="https://img.shields.io/badge/docs-SDK-22c55e?style=flat-square&labelColor=0b1220" /></a>
+  <a href="docs/papers/xaiop-cursor-construction-wire.zh-CN.md"><img alt="论文" src="https://img.shields.io/badge/docs-%E8%AE%BA%E6%96%87-f59e0b?style=flat-square&labelColor=0b1220" /></a>
 </p>
+
+---
+
+> **论文（2026-08-31）：** [**XAIOP：面向双向真流式结构化数据传输的游标构造线协议——设计、实现与评估**](docs/papers/xaiop-cursor-construction-wire.zh-CN.md)  
+> 简体中文全文 · [English summary](docs/papers/xaiop-cursor-construction-wire.md) — 协议设计、相位物化、四语言实现、五方案评估、WebSocket 双向会话、截断恢复与封存的 LLM 结构化输出实验。*参考性研究；规范仍以封存协议文本为准。*
 
 ---
 
@@ -100,6 +106,7 @@ name:alice
   - **Java** `io.github.aboutuip:xaiop` **0.16.0**（[Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop)）— [API](docs/sdk/java/) · [安装](docs/sdk/java/README.zh-CN.md#安装) · [ALIGNMENT](docs/sdk/java/ALIGNMENT.zh-CN.md) · [代码](xaiop-sdk/java/)
   - **Python** `xaiop` **0.16.0** — [API](docs/sdk/python/API.zh-CN.md) · [ALIGNMENT](docs/sdk/python/ALIGNMENT.zh-CN.md) · [代码](xaiop-sdk/python/) · [演示](demos/python/)
   - **Go** `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.16.0**（[pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.16.0)）— [API](docs/sdk/go/API.zh-CN.md) · [安装](docs/sdk/go/README.zh-CN.md#安装) · [ALIGNMENT](docs/sdk/go/ALIGNMENT.zh-CN.md) · [代码](xaiop-sdk/go/) · [演示](demos/go/)
+- **论文** — [docs/papers/](docs/papers/) — [XAIOP 游标构造线论文](docs/papers/xaiop-cursor-construction-wire.zh-CN.md)（简体中文全文 · [English summary](docs/papers/xaiop-cursor-construction-wire.md)）— **参考性**研究，不是线定义
 - **插件** — [plugins/](plugins/) — **可选、非权威**编辑器宿主（不是线定义；见 [docs/SEPARATION.zh-CN.md](docs/SEPARATION.zh-CN.md) §0）。首个宿主：[VS Code / Cursor](plugins/vscode-xaiop/) — 仅呈现 / lint UI / 实时查阅 / encode UX
 - **文档预览** — 与实验 UI 同站：`cd views && npm run dev` → [http://127.0.0.1:5173/docs/](http://127.0.0.1:5173/docs/)（Docsify 读 `docs/`；深色主题与 Lab 共用）
 - **实验 UI** — [views/](views/) → [http://127.0.0.1:5173/](http://127.0.0.1:5173/) — playground / 直播流 / API 正文渲染
