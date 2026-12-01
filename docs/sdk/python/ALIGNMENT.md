@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Document | Living parity matrix (Python official port) |
-| Python package | `xaiop` **0.16.0** |
-| Node package | `@bylan280/xaiop` **0.16.0** this tree (last npm **0.15.1**) |
-| Protocol wire | **0.7.0** Draft (`PROTOCOL_VERSION`) |
+| Python package | `xaiop` **0.17.0** |
+| Node package | `@xuan0104/xaiop` **0.17.0** this tree (last npm **0.15.1**) |
+| Protocol wire | **0.7.0** Frozen (`PROTOCOL_VERSION`) |
 | Normative | **No** — product parity inventory (not protocol conformance alone) |
 | Authority | Node reference + [../behavioral-contract.md](../behavioral-contract.md) |
 
@@ -23,9 +23,9 @@ This document is the **definitive parity matrix** for the Python official port a
 
 | Stack | Package | SDK | Protocol | Status |
 | --- | --- | --- | --- | --- |
-| Node.js (primary) | `@bylan280/xaiop` | **0.16.0** | **0.7.0** Draft | Reference |
-| Java (official) | `io.github.aboutuip:xaiop` | **0.16.0** | **0.7.0** Draft | Aligned |
-| Python (official port) | `xaiop` | **0.16.0** | **0.7.0** Draft | Aligned |
+| Node.js (primary) | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | Reference |
+| Java (official) | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
+| Python (official port) | `xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
 
 ---
 
@@ -40,6 +40,7 @@ This document is the **definitive parity matrix** for the Python official port a
 | Merge / inject (`overwrite` / `keep`) | ✅ | ✅ | Offline only — not streaming Diff |
 | Engine store (`XaiopEngine`) | ✅ | ✅ | Sync-first |
 | Live parse (`LiveParser`) | ✅ | ✅ | `feed_text` / `feed_line` |
+| Byte scan (`XaiopByteParser` / `XaiopSink`) | ✅ | ✅ | Same event sequences as Node §3.4. `on_cancel` / `on_recover` / `on_event`. Joint fixture `conformance/byte-parse/cases.json` |
 | `&` delete | ✅ | ✅ | Protocol **0.6.0** + cover tombstones |
 | `#` annotation ignore (parse) | ✅ | ✅ | Protocol **0.6.0** |
 | Checkpoint Diff (`.` phase / window-merge) | ✅ | ✅ | Default `mergeChunkWindow=true` |
@@ -72,6 +73,7 @@ Legend: ✅ = present and aligned at observable-semantics level.
 | `parseSync` / `encodeSync` | `parse_sync` / `encode_sync` |
 | `encode` / `encodeAsync` | **none** (sync-first; same as no `parse_async`) |
 | `LiveXaiopParser` | `LiveParser` (`feed_text` / `feed_line`) |
+| `XaiopByteParser` / `XaiopSink` | `XaiopByteParser` / `XaiopSink` (`symbol_keys`, `demux_control`; `on_text` / `on_commit`) |
 | `materializeSnapshot` | `materialize` / `materialize_snapshot` |
 | Annotation Span keep (`undefined`) | `AnnotationSpan.KEEP` |
 | `for await (chunks())` | sync iterator `chunks()` / `chunks_of` |
@@ -91,6 +93,7 @@ Legend: ✅ = present and aligned at observable-semantics level.
 | --- | --- |
 | `xaiop` facade | `xaiop` (`__init__.py` re-exports) |
 | `core/parse.ts` | `xaiop.parse` · `LiveParser` |
+| `core/byte-parse.ts` | `xaiop.byte_parse` · `XaiopByteParser` · `XaiopSink` |
 | `core/encode.ts` | `xaiop.encode` |
 | `core/merge.ts` | `xaiop.merge` |
 | `core/engine.ts` | `xaiop.engine` |

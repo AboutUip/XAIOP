@@ -5,9 +5,9 @@
 | 字段 | 值 |
 | --- | --- |
 | 文档 | 官方 Python 端口对等矩阵（持续维护） |
-| Python 包 | `xaiop` **0.16.0** |
-| Node 包 | `@bylan280/xaiop` **0.16.0** 本树（上次 npm **0.15.1**） |
-| 线文协议 | **0.7.0** Draft（`PROTOCOL_VERSION`） |
+| Python 包 | `xaiop` **0.17.0** |
+| Node 包 | `@xuan0104/xaiop` **0.17.0** 本树（上次 npm **0.15.1**） |
+| 线文协议 | **0.7.0** Frozen（`PROTOCOL_VERSION`） |
 | 是否规范正文 | **否** — 产品可观察语义清单（≠ 仅协议符合） |
 | 权威来源 | Node 参考实现 + [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（若无则见英版） |
 
@@ -23,9 +23,9 @@
 
 | 栈 | 包 | SDK | 协议 | 状态 |
 | --- | --- | --- | --- | --- |
-| Node.js（主） | `@bylan280/xaiop` | **0.16.0** | **0.7.0** Draft | 参考 |
-| Java（官方） | `io.github.aboutuip:xaiop` | **0.16.0** | **0.7.0** Draft | 已对齐 |
-| Python（官方端口） | `xaiop` | **0.16.0** | **0.7.0** Draft | 已对齐 |
+| Node.js（主） | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | 参考 |
+| Java（官方） | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
+| Python（官方端口） | `xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
 
 ---
 
@@ -65,6 +65,7 @@
 | `parseSync` / `encodeSync` | `parse_sync` / `encode_sync` |
 | `encode` / `encodeAsync` | **无**（同步优先；与没有 `parse_async` 相同） |
 | `LiveXaiopParser` | `LiveParser` |
+| `XaiopByteParser` / `XaiopSink` | `XaiopByteParser` / `XaiopSink`（`symbol_keys`、`demux_control`、`recover`；`on_text` / `on_commit` / `on_cancel` / `on_recover` / `on_event`） |
 | Annotation Span keep（`undefined`） | `AnnotationSpan.KEEP` |
 | `for await (chunks())` | 同步迭代 `chunks()` |
 | `jumpTo` / `viewRange` / `getAfter` | `jump_to` / `view_range` / `get_after` |
@@ -89,6 +90,7 @@
 | `hash.annotation.test.js` | `test_hash_annotation.py` |
 | `encode.stability.test.js` | `test_encode_stability.py` |
 | `stream.consistency.test.js` | `test_stream_consistency.py` |
+| `byte-parse.test.js` | `test_byte_parse.py`（联合语料 `conformance/byte-parse/cases.json`） |
 | `checkpoint.buffer-compact*` / window | `test_checkpoint_compact.py` · `test_checkpoint_window.py` |
 | `control.resume` / coverage | `test_control_resume.py` · `test_control_coverage.py` |
 | compat 线文矩阵 | `test_compat_fixes.py` |
@@ -141,7 +143,7 @@ Python↔Go `core-wire` 仍为协议 STRICT 轨，**不能**代替 Node 产品 g
 
 ## 8. 行为契约 §8 checklist
 
-与英版相同，各项均已勾选。包版本 **0.16.0** 与 Node **0.16.0** 发行对等（无 browser）。
+与英版相同，各项均已勾选。包版本 **0.17.0** 与 Node **0.17.0** 发行对等（无 browser）。
 
 ---
 

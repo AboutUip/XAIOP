@@ -43,8 +43,9 @@ Product framing: [../../practice/streaming-transport.md](../../practice/streamin
 3. Transport framing ≠ Label framing — decode bytes, then line-buffer.  
 4. Do not treat compatibility mode as protocol compliance.  
 5. **Live vs inject.** Cursor ops (`@path`, `:value` append) run on the tree so far: `LiveXaiopParser` / stream / `parse(encode(stored) + patch)`. `injectXaiop` / `mergeToJson` parse the overlay **alone** then JSON-merge (arrays replace as a whole). Do not send `@…` + `:n` patches to inject.  
-6. **Encode trailing `\n` vs `feedLine`.** Empty Content line is a syntax error. `encode` ends with `\n`; `parseSync` / `feedText` drop the trailing empty. Do not `split("\n")` encode output into `feedLine`. `feedLine` remains the per-line primitive.  
+6. **Encode trailing `\n` vs `feedLine`.** Empty Content line is a syntax error. `encode` ends with `\n`; `parseSync` / `feedText` drop the trailing empty. Do not `split("\n")` encode output into `feedLine`. `feedLine` remains the per-line primitive.
 7. **Encode is not `JSON.stringify`.** Keys must be legal Labels (`:` / empty / whitespace / trailing `-` / operators in the body still fail). `symbolKeys` only escapes a **leading** line-class character. String values: physical CR/LF become `\n` / `\r`; leading U+0020 still refused. Constrain keys on **JSON → encode**; parse the other way is ordinary JSON. This is not NG6 (anonymous-array evolution).
+8. **Byte scan vs phase.** `XaiopByteParser` emits content events before newline; structure still commits at newline. `DotCheckpointEngine` snapshots still commit at `.`. A `content-text` event is not a phase snapshot. `recover: "structure"` drops a line or skips a balanced region. `recover: "guess"` rewrites the line from its error class. Both default off, and the resulting tree is not strict `parseSync`.
 
 Practice (model · transport): [../../practice/](../../practice/).  
 Stack-specific: [../nodejs/notes/](../nodejs/notes/).  

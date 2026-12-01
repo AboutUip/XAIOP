@@ -6,9 +6,9 @@
 | --- | --- |
 | Document ID | `SDK-NODE-NOTE-STREAM` |
 | Status | Informative |
-| Last updated | 2026-08-05 |
+| Last updated | 2026-12-02 |
 | Normative | **No** — Node SDK behavior |
-| Code | `xaiop-sdk/nodejs/src/stream/` |
+| Code | `xaiop-sdk/nodejs/src/stream/` · byte scan `src/core/byte-parse.ts` |
 | Package | `xaiop` **0.7.0+** (protocol wire **0.6.0**; buffer compact **0.15.0+**; `@` cumulative Diff / optional `onChunk` **0.14.3+**; Diff isolation **0.14.2+**; Control Root / `meta.logSeq` **0.14.1+**) |
 
 **Protocol baseline (read first):**  
@@ -26,6 +26,17 @@ This note covers **only** the Node.js JSON-facing stream path. It does not chang
 | Final document (`done` / completed snapshot) | **Robust** — matches one-shot `parseSync` under tested framings |
 | Mid-stream JSON Diff | **Phase-based** (`.` checkpoints), not Block-by-Block as `PROT-STREAM` §5 literally suggests |
 | Main risk | Semantic misuse (phase Diff ≠ cumulative Snapshot) — not random byte loss when lines are LF/CRLF |
+| Content before newline | **A separate API**: `XaiopByteParser` ([API §3.4](../API.md#34-xaiopbyteparser--xaiopsink)). It does not change the phase commits below |
+
+---
+
+## 1b. Byte scan (separate from the phase path on this page)
+
+`DotCheckpointEngine` still commits a phase at a complete `.` line. `XaiopByteParser` is the consumer scanner: structure lines commit at the physical newline, and content after the first colon can arrive as `content-text` before that newline. `addressable` feeds each finished line to the existing `LiveXaiopParser`; the final tree matches `parseSync`. `walk` has no tree and rejects `= @ ! ? &` at line start.
+
+Inside one `push`, one open value produces one `content-text`. If the transport flushes only whole lines, that observation collapses to a single delivery at newline. A phase snapshot still waits for `.`.
+
+Joint fixture: `xaiop-sdk/conformance/byte-parse/cases.json` (91 cases, including recovery boundaries). The four languages share the event sequence. The sink uses `onCancel` / `onRecover` for a retracted path and `onEvent` for the full event list. `recover` defaults off. `structure` drops a non-structural bad line, and a failed enter balances forward to `.` or the matching `<`. `guess` rewrites the line from its error class and does not stop. With either recovery on, the final tree is not strict `parseSync`.
 
 ---
 

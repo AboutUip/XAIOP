@@ -6,9 +6,9 @@
 | --- | --- |
 | 文档 ID | `SDK-NODE-NOTE-STREAM` |
 | 状态 | 信息性 |
-| 最近更新 | 2026-08-05 |
+| 最近更新 | 2026-12-02 |
 | 规范性 | **否** — Node SDK 行为 |
-| 代码 | `xaiop-sdk/nodejs/src/stream/` |
+| 代码 | `xaiop-sdk/nodejs/src/stream/` · 字节扫描 `src/core/byte-parse.ts` |
 | 包 | `xaiop` **0.7.0+**（协议线 **0.6.0**；buffer compact **0.15.0+**；`@` 累积 Diff / 可选 `onChunk` **0.14.3+**；Diff 隔离 **0.14.2+**；控制根 / `meta.logSeq` **0.14.1+**） |
 
 **协议基线（先读）：**  
@@ -26,6 +26,17 @@
 | 终态文档（`done` / 完成后 snapshot） | **稳健** — 与一次性 `parseSync` 在已测分帧下对齐 |
 | 中途 JSON Diff | **按 `.` 相位**，不是 `PROT-STREAM` §5 字面的按 Block |
 | 主要风险 | 语义误用（相位 Diff ≠ 累积 Snapshot）— 不是 LF/CRLF 下行扫描随机丢字节 |
+| 换行前的正文 | **另一条 API**：`XaiopByteParser`（[API §3.4](../API.zh-CN.md#34-xaiopbyteparser--xaiopsink)）。不改变下面的相位提交 |
+
+---
+
+## 1b. 字节扫描（与本页的相位路径分开）
+
+`DotCheckpointEngine` 仍在完整 `.` 行提交相位。`XaiopByteParser` 是消费端扫描器：结构行在物理换行提交，第一个冒号之后的正文可以在换行之前以 `content-text` 交付。`addressable` 把写完的行交给现有 `LiveXaiopParser`，终树与 `parseSync` 一致。`walk` 没有树，并在行首拒绝 `= @ ! ? &`。
+
+同一次 `push` 里，同一条未结束正文只发一条 `content-text`。传输若只按整行 flush，观察上会退化成换行时一次交付。相位快照仍然要等 `.`。
+
+联合语料：`xaiop-sdk/conformance/byte-parse/cases.json`（当前 91 条，含恢复边界）。四语言事件序列相同。Sink 用 `onCancel` / `onRecover` 接住作废，用 `onEvent` 看全部事件。`recover` 默认关闭。`structure` 丢掉非层级错误行，进入失败则配平到 `.` 或对应 `<`。`guess` 按错误类别改写该行，解析不因这一行停下。打开任一恢复后，终树不再等于严格 `parseSync`。
 
 ---
 

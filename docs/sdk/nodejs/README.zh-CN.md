@@ -4,10 +4,10 @@
 
 | 字段 | 值 |
 | --- | --- |
-| 包名 | `@bylan280/xaiop`（npm） |
-| SDK | **0.16.0**（TypeScript） |
-| 协议包 | **0.7.0** Draft |
-| 运行时 | Node.js ≥ 18（默认入口）；浏览器 → `@bylan280/xaiop/browser` |
+| 包名 | `@xuan0104/xaiop`（npm） |
+| SDK | **0.17.0**（TypeScript） |
+| 协议包 | **0.7.0** Frozen |
+| 运行时 | Node.js ≥ 18（默认入口）；浏览器 → `@xuan0104/xaiop/browser` |
 | 代码 | [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/)（`src/` → `dist/`） |
 
 **完整 API：** [API.zh-CN.md](API.zh-CN.md)
@@ -15,9 +15,9 @@
 **入口：**
 
 ```js
-import { parseSync, XaiopWs } from "@bylan280/xaiop";                 // Node 全表面
-import { parseSync, XaiopBrowserWs } from "@bylan280/xaiop/browser"; // 浏览器客户端
-import { parseSync, encodeSync } from "@bylan280/xaiop/core";        // 同构核心
+import { parseSync, XaiopWs } from "@xuan0104/xaiop";                 // Node 全表面
+import { parseSync, XaiopBrowserWs } from "@xuan0104/xaiop/browser"; // 浏览器客户端
+import { parseSync, encodeSync } from "@xuan0104/xaiop/core";        // 同构核心
 ```
 
 **协议包：** [../../protocol/](../../protocol/) · [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)  
@@ -29,10 +29,10 @@ import { parseSync, encodeSync } from "@bylan280/xaiop/core";        // 同构�
 
 ## 安装
 
-上次 npm 发布是 **0.15.1**。本树为 **0.16.0**（登记处 `npm install` 在本切上架前仍解析到 0.15.1）。
+旧 npm 作用域 `@bylan280/xaiop` 停在 **0.15.1**。本树是 **`@xuan0104/xaiop` 0.17.0**。
 
 ```bash
-npm install @bylan280/xaiop
+npm install @xuan0104/xaiop
 ```
 
 从源码：

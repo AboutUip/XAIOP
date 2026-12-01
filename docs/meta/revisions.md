@@ -22,7 +22,7 @@ English text is authoritative; Chinese mirrors track the same entries.
 
 ## 2. Package history
 
-### 0.7.0 — Draft (in progress)
+### 0.7.0 — 2026-11-20 (Frozen)
 
 **Kind:** Additive / breaking normative (Content string escapes) plus additive dialect (Label escape / symbol-key mode).
 
@@ -36,9 +36,9 @@ English text is authoritative; Chinese mirrors track the same entries.
 | --- | --- |
 | `PROT-CONTENT` §4 | Semantic newlines; escape alphabet |
 | `PROT-SYNTAX` §1.8 / §3 | Physical vs semantic multiline |
-| `PROT-NOTE-LABEL-ESC` | Draft note [protocol/notes/label-escape.md](../protocol/notes/label-escape.md) |
+| `PROT-NOTE-LABEL-ESC` | Sealed with the package [protocol/notes/label-escape.md](../protocol/notes/label-escape.md) |
 | `PROT-HIER` §9 / §12.5 | `?` element select; bare `&` deletes the current array element |
-| Node.js / Java / Python / Go SDK | Product **0.16.0**: Content unescape/escape; `symbolKeys`; `?` / bare `&`; `LINE_KIND.SELECT` |
+| Node.js / Java / Python / Go SDK | Product **0.16.0**: Content unescape/escape; `symbolKeys`; `?` / bare `&`; `LINE_KIND.SELECT`. Product **0.17.0** (2026-12-02) adds consumer byte scan on this same Frozen wire and does not change the protocol package |
 
 ---
 

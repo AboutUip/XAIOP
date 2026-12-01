@@ -58,11 +58,11 @@ Every specification document **MUST** declare exactly one status:
 | **Repository default branch** | **MAY** contain Draft work for a *future* package version, editorial mirrors, SDK code, and practice docs |
 | **Claiming conformance** | Implementations **MUST** name the sealed protocol package version (e.g. `0.5.0`), **not** “latest Frozen” without a number |
 
-### 3.2 Working-tree tip for package 0.7.0
+### 3.2 Sealed package 0.7.0 in this repository
 
-Protocol wire documents that declare **Version `0.7.0`** and **Status `Draft`** constitute the **0.7.0** working package in this repository snapshot. Sealed **0.6.0** remains citable and immutable.
+Protocol wire documents that declare **Version `0.7.0`** and **Status `Frozen`** constitute sealed protocol package **0.7.0** (locked 2026-11-20). Sealed **0.6.0** remains citable and immutable.
 
-If editors open **0.6.0** (or any newer package) as Draft, those Draft documents **MUST** use the new version number in headers. Sealed **0.5.0** headers **MUST NOT** be used for Draft text.
+If editors open a newer package as Draft, those Draft documents **MUST** use the new version number in headers (**0.8.0** or higher). Sealed **0.7.0** headers **MUST NOT** be used for Draft text.
 
 ---
 
@@ -85,7 +85,7 @@ If editors open **0.6.0** (or any newer package) as Draft, those Draft documents
 
 | Protocol package | Status | Notes |
 | --- | --- | --- |
-| `0.7.0` | **Draft** | Working wire in this tree: Content `\n`/`\r`/`\\` (always on) + Label U+001F dialect |
+| `0.7.0` | **Frozen** | Locked 2026-11-20: Content `\n`/`\r`/`\\` (always on) + Label U+001F dialect |
 | `0.6.0` | **Frozen** | Prior sealed wire (`#` custom annotation transmission) |
 | `0.5.0` | **Frozen** (historical) | `&path` delete; do not rewrite; cite by version |
 | `0.4.0` | **Frozen** (historical) | Prior sealed package; do not rewrite; cite by version |

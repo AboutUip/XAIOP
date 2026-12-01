@@ -1,27 +1,27 @@
-# @bylan280/xaiop
+# @xuan0104/xaiop
 
-Official Node.js SDK for XAIOP protocol **0.7.0** (Draft). Package **0.16.0** — TypeScript; entries `@bylan280/xaiop` · `@bylan280/xaiop/browser` · `@bylan280/xaiop/core`.
+Official Node.js SDK for XAIOP protocol **0.7.0** (Frozen). Package **0.17.0** — TypeScript; entries `@xuan0104/xaiop` · `@xuan0104/xaiop/browser` · `@xuan0104/xaiop/core`.
 
 **Docs (repo):** [API](https://github.com/AboutUip/XAIOP/blob/main/docs/sdk/nodejs/API.md) · [Notes](https://github.com/AboutUip/XAIOP/tree/main/docs/sdk/nodejs/notes) · [Behavioral contract](https://github.com/AboutUip/XAIOP/blob/main/docs/sdk/behavioral-contract.md) · [Protocol](https://github.com/AboutUip/XAIOP/tree/main/docs/protocol)
 
 ## Install
 
 ```bash
-npm install @bylan280/xaiop
+npm install @xuan0104/xaiop
 ```
 
 Node.js ≥ 18.
 
 ```js
-import { parseSync, XaiopWs } from "@bylan280/xaiop";                 // Node (default)
-import { parseSync, XaiopBrowserWs } from "@bylan280/xaiop/browser"; // browser client subset
-import { parseSync } from "@bylan280/xaiop/core";                    // isomorphic wire core
+import { parseSync, XaiopWs } from "@xuan0104/xaiop";                 // Node (default)
+import { parseSync, XaiopBrowserWs } from "@xuan0104/xaiop/browser"; // browser client subset
+import { parseSync } from "@xuan0104/xaiop/core";                    // isomorphic wire core
 ```
 
 ## Quick start
 
 ```js
-import { XaiopEngine, XaiopFragment } from "@bylan280/xaiop";
+import { XaiopEngine, XaiopFragment } from "@xuan0104/xaiop";
 
 const engine = new XaiopEngine();
 const id = await engine.upload(`>

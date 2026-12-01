@@ -28,4 +28,4 @@ Get-Content ../../docs/examples/complex.xaiop | node demo.js
 
 Interactive mode: paste lines, then type `END` alone to finish.
 
-Uses `XaiopEngine` from `xaiop-sdk/nodejs/dist` (`upload` → `get`). Published consumers: `npm install @bylan280/xaiop`.
+Uses `XaiopEngine` from `xaiop-sdk/nodejs/dist` (`upload` → `get`). Published consumers: `npm install @xuan0104/xaiop`.

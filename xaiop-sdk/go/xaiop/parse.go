@@ -3,6 +3,7 @@ package xaiop
 import (
 	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -1428,6 +1429,179 @@ func (p *parser) cursorRestoreLines() ([]string, error) {
 	return lines, nil
 }
 
+// CursorInfo is one live cursor. Length is the array length, or -1.
+type CursorInfo struct {
+	Path   []any
+	Kind   string
+	Length int
+}
+
+// cursorInfos walks every broadcast cursor. Fuzzy frames often omit viaKey;
+// the child is found on its parent by identity.
+func (p *parser) cursorInfos() ([]CursorInfo, error) {
+	stacks := p.broadcastStacks
+	if len(stacks) == 0 {
+		stacks = [][]frame{p.stack}
+	}
+	if len(stacks) == 1 && len(stacks[0]) == 0 {
+		return []CursorInfo{{Path: []any{}, Kind: "none", Length: -1}}, nil
+	}
+	out := make([]CursorInfo, 0, len(stacks))
+	for _, st := range stacks {
+		info, err := p.cursorInfo(st)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, info)
+	}
+	return out, nil
+}
+
+func (p *parser) cursorInfo(frames []frame) (CursorInfo, error) {
+	if len(frames) == 0 {
+		return CursorInfo{Path: []any{}, Kind: "none", Length: -1}, nil
+	}
+	path := make([]any, 0, len(frames))
+	for i := 1; i < len(frames); i++ {
+		parent := frames[i-1]
+		child := frames[i]
+		if parent.kind == kindArray {
+			elems, ok := frameElems(parent)
+			idx := child.viaIndex
+			if ok && idx >= 0 && idx < len(elems) && slotMatches(child, elems[idx]) {
+				path = append(path, idx)
+				continue
+			}
+			idx = -1
+			if ok && child.kind != kindScalar {
+				for j, el := range elems {
+					if sameCursorValue(el, child.value) {
+						idx = j
+						break
+					}
+				}
+			}
+			if idx < 0 {
+				return CursorInfo{}, p.syntax("cursor path lost")
+			}
+			path = append(path, idx)
+			continue
+		}
+		obj, ok := frameObject(parent)
+		key := child.viaKey
+		if ok && key != "" {
+			if v, exists := obj[key]; exists && slotMatches(child, v) {
+				path = append(path, key)
+				continue
+			}
+		}
+		key = ""
+		if ok {
+			for k, v := range obj {
+				if sameCursorValue(v, child.value) {
+					key = k
+					break
+				}
+			}
+		}
+		if key == "" {
+			return CursorInfo{}, p.syntax("cursor path lost")
+		}
+		path = append(path, key)
+	}
+	top := frames[len(frames)-1]
+	length := -1
+	if top.kind == kindArray {
+		if elems, ok := frameElems(top); ok {
+			length = len(elems)
+		}
+	}
+	return CursorInfo{Path: path, Kind: string(top.kind), Length: length}, nil
+}
+
+func frameElems(fr frame) ([]any, bool) {
+	if fr.arr != nil {
+		return *fr.arr, true
+	}
+	switch v := fr.value.(type) {
+	case *[]any:
+		if v == nil {
+			return nil, false
+		}
+		return *v, true
+	case []any:
+		return v, true
+	default:
+		return nil, false
+	}
+}
+
+func frameObject(fr frame) (map[string]any, bool) {
+	if fr.obj != nil {
+		return fr.obj, true
+	}
+	obj, ok := fr.value.(map[string]any)
+	return obj, ok
+}
+
+// slotMatches reports whether a cursor frame still occupies this parent slot.
+// Named arrays are stored as a slice header in the parent and a pointer on the
+// frame; appends update the pointer first, so the header can lag behind.
+func slotMatches(child frame, stored any) bool {
+	if sameCursorValue(stored, child.value) {
+		return true
+	}
+	if child.kind != kindArray {
+		return false
+	}
+	switch stored.(type) {
+	case []any, *[]any:
+		return true
+	default:
+		return false
+	}
+}
+
+func sameCursorValue(a, b any) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	if as, aok := unwrapCursorSlice(a); aok {
+		bs, bok := unwrapCursorSlice(b)
+		if !bok {
+			return false
+		}
+		return reflect.ValueOf(as).Pointer() == reflect.ValueOf(bs).Pointer()
+	}
+	va, vb := reflect.ValueOf(a), reflect.ValueOf(b)
+	if !va.IsValid() || !vb.IsValid() || va.Kind() != vb.Kind() {
+		return false
+	}
+	switch va.Kind() {
+	case reflect.Map, reflect.Slice, reflect.Pointer, reflect.Chan, reflect.Func, reflect.UnsafePointer:
+		if va.IsNil() || vb.IsNil() {
+			return va.IsNil() && vb.IsNil()
+		}
+		return va.Pointer() == vb.Pointer()
+	default:
+		return reflect.DeepEqual(a, b)
+	}
+}
+
+func unwrapCursorSlice(v any) ([]any, bool) {
+	switch t := v.(type) {
+	case []any:
+		return t, true
+	case *[]any:
+		if t == nil {
+			return nil, true
+		}
+		return *t, true
+	default:
+		return nil, false
+	}
+}
+
 func splitLines(source string) []string {
 	if len(source) == 0 {
 		return nil
@@ -1832,10 +2006,11 @@ func collectPathMatches(
 	startKey := segments[0]
 	if matched != nil {
 		*out = append(*out, matched)
-		for key, child := range obj {
+		for _, key := range sortedMapKeys(obj) {
 			if key == startKey {
 				continue
 			}
+			child := obj[key]
 			if child == nil {
 				continue
 			}
@@ -1853,7 +2028,8 @@ func collectPathMatches(
 		return
 	}
 
-	for _, child := range obj {
+	for _, key := range sortedMapKeys(obj) {
+		child := obj[key]
 		if child == nil {
 			continue
 		}
@@ -1868,6 +2044,15 @@ func collectPathMatches(
 		}
 		collectPathMatches(child, kind, segments, out, append(trail, fr))
 	}
+}
+
+func sortedMapKeys(obj map[string]any) []string {
+	keys := make([]string, 0, len(obj))
+	for key := range obj {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func fuzzyFind(node any, segments []string, trail []frame, allowArrayCreateSuffix bool) []frame {

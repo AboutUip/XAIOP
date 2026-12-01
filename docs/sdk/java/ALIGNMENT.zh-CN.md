@@ -5,9 +5,9 @@
 | 字段 | 值 |
 | --- | --- |
 | 文档 | 现行对等矩阵（Java 官方移植） |
-| Java 产物 | `io.github.aboutuip:xaiop` **0.16.0** 本树（Central 上仍是 **0.15.1**；包名 `io.xaiop.*`） |
-| Node 包 | `@bylan280/xaiop` **0.16.0** 本树（上次 npm **0.15.1**） |
-| 协议线格式 | **0.7.0** Draft（`Xaiop.PROTOCOL_VERSION`） |
+| Java 产物 | `io.github.aboutuip:xaiop` **0.17.0** 本树（Central 尚无该产物；包名 `io.xaiop.*`） |
+| Node 包 | `@xuan0104/xaiop` **0.17.0** 本树（上次 npm **0.15.1**） |
+| 协议线格式 | **0.7.0** Frozen（`Xaiop.PROTOCOL_VERSION`） |
 | 规范性 | **否** — 产品对等清单（非协议符合性） |
 | 权威来源 | Node 参考实现 + [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) |
 
@@ -22,9 +22,9 @@
 
 | 技术栈 | 包 / 产物 | SDK | 协议 | 状态 |
 | --- | --- | --- | --- | --- |
-| Node.js（主实现） | `xaiop` | **0.16.0** | **0.7.0** Draft | 参考 |
-| Java（官方移植） | `io.github.aboutuip:xaiop` | **0.16.0** | **0.7.0** Draft | 已对齐 |
-| Python（官方移植） | `xaiop` | **0.16.0** | **0.7.0** Draft | 已对齐 |
+| Node.js（主实现） | `xaiop` | **0.17.0** | **0.7.0** Frozen | 参考 |
+| Java（官方移植） | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
+| Python（官方移植） | `xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
 
 请锁定 Maven 产物版本；需要线格式版本时读取 `Xaiop.PROTOCOL_VERSION`。Java **无** `xaiop/browser` 分包 — listen 与 connect 同属 JDK 包 `io.xaiop.ws`。
 
@@ -41,6 +41,7 @@
 | Merge / inject（`overwrite` / `keep`） | ✅ | ✅ | 仅离线 — 不是流式 Diff |
 | Engine 存储（`XaiopEngine`） | ✅ | ✅ | 以同步为主（`*Sync`）；异步用 `CompletableFuture` |
 | Live parse（`LiveXaiopParser`） | ✅ | ✅ | 嵌套为 `Parse.LiveXaiopParser` |
+| 字节扫描（`XaiopByteParser`） | ✅ | ✅ | 嵌套 `XaiopByteParser.Sink`。事件序列同 Node §3.4。`onCancel` / `onRecover` / `onEvent` |
 | `&` 删除 | ✅ | ✅ | 协议 **0.6.0** |
 | `#` 注释忽略（parse） | ✅ | ✅ | 协议 **0.6.0** |
 | Checkpoint Diff（`.` 相位 / 窗口合并） | ✅ | ✅ | 默认 `mergeChunkWindow=true` |
@@ -53,7 +54,7 @@
 | `XaiopStream` SSE | ✅ | ✅ | 多行 `data:` 用 `\n` 拼接 |
 | `XaiopStream` RAW | ✅ | ✅ | `Iterable` / `InputStream` |
 | `XaiopStream` WebSocket | ✅ | ✅ | 经 `Transport`；长会话优先 `XaiopWs` |
-| Stream 选项（cover · history · typeCheck · intercept · annotationSpan · session / autoAck · 控制回调 · `chunks()`） | ✅ | ✅ | `XaiopStream.Options` / setter 已接线（0.16.0） |
+| Stream 选项（cover · history · typeCheck · intercept · annotationSpan · session / autoAck · 控制回调 · `chunks()`） | ✅ | ✅ | `XaiopStream.Options` / setter 已接线（0.17.0） |
 | typeCheck / TypeRegistry / freeze | ✅ | ✅ | `io.xaiop.types` |
 | 行拦截 | ✅ | ✅ | `LineIntercept` |
 | Annotation Span | ✅ | ✅ | `AnnotationSpan.KEEP` ↔ Node 返回 `undefined` 表示保留 |
@@ -201,7 +202,7 @@ cd xaiop-sdk/timing && npm run bench:java:quick   # 可选：同机阶段计时
 
 ## 8. 行为契约 §8 检查清单（Java 官方移植）
 
-以下各项均由 `io.github.aboutuip:xaiop` **0.16.0** **满足**（见 [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) §8）：
+以下各项均由 `io.github.aboutuip:xaiop` **0.17.0** **满足**（见 [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) §8）：
 
 - [x] 默认严格；兼容可选；encode 始终严格  
 - [x] 八项兼容修复与同类 rewrite / pop-and-retry / locate 重试  

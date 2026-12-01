@@ -1,22 +1,22 @@
-﻿# 协议文档 — XAIOP 协议包 v0.7.0（Draft）
+﻿# 协议文档 — XAIOP 协议包 v0.7.0（Frozen）
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 | 字段 | 值 |
 | --- | --- |
 | 文档 ID | `PROT-INDEX` |
-| 状态 | **Draft** |
+| 状态 | **Frozen（已封存）** |
 | 版本 | 0.7.0 |
-| 最近更新 | 2026-08-27 |
+| 最近更新 | 2026-11-20 |
 | 规范性 | 信息性（索引） |
 
 ---
 
-## 工作包
+## 已封存包
 
-本目录描述 **工作中的 XAIOP 协议包 v0.7.0（Draft）**：流式、按行、游标构造的线文法与语义。已封存 **0.6.0** 仍可引用。
+本目录描述 **已锁定的 XAIOP 协议包 v0.7.0（Frozen）**：流式、按行、游标构造的线文法与语义。已封存 **0.6.0** 仍可引用。
 
-**Draft** 表示该版本号下的规范性文本在封存前仍可能改。已封存 **0.6.0** 文本不可变。见 [../meta/status-and-versioning.zh-CN.md](../meta/status-and-versioning.zh-CN.md) · [../meta/releases.zh-CN.md](../meta/releases.zh-CN.md)。
+**Frozen** 表示该版本号下的规范性文本已于 2026-11-20 锁定，不得再改含义。后续线变更必须使用新版本号。见 [../meta/status-and-versioning.zh-CN.md](../meta/status-and-versioning.zh-CN.md) · [../meta/releases.zh-CN.md](../meta/releases.zh-CN.md)。
 
 **样例：** [../examples/complex.xaiop](../examples/complex.xaiop) → [../examples/complex.expected.json](../examples/complex.expected.json)
 

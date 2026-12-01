@@ -87,6 +87,13 @@ export {
   runLineInterceptChain,
 } from "./line-intercept.js";
 export {
+  BYTE_MODE,
+  SINK_MODE,
+  XaiopByteError,
+  XaiopByteParser,
+  XaiopSink,
+} from "./byte-parse.js";
+export {
   applyAnnotationSpans,
   encodeAsSiblingLines,
   pathEscapesTypeCheck,

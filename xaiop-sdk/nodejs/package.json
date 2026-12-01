@@ -1,7 +1,7 @@
 {
-  "name": "@bylan280/xaiop",
-  "version": "0.16.0",
-  "description": "XAIOP protocol SDK — Node.js primary; browser client via @bylan280/xaiop/browser (protocol v0.7.0 Draft)",
+  "name": "@xuan0104/xaiop",
+  "version": "0.17.0",
+  "description": "XAIOP protocol SDK — Node.js primary; browser client via @xuan0104/xaiop/browser (protocol v0.7.0 Frozen)",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

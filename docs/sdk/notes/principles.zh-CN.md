@@ -45,6 +45,7 @@
 5. **Live 与 inject。** 光标操作（`@path`、`:value` 追加）作用在已建树上：`LiveXaiopParser` / 流 / `parse(encode(存量) + 补丁)`。`injectXaiop` / `mergeToJson` 把 overlay **单独** parse 再 JSON 合并（数组整段替换）。不要把 `@…` + `:n` 补丁交给 inject。  
 6. **encode 尾 `\n` 与 `feedLine`。** 空 Content 行是语法错误。encode 以 `\n` 结尾；`parseSync` / `feedText` 丢掉末尾空段。不要把 encode 结果 `split("\n")` 再 `feedLine`。`feedLine` 仍是逐行原语。  
 7. **encode 不是 `JSON.stringify`。** 键必须是合法 Label（`:` / 空 / 空白 / 尾 `-` / 体里的算符仍拒）。`symbolKeys` 只逃逸**行类首字符**。字符串值：物理 CR/LF 变为 `\n` / `\r`；仍拒绝前导 U+0020。约束在 **JSON → encode**；反方向 parse 就是普通 JSON。这不是 NG6（匿名数组演化）。
+8. **字节扫描与相位。** `XaiopByteParser` 在换行前提交正文事件，结构仍在换行提交。`DotCheckpointEngine` 的快照边界仍是 `.`。`content-text` 不是相位快照。`recover: structure` 只丢行或配平子树；`recover: guess` 按错误类别改写该行。两者默认关，终树不再等于严格 `parseSync`。
 
 实践：[../../practice/](../../practice/)。  
 分栈：[../nodejs/notes/](../nodejs/notes/)。  

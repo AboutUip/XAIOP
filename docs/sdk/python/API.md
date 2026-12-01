@@ -2,14 +2,14 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**Protocol**: v0.7.0 Draft  
-**SDK**: **0.16.0**  
+**Protocol**: v0.7.0 Frozen  
+**SDK**: **0.17.0**  
 **Runtime**: **Python ≥ 3.10**  
 **Package**: `xaiop`  
 **Code**: [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/) (`src/xaiop/`)  
 **Parity matrix**: [ALIGNMENT.md](ALIGNMENT.md) · **Node product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) (optional guide; not a cross-language mandate) · **Releases**: [../../meta/releases.md](../../meta/releases.md)
 
-> Stable release aligned with Node **0.16.0** at observable-semantics level (no browser). See [ALIGNMENT.md](ALIGNMENT.md).
+> Stable release aligned with Node **0.17.0** at observable-semantics level (no browser). See [ALIGNMENT.md](ALIGNMENT.md).
 
 ---
 
@@ -28,7 +28,7 @@
 | Browser package (`xaiop/browser`) | **No** — out of scope (same as Java) |
 | Sync-first public API | **Yes** — blocking defaults; async is explicit (`push_async`, `Future` from `send` / `done`) |
 | Optional extras | `[http]` → `httpx`; `[ws]` → `websockets` |
-| Wire semantics | Same protocol package **0.7.0** Draft as Node / Java |
+| Wire semantics | Same protocol package **0.7.0** Frozen as Node / Java |
 
 ### Idioms (Node → Python)
 
@@ -131,7 +131,7 @@ Primary methods are **synchronous**. Network `send` / WS `done` / `closed` expos
 
 ## 2. Core concepts
 
-**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. The legacy name “eXtensible AI Output Protocol” is **not** the definition. These SDK docs describe the Python implementation of **protocol package 0.7.0 Draft** (SDK **0.16.0**).
+**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. The legacy name “eXtensible AI Output Protocol” is **not** the definition. These SDK docs describe the Python implementation of **protocol package 0.7.0 Frozen** (SDK **0.17.0**).
 
 - Full grammar: [../../protocol/syntax.md](../../protocol/syntax.md)
 - Seal and release index: [../../meta/releases.md](../../meta/releases.md)
@@ -302,6 +302,39 @@ Returned in strict mode when there is no anonymous root and the document opens w
 Streaming / WS JSON surfaces run `materialize_snapshot`: fragment → clone of `entries`. Engine `get_sync` keeps the fragment.
 
 Helpers: `materialize` / `materialize_owned` / `materialize_snapshot`.
+
+### 3.4 `XaiopByteParser` / `XaiopSink`
+
+Consumer byte scan. Event sequences match Node [§3.4](../nodejs/API.md#34-xaiopbyteparser--xaiopsink). The wire, `parse_sync`, `LiveParser.feed_line`, and phase checkpoints stay as they are.
+
+```python
+XaiopByteParser(*, mode="walk", symbol_keys=False, demux_control=False)
+push(chunk: str | bytes) -> list[dict]
+finish() -> list[dict]
+value() -> Any          # addressable only; walk raises code "no-tree"
+events: list[dict]
+
+XaiopSink(*, mode="walk", symbol_keys=False, demux_control=False)
+on(path, mode, *, on_text=None, on_commit=None, on_cancel=None, on_recover=None)
+on_event(fn)            # forwards every parser event unchanged
+push(chunk) / finish() / value()
+```
+
+`mode` is `"walk"` or `"addressable"`. `recover` is `"off"` (default), `"structure"`, or `"guess"`, with the same meaning as Node §3.4. `append` receives text only. `replace` / `clone` receive commits only. The path must match exactly. `clone` uses `deepcopy`.
+
+```python
+from xaiop import XaiopByteParser, XaiopSink
+
+parser = XaiopByteParser(mode="addressable")
+parser.push("text:hel")
+parser.push("lo\n")
+parser.finish()
+
+sink = XaiopSink(mode="addressable")
+sink.on(["article", "body", "text"], "append", on_text=lambda text, ev: print(text, end=""))
+sink.push(">\n>article\n>body\ntext:hello\n")
+sink.finish()
+```
 
 ---
 
@@ -914,6 +947,8 @@ engine.inject_xaiop_sync(data_id, ">\nb:2\n")
 
 Optional parse path for imperfect model output. Does **not** change the sealed wire protocol; only changes ingest recovery. **Off** by default.
 
+This section is Compat ×8 for `parse_sync`. Byte-scan `recover` applies only to `XaiopByteParser` and does not enable these eight fixes.
+
 | Entry | Form |
 | --- | --- |
 | Free `parse_sync` | `bool \| CompatPolicy \| partial dict` |
@@ -952,8 +987,8 @@ Recovery does **not** invent field names; still raises `XaiopSyntaxError` when r
 | Export | Value / notes |
 | --- | --- |
 | `PROTOCOL_VERSION` | `"0.7.0"` |
-| `SDK_VERSION` | `"0.16.0"` |
-| `__version__` | `"0.16.0"` |
+| `SDK_VERSION` | `"0.17.0"` |
+| `__version__` | `"0.17.0"` |
 | `DOT_POLICY` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` |
 | `MERGE_CONFLICT` | `OVERWRITE` · `KEEP` |
 | `STREAM_MODES` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -991,6 +1026,7 @@ Package map (modules): see [ALIGNMENT.md](ALIGNMENT.md) §4.
 | Error | When |
 | --- | --- |
 | `XaiopSyntaxError` | Illegal wire; optional `.line`. Strict: fail immediately. Compat: still raises when recovery fails or the error changes |
+| `XaiopByteError` | Byte-scan failure. `.code` is `syntax` / `utf8` / `address-operator` / `closed` / `no-tree` |
 | `XaiopEncodeError` | Illegal encode input / options / rejected keys; optional `.path` (e.g. `$.meta.name`) |
 | `XaiopTypeError` | Type registry / freeze / schema check failure; optional `.path` / `.expected` / `.actual` / `.polarity` |
 | `XaiopControlError` | Unknown / malformed control frame (soft by default; see §7.6) |

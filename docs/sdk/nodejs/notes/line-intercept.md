@@ -77,7 +77,7 @@ Exports: `LINE_KIND` · `classifyLine` · `emptyLineView` · `runLineInterceptCh
 ## 5. Example
 
 ```js
-import { LINE_KIND, XaiopWs } from "@bylan280/xaiop";
+import { LINE_KIND, XaiopWs } from "@xuan0104/xaiop";
 
 const client = await XaiopWs.connect(url, {
   lineIntercept: ({ view }) => {

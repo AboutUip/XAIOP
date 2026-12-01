@@ -2,10 +2,10 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**协议版本**: v0.7.0 Draft  
-**SDK 版本**: 0.16.0（TypeScript）· npm **`@bylan280/xaiop`**  
+**协议版本**: v0.7.0 Frozen  
+**SDK 版本**: 0.17.0（TypeScript）· npm **`@xuan0104/xaiop`**  
 **运行时**: 默认入口 **Node.js ≥ 18（ESM）**；浏览器用子路径（见 §0）  
-**代码**: [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/)（`src/` TS → `dist/`）· [npm](https://www.npmjs.com/package/@bylan280/xaiop)  
+**代码**: [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/)（`src/` TS → `dist/`）· [npm](https://www.npmjs.com/package/@xuan0104/xaiop)  
 **Node 产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（可选对照；非跨语言强制） · **封存索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
 
 ---
@@ -14,16 +14,16 @@
 
 | 入口 | 环境 | 内容 |
 | --- | --- | --- |
-| `import "@bylan280/xaiop"` | **Node.js ≥ 18**（官方主路径） | 全表面：parse/encode/engine/stream/`XaiopWs` listen+connect |
-| `import "@bylan280/xaiop/browser"` | **浏览器**（客户端子集） | core + **相位流式** `XaiopStream`（fetch/SSE/原生 WS）+ `XaiopBrowserWs.connect`；**无** listen/hub |
-| `import "@bylan280/xaiop/core"` | 同构（Node 或 bundler） | 仅线核心：parse/encode/merge/checkpoint/engine；**无**网络 I/O |
+| `import "@xuan0104/xaiop"` | **Node.js ≥ 18**（官方主路径） | 全表面：parse/encode/engine/stream/`XaiopWs` listen+connect |
+| `import "@xuan0104/xaiop/browser"` | **浏览器**（客户端子集） | core + **相位流式** `XaiopStream`（fetch/SSE/原生 WS）+ `XaiopBrowserWs.connect`；**无** listen/hub |
+| `import "@xuan0104/xaiop/core"` | 同构（Node 或 bundler） | 仅线核心：parse/encode/merge/checkpoint/engine；**无**网络 I/O |
 
 | 命题 | |
 | --- | --- |
-| 默认 `"@bylan280/xaiop"` 可在浏览器直接用 | **否**（会拉入 `ws` / `node:stream`） |
+| 默认 `"@xuan0104/xaiop"` 可在浏览器直接用 | **否**（会拉入 `ws` / `node:stream`） |
 | 浏览器是否提供服务端 `listen` | **否** — 用 Node `XaiopWs.listen`，浏览器只 `connect` / `XaiopStream` |
 | 浏览器是否支持 **`.` 相位 Diff** | **是** — 与 Node 共用 `DotCheckpointEngine`（`onChunk` / `onPhase`、Commit、可选 `cover` / `mergeChunkWindow` / `typeCheck` / **行拦截** / **Annotation Span** / **控制根**） |
-| 线语义 | 三入口共享同一 `core`（协议包 **0.7.0** Draft） |
+| 线语义 | 三入口共享同一 `core`（协议包 **0.7.0** Frozen） |
 
 本仓库 SDK **重心在 Node.js**；其它语言移植不必与 Node 全表面对齐。
 
@@ -34,7 +34,7 @@
 0. [运行时范围与入口](#0-运行时范围与入口)
 1. [快速开始](#1-快速开始)
 2. [核心概念](#2-核心概念)
-3. [解析 API](#3-解析-api)
+3. [解析 API](#3-解析-api)（含 [§3.4 字节扫描](#34-xaiopbyteparser--xaiopsink)）
 4. [编码 API](#4-编码-api)
 5. [引擎 API](#5-引擎-api)（含 [§5.5 类型检查](#55-类型检查实例)）
 6. [流式 API](#6-流式-api)（含 [§6.4 行拦截](#64-行拦截-onlineintercept) · [§6.5 Annotation Span](#65-annotation-span-onannotationspan) · 相位 `meta.seq`）
@@ -66,7 +66,7 @@ import {
   XaiopStream,
   PROTOCOL_VERSION,
   SDK_VERSION,
-} from "@bylan280/xaiop";
+} from "@xuan0104/xaiop";
 
 // 解析 XAIOP → JSON
 parseSync(">\na:1\n");           // → { a: 1 }
@@ -85,10 +85,10 @@ stream.onChunk((diff) => {});
 await stream.send({ transport: "http" });
 ```
 
-浏览器（**相位 Diff 可用**；从 `@bylan280/xaiop/browser` 导入）：
+浏览器（**相位 Diff 可用**；从 `@xuan0104/xaiop/browser` 导入）：
 
 ```js
-import { XaiopStream, XaiopBrowserWs, TRANSPORT_KIND } from "@bylan280/xaiop/browser";
+import { XaiopStream, XaiopBrowserWs, TRANSPORT_KIND } from "@xuan0104/xaiop/browser";
 
 const stream = new XaiopStream(url);
 stream.onChunk((diff) => { /* 该相 JSON */ });
@@ -106,7 +106,7 @@ await client.done;
 
 ## 2. 核心概念
 
-**XAIOP 线格式**是面向流式的、按行组织的 **Cursor 构造协议**。历史名 “eXtensible AI Output Protocol” **不是**定义。本文档描述的是 **协议包 0.7.0 Draft** 的 Node.js 实现（SDK **0.16.0**）。
+**XAIOP 线格式**是面向流式的、按行组织的 **Cursor 构造协议**。历史名 “eXtensible AI Output Protocol” **不是**定义。本文档描述的是 **协议包 0.7.0 Frozen** 的 Node.js 实现（SDK **0.17.0**）。
 
 - 完整文法：[../../protocol/syntax.zh-CN.md](../../protocol/syntax.zh-CN.md)
 - 封存与发行索引：[../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
@@ -220,7 +220,7 @@ parseAsync(source, compat?): Promise<unknown | XaiopFragment>
 - 空源 → `{}`
 
 ```js
-import { parseSync, CompatPolicy } from "@bylan280/xaiop";
+import { parseSync, CompatPolicy } from "@xuan0104/xaiop";
 
 parseSync(">\na:1\n");
 parseSync(text, true);
@@ -245,7 +245,7 @@ cursorRestoreLines(): string[]     // cover 恢复用的 `>` / `>name-` 链；�
 | 方法 | 说明 |
 | --- | --- |
 | `feedLine` | 完整逻辑行（无尾 LF/CRLF）。`""` → `empty line is a Content syntax error` |
-| `feedText` | 按与 `parseSync` 相同规则拆行 — **跨调用无半行缓冲**；无 LF 的尾段视为完整一行。任意网络分片请用 `DotCheckpointEngine.push` / `XaiopStream` |
+| `feedText` | 按与 `parseSync` 相同规则拆行 — **跨调用无半行缓冲**；无 LF 的尾段视为完整一行。换行前要看正文用 §3.4；相位快照仍用 `DotCheckpointEngine.push` / `XaiopStream` |
 | `value` | 当前文档（继续 feed 会就地突变） |
 | `cursorRestoreLines` | 广播激活时不可用；匿名 / 数组元素帧在栈上 → 语法错误 |
 
@@ -271,6 +271,80 @@ live.value();              // → { a: { x: 1 }, b: { y: 2 } }
 | `notation()` | 调试串，如 `"a":{}` |
 
 流式 / WS JSON 表面经 `materializeSnapshot`：fragment → `entries` 克隆。Engine `get` 保留 fragment。
+
+### 3.4 `XaiopByteParser` / `XaiopSink`
+
+消费端字节扫描。线仍是 0.7.0。`parseSync`、`LiveXaiopParser.feedLine`、`DotCheckpointEngine` 的相位提交不变。算子是闭集，扫描器按字节走；结构行在换行提交，第一个冒号之后的正文可以在换行之前交付。
+
+```ts
+new XaiopByteParser({
+  mode?: "walk" | "addressable",  // 默认 "walk"
+  symbolKeys?: boolean,           // 默认 false
+  demuxControl?: boolean,         // 默认 false
+})
+push(chunk: string | Uint8Array): event[]
+finish(): event[]
+value(): unknown                 // 仅 addressable；walk 抛 code "no-tree"
+events: event[]
+
+new XaiopSink(options?)          // 同一组选项
+on(path, "append" | "replace" | "clone", { onText?, onCommit?, onCancel?, onRecover? })
+onEvent(ev)                 // 原样转发每一条解析事件
+push(chunk) / finish() / value()
+```
+
+| 选项 | 含义 |
+| --- | --- |
+| `walk` | 只留键栈。行首字节是 `= @ ! ? &` 时立刻拒绝（`address-operator`）。没有树 |
+| `addressable` | 把写完的行交给 `LiveXaiopParser`。`value()` 与本语言 `parseSync` 一致，包括 Fragment |
+| `symbolKeys` | 与 `parseSync` 相同，默认关 |
+| `demuxControl` | 默认关，`#!` 仍是注释。打开后，帧头和下一行拆成一条 `control`，不进文档 |
+
+四语言对齐的是事件序列，不是类名。同一次 `push` 里，同一条还没结束的正文只发一条 `content-text`；跨 `push` 把 `text` 拼起来必须一致。提交和结构不随块边界改变。
+
+| `type` | 字段 |
+| --- | --- |
+| `content-open` | `key`，`paths` |
+| `content-text` | `key`，`paths`，`text`（已反转义。冒号后用来强制字符串的空格不是 `text`） |
+| `content-commit` | `key`，`paths`，`value`（换行才定类型；后写覆盖） |
+| `structure` | `kind`，`raw`，`name`，`arg`，`annotation`，`cursors`（算子之后的路径） |
+| `control` | `header`，`body`（仅 `demuxControl`） |
+| `error` | `code`，`line`（从 1 计，含被拆出的控制行），然后抛出 |
+
+`paths` 是路径数组的数组。数字是下标。广播是一条事件带多条路径，不是拆成多条事件。
+
+| `code` | 何时 |
+| --- | --- |
+| `syntax` | 线语法，含未知转义、悬空 `\`、空行、非法名字 |
+| `utf8` | 非法或在 `finish` 时仍不完整的 UTF-8 |
+| `address-operator` | `walk` 在行首看见 `= @ ! ? &` |
+| `closed` | 出错或 `finish` 之后再 `push` / `finish`。不再发第二条 `error` |
+| `no-tree` | `walk` 上调用 `value()`。不发事件 |
+
+和 `xaiop-sdk/conformance/byte-parse/cases.json` 锁在一起的边界：半个数字要到换行才提交；转义只有 `\n` `\r` `\\`；一块里面出现非法 UTF-8 时，这块已经解出的前缀不交付；行首换行先挂起，下一行真的开始才是空行错误，`finish` 丢掉尾部多余换行；行首 `:` 是空键数组标量；`>>` 不在第二个字节拒绝。BOM `EF BB BF` 可以拆在多次 `push` 里。
+
+Sink 按整段路径匹配。`append` 只收 `content-text`。`replace` 和 `clone` 只收 `content-commit`。`clone` 对提交值做 `structuredClone`（标量与原值相同）。路径命中的 `content-cancel` 调用 `onCancel`。同一批里紧随其后的 `recover` 只通知刚刚被作废的那些订阅，调用 `onRecover`。`onEvent` 收到全部事件，包括 `structure` 和 `recover`，不另造语义。
+
+```js
+import { XaiopByteParser, XaiopSink } from "@xuan0104/xaiop";
+
+const parser = new XaiopByteParser({ mode: "addressable" });
+parser.push("text:hel");
+parser.push("lo\n");
+parser.finish();
+
+const sink = new XaiopSink({ mode: "addressable" });
+sink.on(["article", "body", "text"], "append", {
+  onText: (text) => process.stdout.write(text),
+});
+sink.push(">\n>article\n>body\ntext:hel");
+sink.push("lo\n");
+sink.finish();
+```
+
+相位快照仍在 `.`。传输若只按整行 flush，`content-text` 会退化为换行时的一次交付。那是传输，不是这套 API 把结构提前提交。
+
+`recover` 默认 `"off"`。`"structure"` 在非进入/退出的错误行上丢掉该行；进入或 `<name` 失败时向后配平，直到单独的 `.` 或对应的 `<` 回到出错前的层。`"guess"` 不因行错误停下，按错误类别把该行改写成一个还能留下的节点。两种恢复都不能和严格 `parseSync` 比终树，也不能同时打开。广播进行中，`structure` 不做配平，只丢掉这一行。猜模式遇到非法 UTF-8 时换成 U+FFFD 继续。恢复事件是 `recover`（`action` 为 `drop` / `skip` / `rewrite`）。已经吐出的正文若被放弃，再发 `content-cancel`。
 
 ---
 
@@ -301,7 +375,7 @@ encode(value, options?: EncodeOptions): Promise<string>  // 与 encodeAsync 同�
 
 **拒绝的字符串值（抛 `XaiopEncodeError`）：** **以 U+0020 SPACE 开头**（`:` 后空格是强制 string 标记而非载荷——若照常发出，parse 会静默剥掉前导空格）。Tab（`U+0009`）与尾随空格仍可编码。值里的语义 CR/LF 编码为 `\n` / `\r`（协议 **0.7.0**）；Content 载荷内从不放置物理换行。
 ```js
-import { encodeSync, DOT_POLICY } from "@bylan280/xaiop";
+import { encodeSync, DOT_POLICY } from "@xuan0104/xaiop";
 
 encodeSync({ a: 1, b: 2 }); // 默认 perTopLevelKey
 encodeSync({ a: 1, b: 2 }, { dotPolicy: DOT_POLICY.NONE });
@@ -349,7 +423,7 @@ encodeSync(obj, { dotPolicy: ["meta", "items[0]"] }); // 路径切相
 `XaiopEngine`：内存 store（运行时 data id）+ 解析 / 编码 / 合并注入。兼容模式默认**关**。
 
 ```js
-import { XaiopEngine } from "@bylan280/xaiop";
+import { XaiopEngine } from "@xuan0104/xaiop";
 
 const engine = new XaiopEngine();
 const engineCompat = new XaiopEngine({ compatibilityMode: true });
@@ -421,7 +495,7 @@ const engineCompat = new XaiopEngine({ compatibilityMode: true });
 | 触发点 | `upload` / `uploadSync` / `uploadJson*` / `injectXaiop*` / `injectJson*` |
 
 ```js
-import { XaiopEngine, TYPE, objectType, arrayType } from "@bylan280/xaiop";
+import { XaiopEngine, TYPE, objectType, arrayType } from "@xuan0104/xaiop";
 
 const eng = new XaiopEngine();
 eng.registerType("data.fork", TYPE.STRING);
@@ -465,7 +539,7 @@ eng.uploadSync(`>\n>data\nfork:ok\n`); // OK
 HTTP / SSE / WebSocket / RAW **消费端**。文本进入 `DotCheckpointEngine`，按 `.` 发 Diff，EOF 解析终态 Snapshot。
 
 ```js
-import { XaiopStream, STREAM_MODES, TRANSPORT_KIND } from "@bylan280/xaiop";
+import { XaiopStream, STREAM_MODES, TRANSPORT_KIND } from "@xuan0104/xaiop";
 
 const stream = new XaiopStream(url, {
   streamProcessing: true,   // 默认
@@ -612,7 +686,7 @@ eng.onAnnotationSpan(fn); // 见 §6.5
 | 改写 / 跳过 | **可以**（返回字符串或 `null`） | **不可以** |
 
 ```js
-import { LINE_KIND, DotCheckpointEngine } from "@bylan280/xaiop";
+import { LINE_KIND, DotCheckpointEngine } from "@xuan0104/xaiop";
 
 eng.onLineIntercept(({ raw, view }) => {
   if (view.kind === LINE_KIND.ANNOTATION) return null; // 跳过本行
@@ -684,7 +758,7 @@ eng.onAnnotationSpan((annotation, view) => {
 ### 7.1 `XaiopWs`
 
 ```js
-import { XaiopWs } from "@bylan280/xaiop";
+import { XaiopWs } from "@xuan0104/xaiop";
 
 const hub = await XaiopWs.listen({ port: 0, host: "127.0.0.1" });
 hub.onConnection(async (conn) => {
@@ -776,7 +850,7 @@ encodePhaseObject(object, { final?, encodeOptions? }): string
 
 ### 7.6 浏览器 `xaiop/browser` — 相位客户端
 
-从 **`@bylan280/xaiop/browser`** 导入（不要用默认 `"@bylan280/xaiop"`）。与 Node **共用** `core` 的 `DotCheckpointEngine`：按 `.` 切相、later-wins Diff/Commit、可选 `cover` / `mergeChunkWindow` / `asyncParse` / **`typeCheck`**（§5.5）/ **行拦截**（§6.4）/ **Annotation Span**（§6.5）/ **控制根**（§7.7）。
+从 **`@xuan0104/xaiop/browser`** 导入（不要用默认 `"@xuan0104/xaiop"`）。与 Node **共用** `core` 的 `DotCheckpointEngine`：按 `.` 切相、later-wins Diff/Commit、可选 `cover` / `mergeChunkWindow` / `asyncParse` / **`typeCheck`**（§5.5）/ **行拦截**（§6.4）/ **Annotation Span**（§6.5）/ **控制根**（§7.7）。
 
 | API | 相位 | 说明 |
 | --- | --- | --- |
@@ -786,7 +860,7 @@ encodePhaseObject(object, { final?, encodeOptions? }): string
 | `xaiop/core` | 无网络 | 可本地 `DotCheckpointEngine`，需自行喂文本 |
 
 ```js
-import { XaiopBrowserWs } from "@bylan280/xaiop/browser";
+import { XaiopBrowserWs } from "@xuan0104/xaiop/browser";
 
 const client = await XaiopBrowserWs.connect(url, {
   onPhase: (diff) => {
@@ -801,7 +875,7 @@ console.log(await client.done);
 | 与 Node `XaiopWs` 的差异 | |
 | --- | --- |
 | 套接字 | 仅 `globalThis.WebSocket` |
-| `listen` / `XaiopWsHub` | **不提供**（服务端仍用 `import { XaiopWs } from "@bylan280/xaiop"`） |
+| `listen` / `XaiopWsHub` | **不提供**（服务端仍用 `import { XaiopWs } from "@xuan0104/xaiop"`） |
 | `connect` 早帧语义 | **相同**：回调放进 options；resolve ≠ 无事件 |
 | 相位 / Diff / Commit / `cover` / `typeCheck` / 行拦截 / Annotation Span / 控制根 | **相同**（同一 checkpoint / 冻结会话）；`pushTypeConsistency` 仅服务端 |
 
@@ -858,7 +932,7 @@ Engine 注入（就地更新 store）：
 `InjectOptions`：`conflict`、`compat`、`as: "json"|"xaiop"`（默认 `json`）、`encodeOptions`。
 
 ```js
-import { mergeToJson, MERGE_CONFLICT, XaiopEngine } from "@bylan280/xaiop";
+import { mergeToJson, MERGE_CONFLICT, XaiopEngine } from "@xuan0104/xaiop";
 
 mergeToJson({ a: 1 }, ">\nb:2\n", { conflict: MERGE_CONFLICT.KEEP });
 
@@ -872,6 +946,8 @@ engine.injectXaiopSync(id, ">\nb:2\n");
 ## 9. 兼容模式
 
 可选解析路径，消化不完美模型输出。**不**改冻结线协议定义；只改摄入恢复策略。默认**关**。
+
+这一节是 `parseSync` 的 Compat ×8。字节扫描的 `recover: "structure" | "guess"` 是另一只开关，只作用在 `XaiopByteParser`，不打开这八项 fix，终树也不再要求等于严格 `parseSync`。
 
 | 入口 | 形式 |
 | --- | --- |
@@ -895,7 +971,7 @@ engine.injectXaiopSync(id, ">\nb:2\n");
 导出：`CompatPolicy`、`COMPAT_FIX_IDS`、`COMPAT_FIX_DEFAULTS`。
 
 ```js
-import { parseSync, CompatPolicy } from "@bylan280/xaiop";
+import { parseSync, CompatPolicy } from "@xuan0104/xaiop";
 
 parseSync(text, new CompatPolicy({ forcedRoot: false }));
 engine.setCompatibilityMode(true);
@@ -911,7 +987,7 @@ engine.setCompatForcedRoot(false); // 模式关时返回 false
 | 导出 | 值 / 说明 |
 | --- | --- |
 | `PROTOCOL_VERSION` | `"0.7.0"` |
-| `SDK_VERSION` | `"0.16.0"` |
+| `SDK_VERSION` | `"0.17.0"` |
 | `DOT_POLICY` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` |
 | `MERGE_CONFLICT` | `OVERWRITE` · `KEEP` |
 | `STREAM_MODES` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -943,6 +1019,7 @@ engine.setCompatForcedRoot(false); // 模式关时返回 false
 | 错误 | 何时 |
 | --- | --- |
 | `XaiopSyntaxError` | 非法线格式；可选 `.line`。严格：立即失败。兼容：恢复失败或错误变化时仍抛 |
+| `XaiopByteError` | 字节扫描失败。`.code` 为 `syntax` / `utf8` / `address-operator` / `closed` / `no-tree`；`.line` 可空 |
 | `XaiopEncodeError` | 非法编码输入 / 选项 / 拒绝的键；可选 `.path`（如 `$.meta.name`） |
 | `XaiopTypeError` | 类型注册 / 冻结 / schema 检查失败；可选 `.path` / `.expected` / `.actual` / `.polarity` |
 | `XaiopControlError` | 未知 / 畸形控制帧（默认软错误；见 §7.7） |
@@ -950,7 +1027,7 @@ engine.setCompatForcedRoot(false); // 模式关时返回 false
 | `TypeError` | 参数类型非法（非 string 源、非法 `conflict` / `as`、`pushTypeConsistency` 前提不满足 等） |
 
 ```js
-import { parseSync, encodeSync, XaiopSyntaxError, XaiopEncodeError } from "@bylan280/xaiop";
+import { parseSync, encodeSync, XaiopSyntaxError, XaiopEncodeError } from "@xuan0104/xaiop";
 
 try {
   parseSync(">\n&\n"); // 裸 & → XaiopSyntaxError

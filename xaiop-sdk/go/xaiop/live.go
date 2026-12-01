@@ -72,3 +72,11 @@ func (lp *LiveParser) DocKind() string {
 func (lp *LiveParser) CursorRestoreLines() ([]string, error) {
 	return lp.p.cursorRestoreLines()
 }
+
+// CursorInfos returns one entry per live cursor, including broadcast cursors.
+func (lp *LiveParser) CursorInfos() ([]CursorInfo, error) {
+	if lp.err != nil {
+		return nil, lp.err
+	}
+	return lp.p.cursorInfos()
+}

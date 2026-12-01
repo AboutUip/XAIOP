@@ -1,4 +1,4 @@
-"""XAIOP wire parser (protocol v0.7.0 Draft)."""
+"""XAIOP wire parser (protocol v0.7.0 Frozen)."""
 
 from __future__ import annotations
 
@@ -94,6 +94,9 @@ class LiveParser:
 
     def cursor_restore_lines(self) -> list[str]:
         return self._p.cursor_restore_lines()
+
+    def cursor_infos(self) -> list[dict[str, Any]]:
+        return self._p.cursor_infos()
 
 
 class Parser:
@@ -963,6 +966,52 @@ class Parser:
             else:
                 lines.append(f">{via}")
         return lines
+
+    def cursor_infos(self) -> list[dict[str, Any]]:
+        stacks = self.broadcast_stacks if self.broadcast_stacks else [self.stack]
+        if len(stacks) == 1 and not stacks[0]:
+            return [{"path": [], "kind": "none", "length": -1}]
+        return [self._cursor_info(st) for st in stacks]
+
+    def _cursor_info(self, stack: list[Frame]) -> dict[str, Any]:
+        if not stack:
+            return {"path": [], "kind": "none", "length": -1}
+        path: list[Any] = []
+        for i in range(1, len(stack)):
+            parent = stack[i - 1]
+            child = stack[i]
+            if parent.kind == "array":
+                arr = parent.value
+                idx = child.via_index
+                if not (
+                    isinstance(idx, int)
+                    and 0 <= idx < len(arr)
+                    and arr[idx] is child.value
+                ):
+                    idx = -1
+                    if child.kind != "scalar":
+                        for j, el in enumerate(arr):
+                            if el is child.value:
+                                idx = j
+                                break
+                if not isinstance(idx, int) or idx < 0:
+                    raise XaiopSyntaxError("cursor path lost", line=self.line_no)
+                path.append(idx)
+            else:
+                obj = parent.value
+                key = child.via_key
+                if not (key is not None and key in obj and obj[key] is child.value):
+                    key = None
+                    for k, val in obj.items():
+                        if val is child.value:
+                            key = k
+                            break
+                if key is None:
+                    raise XaiopSyntaxError("cursor path lost", line=self.line_no)
+                path.append(key)
+        top = stack[-1]
+        length = len(top.value) if top.kind == "array" else -1
+        return {"path": path, "kind": top.kind, "length": length}
 
 
 def split_lines(source: str) -> list[str]:

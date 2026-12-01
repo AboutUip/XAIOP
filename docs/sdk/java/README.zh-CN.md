@@ -4,13 +4,13 @@
 
 | 字段 | 值 |
 | --- | --- |
-| 产物 | `io.github.aboutuip:xaiop` **0.16.0** 本树（Central 上仍是 **0.15.1**；Java 包名 `io.xaiop.*`） |
-| 协议 | v0.7.0 Draft（`Xaiop.PROTOCOL_VERSION`） |
-| SDK 版本常量 | `Xaiop.SDK_VERSION` = `0.16.0` |
+| 产物 | `io.github.aboutuip:xaiop` **0.17.0** 本树（Central 尚无该产物；Java 包名 `io.xaiop.*`） |
+| 协议 | v0.7.0 Frozen（`Xaiop.PROTOCOL_VERSION`） |
+| SDK 版本常量 | `Xaiop.SDK_VERSION` = `0.17.0` |
 | 运行时 | Java 17+（零 runtime 依赖） |
 | 代码 | [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/) |
 
-本包在**可观测语义**上对齐 Node.js 参考实现（[`@bylan280/xaiop`](https://www.npmjs.com/package/@bylan280/xaiop) **0.16.0** ↔ 协议 **0.7.0** Draft）。请锁定产物版本；需要线格式版本时读取 `Xaiop.PROTOCOL_VERSION`。Java **无** `@bylan280/xaiop/browser` 分包 — listen 与 connect 同属一个 JDK 包。
+本包在**可观测语义**上对齐 Node.js 参考实现（[`@xuan0104/xaiop`](https://www.npmjs.com/package/@xuan0104/xaiop) **0.17.0** ↔ 协议 **0.7.0** Frozen）。请锁定产物版本；需要线格式版本时读取 `Xaiop.PROTOCOL_VERSION`。Java **无** `@xuan0104/xaiop/browser` 分包 — listen 与 connect 同属一个 JDK 包。
 
 **API 参考（权威）：** **[API.zh-CN.md](API.zh-CN.md)** — 完整表面（§0–§11）：Parse · Encode · Engine · Stream · WS · Control · Compat · 类型 · 错误。  
 **对等矩阵（Java ↔ Node）：** **[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)** — 功能表 · 惯用法 · 包映射 · 测试映射 · 可接受差异 · §8 清单。  
@@ -22,11 +22,12 @@
 
 ## 状态
 
-**已启用** — 与 Node 对齐的完整产品面（协议 **0.7.0** Draft）。
+**已启用** — 与 Node 对齐的完整产品面（协议 **0.7.0** Frozen）。
 
 | 能力 | 状态 |
 | --- | --- |
 | `Parse` / `Parse.LiveXaiopParser` / `XaiopFragment` | 已完成 |
+| `XaiopByteParser` / `XaiopByteParser.Sink` | 已完成 |
 | `CompatPolicy`（8 项修复，可逐项开关） | 已完成 |
 | `Encode`（全部 `dotPolicy` 模式，含路径数组） | 已完成 |
 | `Merge` / inject（`overwrite` / `keep`） | 已完成 |
@@ -105,18 +106,18 @@ io.xaiop/                 门面 · Parse · Encode · Merge · Engine · 选项
 
 ## 安装
 
-Maven Central 上次发布 **`io.github.aboutuip:xaiop:0.15.1`**。本树为 **0.16.0** — 下方片段跟树版本。Java 包名仍是 **`io.xaiop.*`**。旧文档若仍写未上架的 GAV `io.xaiop:xaiop`，消费方必须用 `io.github.aboutuip`。
+Maven Central 上还没有 `io.github.aboutuip:xaiop`。本树为 **0.17.0** — 下方片段跟树版本。Java 包名仍是 **`io.xaiop.*`**。旧文档若仍写未上架的 GAV `io.xaiop:xaiop`，消费方必须用 `io.github.aboutuip`。
 
 ```xml
 <dependency>
   <groupId>io.github.aboutuip</groupId>
   <artifactId>xaiop</artifactId>
-  <version>0.16.0</version>
+  <version>0.17.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.aboutuip:xaiop:0.16.0")
+implementation("io.github.aboutuip:xaiop:0.17.0")
 ```
 
 检索：[Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop)。维护者发布：[MAVEN-CENTRAL.zh-CN.md](../../../xaiop-sdk/java/MAVEN-CENTRAL.zh-CN.md)。
@@ -333,6 +334,7 @@ Diff 是相文档（后写覆盖的单位）；`committedSnapshot()` 是截至 `
 
 `Parse.LiveXaiopParser` 在多次投喂之间维持同一棵活树，其结果等价于对所有投喂文本拼接后调用
 `Parse.parse` —— checkpoint 引擎正是借此避免在每个 `.` 处重复解析不断增长的前缀。
+换行前要看正文用 `XaiopByteParser`（[API §3.4](API.zh-CN.md#34-xaiopbyteparser--xaiopbyteparsersink)）；相位快照仍走 checkpoint。
 
 ```java
 Parse.LiveXaiopParser live = new Parse.LiveXaiopParser();   // 或 (true) / (CompatPolicy) / (overrides)
@@ -368,7 +370,7 @@ encode 线文以 `\n` 结尾；`feedText` / `Parse.parse` 会丢掉末尾空段�
 ```bash
 cd xaiop-sdk/java
 mvn test                  # 全量（含 StreamAdvancedTest）
-mvn -DskipTests package   # target/xaiop-0.16.0.jar
+mvn -DskipTests package   # target/xaiop-0.17.0.jar
 mvn test                  # 含 StreamTest / StreamConsistencyTest / StreamHttpTest / StreamAdvancedTest
 ```
 

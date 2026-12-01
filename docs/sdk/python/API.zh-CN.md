@@ -2,14 +2,14 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**协议版本**: v0.7.0 Draft  
-**SDK 版本**: **0.16.0**  
+**协议版本**: v0.7.0 Frozen  
+**SDK 版本**: **0.17.0**  
 **运行时**: **Python ≥ 3.10**  
 **包名**: `xaiop`  
 **代码**: [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/)（`src/xaiop/`）  
 **对等矩阵**: [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · **Node 产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（可选对照；非跨语言强制） · **封存索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
 
-> 稳定版，在可观察语义层面与 Node **0.16.0** 对齐（无 browser）。见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)。
+> 稳定版，在可观察语义层面与 Node **0.17.0** 对齐（无 browser）。见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)。
 
 ---
 
@@ -28,7 +28,7 @@
 | 浏览器包（`xaiop/browser`） | **无** — 不在范围内（与 Java 相同） |
 | 同步优先的公共 API | **是** — 默认阻塞；异步显式（`push_async`，`send` / `done` 返回的 `Future`） |
 | 可选 extras | `[http]` → `httpx`；`[ws]` → `websockets` |
-| 线语义 | 与 Node / Java 同一协议包 **0.7.0** Draft |
+| 线语义 | 与 Node / Java 同一协议包 **0.7.0** Frozen |
 
 ### 惯用法（Node → Python）
 
@@ -131,7 +131,7 @@ hub.close()
 
 ## 2. 核心概念
 
-**XAIOP 线文**是流式、面向行的**游标构造协议**。旧称 “eXtensible AI Output Protocol” **不是**定义本身。本 SDK 文档描述的是**协议包 0.7.0 Draft**（SDK **0.16.0**）的 Python 实现。
+**XAIOP 线文**是流式、面向行的**游标构造协议**。旧称 “eXtensible AI Output Protocol” **不是**定义本身。本 SDK 文档描述的是**协议包 0.7.0 Frozen**（SDK **0.17.0**）的 Python 实现。
 
 - 完整语法：[../../protocol/syntax.zh-CN.md](../../protocol/syntax.zh-CN.md)（若无则见 [syntax.md](../../protocol/syntax.md)）
 - 封存与发布索引：[../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
@@ -302,6 +302,39 @@ live.value()                 # → {"a": {"x": 1}, "b": {"y": 2}}
 流式 / WS JSON 面运行 `materialize_snapshot`：fragment → `entries` 的 clone。Engine `get_sync` 保留 fragment。
 
 辅助：`materialize` / `materialize_owned` / `materialize_snapshot`。
+
+### 3.4 `XaiopByteParser` / `XaiopSink`
+
+消费端字节扫描。事件序列与 Node [§3.4](../nodejs/API.zh-CN.md#34-xaiopbyteparser--xaiopsink) 相同。线、`parse_sync`、`LiveParser.feed_line`、相位 checkpoint 都不变。
+
+```python
+XaiopByteParser(*, mode="walk", symbol_keys=False, demux_control=False)
+push(chunk: str | bytes) -> list[dict]
+finish() -> list[dict]
+value() -> Any          # 仅 addressable；walk 抛 code "no-tree"
+events: list[dict]
+
+XaiopSink(*, mode="walk", symbol_keys=False, demux_control=False)
+on(path, mode, *, on_text=None, on_commit=None, on_cancel=None, on_recover=None)
+on_event(fn)            # 原样转发每一条解析事件
+push(chunk) / finish() / value()
+```
+
+`mode` 为 `"walk"` 或 `"addressable"`。`recover` 为 `"off"`（默认）、`"structure"` 或 `"guess"`，语义同 Node §3.4。`append` 只收文本，`replace` / `clone` 只收提交。路径必须整段相等。`clone` 使用 `deepcopy`。
+
+```python
+from xaiop import XaiopByteParser, XaiopSink
+
+parser = XaiopByteParser(mode="addressable")
+parser.push("text:hel")
+parser.push("lo\n")
+parser.finish()
+
+sink = XaiopSink(mode="addressable")
+sink.on(["article", "body", "text"], "append", on_text=lambda text, ev: print(text, end=""))
+sink.push(">\n>article\n>body\ntext:hello\n")
+sink.finish()
+```
 
 ---
 
@@ -914,6 +947,8 @@ engine.inject_xaiop_sync(data_id, ">\nb:2\n")
 
 可选解析路径，面向不完美模型输出。**不**改变已封存线文协议；只改变摄入恢复。默认**关闭**。
 
+这一节是 `parse_sync` 的 Compat ×8。字节扫描的 `recover` 只作用在 `XaiopByteParser`，不打开这八项 fix。
+
 | 入口 | 形式 |
 | --- | --- |
 | 自由 `parse_sync` | `bool \| CompatPolicy \| partial dict` |
@@ -952,8 +987,8 @@ engine.set_compat_forced_root(False)  # 模式关闭时返回 False
 | 导出 | 值 / 说明 |
 | --- | --- |
 | `PROTOCOL_VERSION` | `"0.7.0"` |
-| `SDK_VERSION` | `"0.16.0"` |
-| `__version__` | `"0.16.0"` |
+| `SDK_VERSION` | `"0.17.0"` |
+| `__version__` | `"0.17.0"` |
 | `DOT_POLICY` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` |
 | `MERGE_CONFLICT` | `OVERWRITE` · `KEEP` |
 | `STREAM_MODES` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -991,6 +1026,7 @@ engine.set_compat_forced_root(False)  # 模式关闭时返回 False
 | 错误 | 时机 |
 | --- | --- |
 | `XaiopSyntaxError` | 非法线文；可选 `.line`。严格：立即失败。Compat：恢复失败或错误变化时仍抛 |
+| `XaiopByteError` | 字节扫描失败。`.code` 为 `syntax` / `utf8` / `address-operator` / `closed` / `no-tree` |
 | `XaiopEncodeError` | 非法 encode 输入 / 选项 / 拒绝的键；可选 `.path`（例如 `$.meta.name`） |
 | `XaiopTypeError` | 类型注册表 / 冻结 / schema 检查失败；可选 `.path` / `.expected` / `.actual` / `.polarity` |
 | `XaiopControlError` | 未知 / 畸形控制帧（默认软处理；见 §7.6） |

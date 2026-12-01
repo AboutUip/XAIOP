@@ -1,22 +1,22 @@
-﻿# Protocol Documents — XAIOP Protocol Package v0.7.0 (Draft)
+﻿# Protocol Documents — XAIOP Protocol Package v0.7.0 (Frozen)
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 | Field | Value |
 | --- | --- |
 | Document ID | `PROT-INDEX` |
-| Status | **Draft** |
+| Status | **Frozen** |
 | Version | 0.7.0 |
-| Last updated | 2026-08-27 |
+| Last updated | 2026-11-20 |
 | Normative | Informative (index) |
 
 ---
 
-## Working package
+## Sealed package
 
-This directory describes the **working XAIOP protocol package v0.7.0 (Draft)**: streaming, line-oriented, cursor-construction wire grammar and semantics. Package **0.6.0** remains Frozen and citable.
+This directory describes the **locked XAIOP protocol package v0.7.0 (Frozen)**: streaming, line-oriented, cursor-construction wire grammar and semantics. Package **0.6.0** remains Frozen and citable.
 
-**Draft** means the normative text under this version number may still change until seal. Frozen **0.6.0** text is immutable. See [../meta/status-and-versioning.md](../meta/status-and-versioning.md) · [../meta/releases.md](../meta/releases.md).
+**Frozen** means the normative text under this version number was locked on 2026-11-20 and must not change meaning. Later wire changes require a new version number. See [../meta/status-and-versioning.md](../meta/status-and-versioning.md) · [../meta/releases.md](../meta/releases.md).
 
 **Fixture:** [../examples/complex.xaiop](../examples/complex.xaiop) → [../examples/complex.expected.json](../examples/complex.expected.json)
 

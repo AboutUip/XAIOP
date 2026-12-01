@@ -46,7 +46,7 @@ Encode is **not** a general JSON serializer: legal JSON keys can be illegal Labe
 
 ## 2b. String value hazards (SDK validation)
 
-Physical `U+000A` / `U+000D` in a string **value** are encoded as the two-character sequences `\n` / `\r` (protocol **0.7.0** Draft, always on). `\\` encodes a backslash. Encode **MUST NOT** emit a physical line break inside a Content payload. Unknown `\x` and a trailing `\` are **parse** syntax errors.
+Physical `U+000A` / `U+000D` in a string **value** are encoded as the two-character sequences `\n` / `\r` (protocol **0.7.0** Frozen, always on). `\\` encodes a backslash. Encode **MUST NOT** emit a physical line break inside a Content payload. Unknown `\x` and a trailing `\` are **parse** syntax errors.
 
 | Value | Why rejected |
 | --- | --- |

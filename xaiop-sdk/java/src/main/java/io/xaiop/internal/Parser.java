@@ -15,7 +15,7 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * Deterministic XAIOP parser (protocol v0.7.0 Draft).
+ * Deterministic XAIOP parser (protocol v0.7.0 Frozen).
  * Silent repair exists only under an explicit compatibility policy.
  *
  * <p>Faithful port of the internal {@code class Parser} from the Node.js SDK's
@@ -1263,6 +1263,92 @@ public final class Parser {
     return lines;
   }
 
+  /** One cursor after the lines fed so far. {@code length} is the array length, or -1. */
+  public static final class CursorInfo {
+    public final List<Object> path;
+    public final String kind;
+    public final int length;
+
+    public CursorInfo(List<Object> path, String kind, int length) {
+      this.path = path;
+      this.kind = kind;
+      this.length = length;
+    }
+  }
+
+  /** Identity walk. Fuzzy locate frames omit {@code viaKey}; the child is found on its parent. */
+  public List<CursorInfo> cursorInfos() {
+    List<List<Frame>> stacks =
+        broadcastStacks != null && !broadcastStacks.isEmpty() ? broadcastStacks : List.of(stack);
+    if (stacks.size() == 1 && stacks.get(0).isEmpty()) {
+      return List.of(new CursorInfo(List.of(), "none", -1));
+    }
+    List<CursorInfo> out = new ArrayList<>(stacks.size());
+    for (List<Frame> st : stacks) out.add(cursorInfo(st));
+    return out;
+  }
+
+  private CursorInfo cursorInfo(List<Frame> frames) {
+    if (frames == null || frames.isEmpty()) {
+      return new CursorInfo(List.of(), "none", -1);
+    }
+    List<Object> path = new ArrayList<>();
+    for (int i = 1; i < frames.size(); i++) {
+      Frame parent = frames.get(i - 1);
+      Frame child = frames.get(i);
+      if (parent.kind == NodeKind.ARRAY) {
+        @SuppressWarnings("unchecked")
+        List<Object> arr = (List<Object>) parent.value;
+        int idx = child.viaIndex;
+        if (!(idx >= 0 && idx < arr.size() && arr.get(idx) == child.value)) {
+          idx = -1;
+          if (child.kind != NodeKind.SCALAR) {
+            for (int j = 0; j < arr.size(); j++) {
+              if (arr.get(j) == child.value) {
+                idx = j;
+                break;
+              }
+            }
+          }
+        }
+        if (idx < 0) {
+          throw new XaiopSyntaxError("cursor path lost", lineNo);
+        }
+        path.add(idx);
+      } else {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> obj = (Map<String, Object>) parent.value;
+        String key = child.viaKey;
+        if (!(key != null && obj.containsKey(key) && obj.get(key) == child.value)) {
+          key = null;
+          for (Map.Entry<String, Object> e : obj.entrySet()) {
+            if (e.getValue() == child.value) {
+              key = e.getKey();
+              break;
+            }
+          }
+        }
+        if (key == null) {
+          throw new XaiopSyntaxError("cursor path lost", lineNo);
+        }
+        path.add(key);
+      }
+    }
+    Frame top = frames.get(frames.size() - 1);
+    int length = -1;
+    if (top.kind == NodeKind.ARRAY) {
+      length = ((List<?>) top.value).size();
+    }
+    String kind =
+        switch (top.kind) {
+          case OBJECT -> "object";
+          case ARRAY -> "array";
+          case FRAGMENT -> "fragment";
+          case SCALAR -> "scalar";
+        };
+    return new CursorInfo(path, kind, length);
+  }
+
   /**
    * {@code !path} -- complete path-fragment matches over the whole tree (outer prune);
    * enter broadcast multi-cursor mode.
@@ -1541,11 +1627,11 @@ public final class Parser {
     }
   }
 
-  static Object parseValue(String rawValue) {
+  public static Object parseValue(String rawValue) {
     return parseValue(rawValue, null);
   }
 
-  static Object parseValue(String rawValue, Integer lineNo) {
+  public static Object parseValue(String rawValue, Integer lineNo) {
     if (rawValue.isEmpty()) return rawValue;
     boolean forced = false;
     String payload = rawValue;

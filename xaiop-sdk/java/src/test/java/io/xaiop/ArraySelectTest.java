@@ -11,7 +11,7 @@ import io.xaiop.stream.Materialize;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Protocol 0.7.0 Draft — array element select {@code ?} and bare {@code &}. */
+/** Protocol 0.7.0 Frozen — array element select {@code ?} and bare {@code &}. */
 class ArraySelectTest {
 
   private static String wire(String... lines) {

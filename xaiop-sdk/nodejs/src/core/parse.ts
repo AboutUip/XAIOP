@@ -13,7 +13,7 @@ import { decodeWireLabel } from "./label-escape.js";
  */
 
 /**
- * Deterministic XAIOP parser (protocol v0.7.0 Draft).
+ * Deterministic XAIOP parser (protocol v0.7.0 Frozen).
  * Silent repair exists only under an explicit compatibility policy.
  * Optional {@link ParseOptions.symbolKeys}: decode U+001F label escapes (pair with encode).
  */
@@ -169,6 +169,16 @@ export class LiveXaiopParser {
    */
   cursorRestoreLines() {
     return this._p.cursorRestoreLines();
+  }
+
+  /**
+   * Cursor locations after the lines fed so far.
+   * One entry per broadcast cursor. `path` is the container address
+   * (array indexes are numbers). `length` is the array length, or -1.
+   * @returns {{ path: (string|number)[], kind: string, length: number }[]}
+   */
+  cursorInfos() {
+    return this._p.cursorInfos();
   }
 }
 
@@ -1491,6 +1501,73 @@ class Parser {
     }
     return lines;
   }
+
+  /**
+   * Identity walk from the root frame. Fuzzy locate frames omit viaKey;
+   * the child object is still found on its parent.
+   * @returns {{ path: (string|number)[], kind: string, length: number }[]}
+   */
+  cursorInfos() {
+    const stacks =
+      this.broadcastStacks && this.broadcastStacks.length
+        ? this.broadcastStacks
+        : [this.stack];
+    if (stacks.length === 1 && (!stacks[0] || stacks[0].length === 0)) {
+      return [{ path: [], kind: "none", length: -1 }];
+    }
+    return stacks.map((st) => this._cursorInfo(st));
+  }
+
+  /**
+   * @param {{ kind: NodeKind, value: unknown, viaKey?: string|null, viaIndex?: number }[]} stack
+   */
+  _cursorInfo(stack) {
+    if (!stack || stack.length === 0) {
+      return { path: [], kind: "none", length: -1 };
+    }
+    /** @type {(string|number)[]} */
+    const path = [];
+    for (let i = 1; i < stack.length; i++) {
+      const parent = stack[i - 1];
+      const child = stack[i];
+      if (parent.kind === "array") {
+        const arr = /** @type {unknown[]} */ (parent.value);
+        let idx = child.viaIndex;
+        if (
+          typeof idx !== "number" ||
+          idx < 0 ||
+          idx >= arr.length ||
+          !Object.is(arr[idx], child.value)
+        ) {
+          idx = child.kind === "scalar" ? -1 : arr.indexOf(child.value);
+        }
+        if (typeof idx !== "number" || idx < 0) {
+          throw new XaiopSyntaxError("cursor path lost", { line: this.lineNo });
+        }
+        path.push(idx);
+      } else {
+        const obj = /** @type {Record<string, unknown>} */ (parent.value);
+        let key = child.viaKey ?? null;
+        if (!(key != null && Object.is(obj[key], child.value))) {
+          key = null;
+          for (const k of Object.keys(obj)) {
+            if (Object.is(obj[k], child.value)) {
+              key = k;
+              break;
+            }
+          }
+        }
+        if (key == null) {
+          throw new XaiopSyntaxError("cursor path lost", { line: this.lineNo });
+        }
+        path.push(key);
+      }
+    }
+    const top = stack[stack.length - 1];
+    const length =
+      top.kind === "array" ? /** @type {unknown[]} */ (top.value).length : -1;
+    return { path, kind: top.kind, length };
+  }
 }
 
 /**
@@ -1814,7 +1891,7 @@ function unescapeContent(payload, lineNo) {
  * @param {string} rawValue
  * @param {number} [lineNo]
  */
-function parseValue(rawValue, lineNo) {
+export function parseValue(rawValue, lineNo) {
   if (rawValue.length === 0) return rawValue;
   const c0 = rawValue.charCodeAt(0);
   let payload = rawValue;

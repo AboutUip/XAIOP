@@ -2,10 +2,10 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**Protocol**: v0.7.0 Draft  
-**SDK**: 0.16.0 (TypeScript) · npm **`@bylan280/xaiop`**  
+**Protocol**: v0.7.0 Frozen  
+**SDK**: 0.17.0 (TypeScript) · npm **`@xuan0104/xaiop`**  
 **Runtime**: default entry **Node.js ≥ 18 (ESM)**; browser via subpath (see §0)  
-**Code**: [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/) (`src/` TS → `dist/`) · [npm](https://www.npmjs.com/package/@bylan280/xaiop)  
+**Code**: [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/) (`src/` TS → `dist/`) · [npm](https://www.npmjs.com/package/@xuan0104/xaiop)  
 **Node product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) (optional guide; not a cross-language mandate) · **Releases**: [../../meta/releases.md](../../meta/releases.md)
 
 ---
@@ -14,16 +14,16 @@
 
 | Entry | Environment | Surface |
 | --- | --- | --- |
-| `import "@bylan280/xaiop"` | **Node.js ≥ 18** (primary) | Full: parse/encode/engine/stream/`XaiopWs` listen+connect |
-| `import "@bylan280/xaiop/browser"` | **Browsers** (client subset) | Core + **phase streaming** `XaiopStream` (fetch/SSE/native WS) + `XaiopBrowserWs.connect`; **no** listen/hub |
-| `import "@bylan280/xaiop/core"` | Isomorphic (Node or bundler) | Wire core only: parse/encode/merge/checkpoint/engine; **no** network I/O |
+| `import "@xuan0104/xaiop"` | **Node.js ≥ 18** (primary) | Full: parse/encode/engine/stream/`XaiopWs` listen+connect |
+| `import "@xuan0104/xaiop/browser"` | **Browsers** (client subset) | Core + **phase streaming** `XaiopStream` (fetch/SSE/native WS) + `XaiopBrowserWs.connect`; **no** listen/hub |
+| `import "@xuan0104/xaiop/core"` | Isomorphic (Node or bundler) | Wire core only: parse/encode/merge/checkpoint/engine; **no** network I/O |
 
 | Claim | |
 | --- | --- |
-| Default `"@bylan280/xaiop"` works in browsers as-is | **No** (pulls `ws` / `node:stream`) |
+| Default `"@xuan0104/xaiop"` works in browsers as-is | **No** (pulls `ws` / `node:stream`) |
 | Browser server `listen` | **No** — use Node `XaiopWs.listen`; browser only `connect` / `XaiopStream` |
 | Browser **`.` phase Diff** | **Yes** — same `DotCheckpointEngine` as Node (`onChunk` / `onPhase`, Commit, optional `cover` / `mergeChunkWindow` / `typeCheck` / **line intercept** / **Annotation Span** / **Control Root**) |
-| Wire semantics | All three entries share one `core` (protocol package **0.7.0** Draft) |
+| Wire semantics | All three entries share one `core` (protocol package **0.7.0** Frozen) |
 
 This repository’s **SDK focus is Node.js**; other-language ports need not match the full Node surface.
 
@@ -34,7 +34,7 @@ This repository’s **SDK focus is Node.js**; other-language ports need not matc
 0. [Runtime scope and entrypoints](#0-runtime-scope-and-entrypoints)
 1. [Quick start](#1-quick-start)
 2. [Core concepts](#2-core-concepts)
-3. [Parse API](#3-parse-api)
+3. [Parse API](#3-parse-api) (incl. [§3.4 Byte scan](#34-xaiopbyteparser--xaiopsink))
 4. [Encode API](#4-encode-api)
 5. [Engine API](#5-engine-api) (incl. [§5.5 Type checking](#55-type-checking-instance))
 6. [Streaming API](#6-streaming-api) (incl. [§6.4 Line intercept](#64-line-intercept-onlineintercept) · [§6.5 Annotation Span](#65-annotation-span-onannotationspan) · phase `meta.seq`)
@@ -66,7 +66,7 @@ import {
   XaiopStream,
   PROTOCOL_VERSION,
   SDK_VERSION,
-} from "@bylan280/xaiop";
+} from "@xuan0104/xaiop";
 
 // XAIOP → JSON
 parseSync(">\na:1\n");           // → { a: 1 }
@@ -85,10 +85,10 @@ stream.onChunk((diff) => {});
 await stream.send({ transport: "http" });
 ```
 
-Browser (**phase Diffs supported**; import from `@bylan280/xaiop/browser`):
+Browser (**phase Diffs supported**; import from `@xuan0104/xaiop/browser`):
 
 ```js
-import { XaiopStream, XaiopBrowserWs, TRANSPORT_KIND } from "@bylan280/xaiop/browser";
+import { XaiopStream, XaiopBrowserWs, TRANSPORT_KIND } from "@xuan0104/xaiop/browser";
 
 const stream = new XaiopStream(url);
 stream.onChunk((diff) => { /* that phase’s JSON */ });
@@ -106,7 +106,7 @@ Primary methods are **async**, with matching **sync** variants (parse / encode /
 
 ## 2. Core concepts
 
-**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. The legacy name “eXtensible AI Output Protocol” is **not** the definition. These SDK docs describe the Node.js implementation of **protocol package 0.7.0 Draft** (SDK **0.16.0**).
+**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. The legacy name “eXtensible AI Output Protocol” is **not** the definition. These SDK docs describe the Node.js implementation of **protocol package 0.7.0 Frozen** (SDK **0.17.0**).
 
 - Full grammar: [../../protocol/syntax.md](../../protocol/syntax.md)
 - Seal and release index: [../../meta/releases.md](../../meta/releases.md)
@@ -220,7 +220,7 @@ Parse full XAIOP text to JSON or a Fragment (sync / async).
 - Empty source → `{}`
 
 ```js
-import { parseSync, CompatPolicy } from "@bylan280/xaiop";
+import { parseSync, CompatPolicy } from "@xuan0104/xaiop";
 
 parseSync(">\na:1\n");
 parseSync(text, true);
@@ -245,7 +245,7 @@ cursorRestoreLines(): string[]     // `>` / `>name-` chain for cover restore; at
 | Method | Notes |
 | --- | --- |
 | `feedLine` | Complete logical line (no trailing LF/CRLF). `""` → `empty line is a Content syntax error` |
-| `feedText` | Split like `parseSync` — **no half-line buffer across calls**; a trailing segment without LF is a full line. For arbitrary network chunks use `DotCheckpointEngine.push` / `XaiopStream` |
+| `feedText` | Split like `parseSync` — **no half-line buffer across calls**; a trailing segment without LF is a full line. For content before newline use §3.4. Phase snapshots stay on `DotCheckpointEngine.push` / `XaiopStream` |
 | `value` | Current document (further feeds mutate in place) |
 | `cursorRestoreLines` | Unavailable while broadcast is active; anonymous / array-element frames on stack → syntax error |
 
@@ -271,6 +271,80 @@ Returned in strict mode when there is no anonymous root and the document opens w
 | `notation()` | Debug string, e.g. `"a":{}` |
 
 Streaming / WS JSON surfaces run `materializeSnapshot`: fragment → clone of `entries`. Engine `get` keeps the fragment.
+
+### 3.4 `XaiopByteParser` / `XaiopSink`
+
+Consumer byte scan. The wire stays 0.7.0. `parseSync`, `LiveXaiopParser.feedLine`, and `DotCheckpointEngine` phase commits stay as they are. Operators are a closed set, so the scanner is a byte state machine. Structure lines commit at newline. Content after the first colon can be delivered before that newline.
+
+```ts
+new XaiopByteParser({
+  mode?: "walk" | "addressable",  // default "walk"
+  symbolKeys?: boolean,           // default false
+  demuxControl?: boolean,         // default false
+})
+push(chunk: string | Uint8Array): event[]
+finish(): event[]
+value(): unknown                 // addressable only; walk throws code "no-tree"
+events: event[]
+
+new XaiopSink(options?)          // same three options
+on(path, "append" | "replace" | "clone", { onText?, onCommit?, onCancel?, onRecover? })
+onEvent(ev)                 // forwards every parser event unchanged
+push(chunk) / finish() / value()
+```
+
+| Option | Meaning |
+| --- | --- |
+| `walk` | Key stack only. A line-start byte `= @ ! ? &` fails immediately (`address-operator`). No tree |
+| `addressable` | Finished lines go to `LiveXaiopParser`. `value()` matches this language's `parseSync`, including fragments |
+| `symbolKeys` | Same as `parseSync`, default off |
+| `demuxControl` | Default off, so `#!` stays an annotation. On, the header and the next line become one `control` event and do not enter the document |
+
+The four languages match event sequences, not class names. Inside one `push`, ready text for one open value is one `content-text`. Across pushes, concatenating `text` must match. Commits and structure do not depend on chunk boundaries.
+
+| `type` | Fields |
+| --- | --- |
+| `content-open` | `key`, `paths` |
+| `content-text` | `key`, `paths`, `text` (unescaped; spaces that force a string are not `text`) |
+| `content-commit` | `key`, `paths`, `value` (typed at newline; a later write replaces) |
+| `structure` | `kind`, `raw`, `name`, `arg`, `annotation`, `cursors` (paths after the operator) |
+| `control` | `header`, `body` (`demuxControl` only) |
+| `error` | `code`, `line` (1-based, including demuxed control lines), then throw |
+
+`paths` is an array of segment arrays. Numbers are indexes. Broadcast is one event carrying every path.
+
+| `code` | When |
+| --- | --- |
+| `syntax` | Wire syntax, including a bad escape, a dangling `\`, an empty line, a bad name |
+| `utf8` | Invalid UTF-8, or a sequence still incomplete at `finish` |
+| `address-operator` | `walk` saw `= @ ! ? &` at line start |
+| `closed` | `push` / `finish` after an error or after `finish`. No second `error` event |
+| `no-tree` | `value()` in `walk`. No event |
+
+Locked with `xaiop-sdk/conformance/byte-parse/cases.json`: a half-written number commits at newline; escapes are only `\n` `\r` `\\`; an invalid UTF-8 byte inside a chunk does not deliver the prefix decoded from that chunk; a newline at line start stays pending until another line begins, and `finish` drops trailing extra newlines; a line-start `:` is an empty-key array scalar; `>>` is not rejected at the second byte. A BOM `EF BB BF` may split across pushes.
+
+The sink matches the whole path. `append` receives `content-text` only. `replace` and `clone` receive `content-commit` only. `clone` runs `structuredClone` on the committed value (scalars compare equal to the original). A matching `content-cancel` calls `onCancel`. The next `recover` in that same batch calls `onRecover` only for subscriptions just cancelled. `onEvent` receives every event, including `structure` and `recover`, and adds no new meaning.
+
+```js
+import { XaiopByteParser, XaiopSink } from "@xuan0104/xaiop";
+
+const parser = new XaiopByteParser({ mode: "addressable" });
+parser.push("text:hel");
+parser.push("lo\n");
+parser.finish();
+
+const sink = new XaiopSink({ mode: "addressable" });
+sink.on(["article", "body", "text"], "append", {
+  onText: (text) => process.stdout.write(text),
+});
+sink.push(">\n>article\n>body\ntext:hel");
+sink.push("lo\n");
+sink.finish();
+```
+
+Phase snapshots stay at `.`. If the transport flushes only whole lines, `content-text` collapses to one delivery at newline. That is the transport. This API does not commit structure early.
+
+`recover` defaults to `"off"`. `"structure"` drops a bad line that is not an enter or exit. A failed enter or `<name` skips forward until a lone `.` or the `<` that returns to the frame from before the error. `"guess"` does not stop on a bad line. It rewrites that line from the error class into a node that can stay. Neither recovery matches strict `parseSync`, and they cannot be combined. While broadcast is active, `structure` does not balance; it drops the line. Guess mode replaces illegal UTF-8 with U+FFFD and continues. Recovery emits `recover` (`action` is `drop`, `skip`, or `rewrite`). If text already streamed for a line that is then abandoned, a `content-cancel` follows.
 
 ---
 
@@ -301,7 +375,7 @@ Free functions / `XaiopEngine` static / instance produce the same wire for the s
 
 **Rejected string values (throw `XaiopEncodeError`):** **beginning with U+0020 SPACE** (forced-string markers after `:` are not payload — emitting such values would silently strip leading spaces on parse). Tab (`U+0009`) and trailing spaces remain encodable. Semantic CR/LF in the value are encoded as `\n` / `\r` (protocol **0.7.0**); a physical line break is never placed inside a Content payload.
 ```js
-import { encodeSync, DOT_POLICY } from "@bylan280/xaiop";
+import { encodeSync, DOT_POLICY } from "@xuan0104/xaiop";
 
 encodeSync({ a: 1, b: 2 }); // default perTopLevelKey
 encodeSync({ a: 1, b: 2 }, { dotPolicy: DOT_POLICY.NONE });
@@ -349,7 +423,7 @@ Constants: `DOT_POLICY` · `LABEL_ESCAPE_INTRODUCER` (`"\u001f"`).
 `XaiopEngine`: in-memory store (runtime data ids) plus parse / encode / merge-inject. Compatibility mode is **off** by default.
 
 ```js
-import { XaiopEngine } from "@bylan280/xaiop";
+import { XaiopEngine } from "@xuan0104/xaiop";
 
 const engine = new XaiopEngine();
 const engineCompat = new XaiopEngine({ compatibilityMode: true });
@@ -421,7 +495,7 @@ const engineCompat = new XaiopEngine({ compatibilityMode: true });
 | When | `upload` / `uploadSync` / `uploadJson*` / `injectXaiop*` / `injectJson*` |
 
 ```js
-import { XaiopEngine, TYPE, objectType, arrayType } from "@bylan280/xaiop";
+import { XaiopEngine, TYPE, objectType, arrayType } from "@xuan0104/xaiop";
 
 const eng = new XaiopEngine();
 eng.registerType("data.fork", TYPE.STRING);
@@ -465,7 +539,7 @@ Deep-dive: [notes/typecheck.md](notes/typecheck.md).
 HTTP / SSE / WebSocket / RAW **consumer**. Text feeds `DotCheckpointEngine`, emits Diffs on `.`, and parses the final Snapshot at EOF.
 
 ```js
-import { XaiopStream, STREAM_MODES, TRANSPORT_KIND } from "@bylan280/xaiop";
+import { XaiopStream, STREAM_MODES, TRANSPORT_KIND } from "@xuan0104/xaiop";
 
 const stream = new XaiopStream(url, {
   streamProcessing: true,   // default
@@ -612,7 +686,7 @@ Deep notes: [notes/streaming-parse.md](notes/streaming-parse.md) · [notes/histo
 | Rewrite / skip | **Yes** (return string or `null`) | **No** |
 
 ```js
-import { LINE_KIND, DotCheckpointEngine } from "@bylan280/xaiop";
+import { LINE_KIND, DotCheckpointEngine } from "@xuan0104/xaiop";
 
 eng.onLineIntercept(({ raw, view }) => {
   if (view.kind === LINE_KIND.ANNOTATION) return null; // skip line
@@ -684,7 +758,7 @@ The **wire** does not define `connect` / Promises / callback order; the followin
 ### 7.1 `XaiopWs`
 
 ```js
-import { XaiopWs } from "@bylan280/xaiop";
+import { XaiopWs } from "@xuan0104/xaiop";
 
 const hub = await XaiopWs.listen({ port: 0, host: "127.0.0.1" });
 hub.onConnection(async (conn) => {
@@ -777,7 +851,7 @@ Full table and test reference: [notes/ws-session.md](notes/ws-session.md) §5.
 
 ### 7.6 Browser `xaiop/browser` — phase client
 
-Import from **`@bylan280/xaiop/browser`** (not the default `"xaiop"`). Shares Node’s `DotCheckpointEngine` in `core`: `.` phases, later-wins Diff/Commit, optional `cover` / `mergeChunkWindow` / `asyncParse` / **`typeCheck`** (§5.5) / **line intercept** (§6.4) / **Annotation Span** (§6.5) / **Control Root** (§7.7).
+Import from **`@xuan0104/xaiop/browser`** (not the default `"xaiop"`). Shares Node’s `DotCheckpointEngine` in `core`: `.` phases, later-wins Diff/Commit, optional `cover` / `mergeChunkWindow` / `asyncParse` / **`typeCheck`** (§5.5) / **line intercept** (§6.4) / **Annotation Span** (§6.5) / **Control Root** (§7.7).
 
 | API | Phases | Notes |
 | --- | --- | --- |
@@ -787,7 +861,7 @@ Import from **`@bylan280/xaiop/browser`** (not the default `"xaiop"`). Shares No
 | `xaiop/core` | No network | Local `DotCheckpointEngine` only; you feed text yourself |
 
 ```js
-import { XaiopBrowserWs } from "@bylan280/xaiop/browser";
+import { XaiopBrowserWs } from "@xuan0104/xaiop/browser";
 
 const client = await XaiopBrowserWs.connect(url, {
   onPhase: (diff) => {
@@ -802,7 +876,7 @@ console.log(await client.done);
 | vs Node `XaiopWs` | |
 | --- | --- |
 | Socket | `globalThis.WebSocket` only |
-| `listen` / `XaiopWsHub` | **Not provided** (server still `import { XaiopWs } from "@bylan280/xaiop"`) |
+| `listen` / `XaiopWsHub` | **Not provided** (server still `import { XaiopWs } from "@xuan0104/xaiop"`) |
 | `connect` early-frame semantics | **Same**: callbacks in options; resolve ≠ “no events yet” |
 | Phase / Diff / Commit / `cover` / `typeCheck` / line intercept / Annotation Span / Control Root | **Same** (one checkpoint / freeze session); `pushTypeConsistency` is server-side |
 
@@ -859,7 +933,7 @@ Engine inject (mutates store):
 `InjectOptions`: `conflict`, `compat`, `as: "json"|"xaiop"` (default `json`), `encodeOptions`.
 
 ```js
-import { mergeToJson, MERGE_CONFLICT, XaiopEngine } from "@bylan280/xaiop";
+import { mergeToJson, MERGE_CONFLICT, XaiopEngine } from "@xuan0104/xaiop";
 
 mergeToJson({ a: 1 }, ">\nb:2\n", { conflict: MERGE_CONFLICT.KEEP });
 
@@ -873,6 +947,8 @@ engine.injectXaiopSync(id, ">\nb:2\n");
 ## 9. Compatibility mode
 
 Optional parse path for imperfect model output. Does **not** change the sealed wire protocol; only changes ingest recovery. **Off** by default.
+
+This section is Compat ×8 for `parseSync`. Byte-scan `recover: "structure" | "guess"` is a separate switch on `XaiopByteParser`. It does not enable these eight fixes, and its tree is not required to match strict `parseSync`.
 
 | Entry | Form |
 | --- | --- |
@@ -896,7 +972,7 @@ When enabled with no overrides: **all eight** fixes on. Plain objects override d
 Exports: `CompatPolicy`, `COMPAT_FIX_IDS`, `COMPAT_FIX_DEFAULTS`.
 
 ```js
-import { parseSync, CompatPolicy } from "@bylan280/xaiop";
+import { parseSync, CompatPolicy } from "@xuan0104/xaiop";
 
 parseSync(text, new CompatPolicy({ forcedRoot: false }));
 engine.setCompatibilityMode(true);
@@ -912,7 +988,7 @@ Recovery does **not** invent field names; still throws `XaiopSyntaxError` when r
 | Export | Value / notes |
 | --- | --- |
 | `PROTOCOL_VERSION` | `"0.7.0"` |
-| `SDK_VERSION` | `"0.16.0"` |
+| `SDK_VERSION` | `"0.17.0"` |
 | `DOT_POLICY` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` |
 | `MERGE_CONFLICT` | `OVERWRITE` · `KEEP` |
 | `STREAM_MODES` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -944,6 +1020,7 @@ Declarations are emitted by `tsc` under `dist/**/*.d.ts` (default / `browser` / 
 | Error | When |
 | --- | --- |
 | `XaiopSyntaxError` | Illegal wire; optional `.line`. Strict: fail immediately. Compat: still throws when recovery fails or the error changes |
+| `XaiopByteError` | Byte-scan failure. `.code` is `syntax` / `utf8` / `address-operator` / `closed` / `no-tree`; `.line` may be unset |
 | `XaiopEncodeError` | Illegal encode input / options / rejected keys; optional `.path` (e.g. `$.meta.name`) |
 | `XaiopTypeError` | Type registry / freeze / schema check failure; optional `.path` / `.expected` / `.actual` / `.polarity` |
 | `XaiopControlError` | Unknown / malformed control frame (soft by default; see §7.7) |
@@ -951,7 +1028,7 @@ Declarations are emitted by `tsc` under `dist/**/*.d.ts` (default / `browser` / 
 | `TypeError` | Bad argument types (non-string source, illegal `conflict` / `as`, `pushTypeConsistency` prerequisites, etc.) |
 
 ```js
-import { parseSync, encodeSync, XaiopSyntaxError, XaiopEncodeError } from "@bylan280/xaiop";
+import { parseSync, encodeSync, XaiopSyntaxError, XaiopEncodeError } from "@xuan0104/xaiop";
 
 try {
   parseSync(">\n&\n"); // bare & → XaiopSyntaxError

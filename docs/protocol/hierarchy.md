@@ -5,11 +5,11 @@
 | Field | Value |
 | --- | --- |
 | Document ID | `PROT-HIER` |
-| Status | **Draft** |
+| Status | **Frozen** |
 | Version | 0.7.0 |
 | Spec title | Boundary & Hierarchy Specification |
 | Spec version | v0.1 |
-| Last updated | 2026-08-27 |
+| Last updated | 2026-11-20 |
 | Normative | **Normative** |
 | Depends on | `PROT-SYNTAX`, `PROT-BOUND`, `TERM-GLOSS` |
 | Informs | `PROT-STREAM`, `PROT-CONTENT`, `CONF` |

@@ -33,7 +33,7 @@
 ## 2. 最小示例
 
 ```js
-import { XaiopWs } from "@bylan280/xaiop";
+import { XaiopWs } from "@xuan0104/xaiop";
 
 const hub = await XaiopWs.listen({ port: 0, host: "127.0.0.1" });
 hub.onConnection(async (conn) => {

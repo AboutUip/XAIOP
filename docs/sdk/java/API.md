@@ -2,8 +2,8 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**Protocol**: v0.7.0 Draft  
-**SDK**: 0.16.0 (Java)  
+**Protocol**: v0.7.0 Frozen  
+**SDK**: 0.17.0 (Java)  
 **Runtime**: **Java 17+** · artifact **`io.github.aboutuip:xaiop`** (Maven Central; Java packages `io.xaiop.*`; single JAR, zero runtime deps)  
 **Code**: [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/) (`src/main/java/io/xaiop/`)  
 **Parity matrix**: [ALIGNMENT.md](ALIGNMENT.md) · **Product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) · **Releases**: [../../meta/releases.md](../../meta/releases.md)  
@@ -30,7 +30,7 @@ Java ships **one JAR**. There is **no** `xaiop/browser` / `xaiop/core` subpath s
 | Server `listen` | **Yes** — `XaiopWs.listen` (zero-dep RFC6455 `ServerSocket`) |
 | Client `connect` | **Yes** — JDK `HttpClient` WebSocket (`XaiopWs.connect`) |
 | Phase Diff (`.` / cover / intercept / Annotation Span / Control Root / typeCheck) | **Yes** — same observable semantics as Node |
-| Wire semantics | Protocol package **0.7.0** Draft; cross-checked against Node via **golden CI** ([ALIGNMENT.md §7](ALIGNMENT.md#7-how-parity-is-verified)) |
+| Wire semantics | Protocol package **0.7.0** Frozen; cross-checked against Node via **golden CI** ([ALIGNMENT.md §7](ALIGNMENT.md#7-how-parity-is-verified)) |
 
 ### Java idioms (vs Node)
 
@@ -71,7 +71,7 @@ Java ships **one JAR**. There is **no** `xaiop/browser` / `xaiop/core` subpath s
 <dependency>
   <groupId>io.xaiop</groupId>
   <artifactId>xaiop</artifactId>
-  <version>0.16.0</version>
+  <version>0.17.0</version>
 </dependency>
 ```
 
@@ -128,7 +128,7 @@ Primary methods are **sync**; async mirrors return `CompletableFuture` where Nod
 
 ## 2. Core concepts
 
-**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. These SDK docs describe the Java implementation of **protocol package 0.7.0 Draft** (SDK **0.16.0**), aligned with the Node reference at the observable-semantics level ([ALIGNMENT.md](ALIGNMENT.md)).
+**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. These SDK docs describe the Java implementation of **protocol package 0.7.0 Frozen** (SDK **0.17.0**), aligned with the Node reference at the observable-semantics level ([ALIGNMENT.md](ALIGNMENT.md)).
 
 - Full grammar: [../../protocol/syntax.md](../../protocol/syntax.md)
 - Seal and release index: [../../meta/releases.md](../../meta/releases.md)
@@ -310,6 +310,27 @@ Returned in strict mode when there is no anonymous root and the document opens w
 | `notation()` | Debug string, e.g. `"a":{}` |
 
 Streaming / WS JSON surfaces run `Materialize.materializeSnapshot`: fragment → clone of entries. Engine `getSync` keeps the fragment.
+
+### 3.4 `XaiopByteParser` / `XaiopByteParser.Sink`
+
+Consumer byte scan. Event sequences match Node [§3.4](../nodejs/API.md#34-xaiopbyteparser--xaiopsink). The wire, `Parse.parse`, `LiveXaiopParser.feedLine`, and phase checkpoints stay as they are.
+
+```java
+new XaiopByteParser()
+new XaiopByteParser(String mode, boolean symbolKeys, boolean demuxControl)
+push(String chunk) / push(byte[] chunk)
+finish()
+value()                 // addressable only; walk throws code "no-tree"
+events()
+
+new XaiopByteParser.Sink(String mode, boolean symbolKeys, boolean demuxControl)
+on(path, mode, onText, onCommit)
+on(path, mode, onText, onCommit, onCancel, onRecover)
+onEvent(listener)       // forwards every parser event unchanged
+push(String) / push(byte[]) / finish() / value()
+```
+
+`mode` is `"walk"` or `"addressable"`. The fourth constructor argument `recover` is `"off"` (default), `"structure"`, or `"guess"`, with the same meaning as Node §3.4. `append` receives text only. `replace` / `clone` receive commits only. The path must match exactly. `clone` uses `Json.deepClone`.
 
 ---
 
@@ -918,6 +939,8 @@ engine.injectXaiopSync(id, ">\nb:2\n");
 
 Optional parse path for imperfect model output. Does **not** change the sealed wire protocol; only changes ingest recovery. **Off** by default.
 
+This section is Compat ×8 for `Parse.parse`. Byte-scan `recover` applies only to `XaiopByteParser` and does not enable these eight fixes.
+
 | Entry | Form |
 | --- | --- |
 | Free `Parse.parse` / `parseAsync` | `boolean` \| `CompatPolicy` \| override `Map` |
@@ -957,7 +980,7 @@ Recovery does **not** invent field names; still throws `XaiopSyntaxError` when r
 | Export | Value / notes |
 | --- | --- |
 | `Xaiop.PROTOCOL_VERSION` | `"0.7.0"` |
-| `Xaiop.SDK_VERSION` | `"0.16.0"` |
+| `Xaiop.SDK_VERSION` | `"0.17.0"` |
 | `DotPolicy` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` (string constants) |
 | `MergeConflict` | `OVERWRITE` · `KEEP` |
 | `StreamMode` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -990,6 +1013,7 @@ Javadoc on the public types under `io.xaiop*` is the in-IDE companion to this pa
 | Error | When |
 | --- | --- |
 | `XaiopSyntaxError` | Illegal wire; optional `getLine()`. Strict: fail immediately. Compat: still throws when recovery fails or the error changes |
+| `XaiopByteError` | Byte-scan failure. `code` is `syntax` / `utf8` / `address-operator` / `closed` / `no-tree` |
 | `XaiopEncodeError` | Illegal encode input / options / rejected keys; optional `getPath()` (e.g. `$.meta.name`); `null` path for option-level failures |
 | `XaiopTypeError` | Type registry / freeze / schema check failure; optional path / expected / actual / polarity |
 | `XaiopControlError` | Unknown / malformed control frame (soft by default; see §7.7) |

@@ -22,7 +22,7 @@ XAIOP **规范包**的有序修订历史。
 
 ## 2. 包历史
 
-### 0.7.0 — Draft（进行中）
+### 0.7.0 — 2026-11-20（Frozen）
 
 **类型：** 加法 / 破坏性规范（Content 字符串转义）+ 加法方言（Label 转义 / 符号键模式）。
 
@@ -36,9 +36,9 @@ XAIOP **规范包**的有序修订历史。
 | --- | --- |
 | `PROT-CONTENT` §4 | 语义换行；转义字母表 |
 | `PROT-SYNTAX` §1.8 / §3 | 物理 vs 语义多行 |
-| `PROT-NOTE-LABEL-ESC` | Draft 笔记 [protocol/notes/label-escape.zh-CN.md](../protocol/notes/label-escape.zh-CN.md) |
+| `PROT-NOTE-LABEL-ESC` | 随包封存 [protocol/notes/label-escape.zh-CN.md](../protocol/notes/label-escape.zh-CN.md) |
 | `PROT-HIER` §9 / §12.5 | `?` 选元素；裸 `&` 删元素 |
-| Node.js / Java / Python / Go SDK | 产品 **0.16.0**：Content 解/转义；`symbolKeys`；`?` / 裸 `&`；`LINE_KIND.SELECT` |
+| Node.js / Java / Python / Go SDK | 产品 **0.16.0**：Content 解/转义；`symbolKeys`；`?` / 裸 `&`；`LINE_KIND.SELECT`。产品 **0.17.0**（2026-12-02）在同一已封存线文上增加消费端字节扫描，不改协议包 |
 
 ---
 

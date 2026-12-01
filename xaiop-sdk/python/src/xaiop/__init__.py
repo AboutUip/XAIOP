@@ -1,7 +1,14 @@
-"""XAIOP Python SDK — official product SDK (wire v0.7.0 Draft)."""
+"""XAIOP Python SDK — official product SDK (wire v0.7.0 Frozen)."""
 
 from __future__ import annotations
 
+from .byte_parse import (
+    BYTE_MODE,
+    SINK_MODE,
+    XaiopByteError,
+    XaiopByteParser,
+    XaiopSink,
+)
 from .annotation_span import (
     AnnotationSpan,
     AnnotationSpanView,
@@ -85,7 +92,7 @@ from .types import (
 )
 from .ws import XaiopWs, XaiopWsConnection, XaiopWsHub, listen as ws_listen
 
-__version__ = "0.16.0"
+__version__ = "0.17.0"
 
 __all__ = [
     "COMPAT_FIX_DEFAULTS",
@@ -106,6 +113,8 @@ __all__ = [
     "STREAM_IDLE_LIKE",
     "TRANSPORT_KIND",
     "ALL_STREAM_MODES",
+    "BYTE_MODE",
+    "SINK_MODE",
     "AnnotationSpan",
     "AnnotationSpanView",
     "CompatPolicy",
@@ -123,7 +132,10 @@ __all__ = [
     "TypeChecker",
     "TypeFreezeSession",
     "TypeRegistry",
+    "XaiopByteError",
+    "XaiopByteParser",
     "XaiopControlError",
+    "XaiopSink",
     "XaiopEncodeError",
     "TYPE_SCHEMA_FRAME_PREFIX",
     "XaiopEngine",

@@ -1,4 +1,4 @@
-"""JSON → XAIOP encoder (protocol v0.7.0 Draft wire)."""
+"""JSON → XAIOP encoder (protocol v0.7.0 Frozen wire)."""
 
 from __future__ import annotations
 

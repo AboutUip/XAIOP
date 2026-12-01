@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Module | `github.com/AboutUip/XAIOP/xaiop-sdk/go` |
-| SDK | **0.16.0** |
-| Protocol | **0.7.0** Draft |
-| Install | `go get …/xaiop-sdk/go@v0.16.0` after tag · last tagged [pkg.go.dev@v0.15.1](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1) |
+| SDK | **0.17.0** |
+| Protocol | **0.7.0** Frozen |
+| Install | `go get …/xaiop-sdk/go@v0.17.0` after tag · last tagged [pkg.go.dev@v0.15.1](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1) |
 | Parity | [ALIGNMENT.md](ALIGNMENT.md) |
 
 Import the facade:
@@ -20,12 +20,13 @@ import "github.com/AboutUip/XAIOP/xaiop-sdk/go/xaiop"
 
 | API | Notes |
 | --- | --- |
-| `ProtocolVersion` / `SDKVersion` | `"0.7.0"` / `"0.16.0"` |
+| `ProtocolVersion` / `SDKVersion` | `"0.7.0"` / `"0.17.0"` |
 | `Parse` | STRICT ingest only |
 | `ParseWithOptions` | `Compat` from `compat.Resolve` (×8 fixes) · `SymbolKeys` U+001F decode |
 | `ParseCompat` | Convenience: `ParseWithOptions` + `compat.Resolve(arg)` |
 | `Encode` / `EncodeOptions` | Product defaults: `style=reset`, `dotPolicy=perTopLevelKey`; ES float tokens. This is Node `encodeSync`. **No** `EncodeAsync` (CPU-bound). Label-safe JSON subset, not full RFC 8259 keys (`symbolKeys` = leading line-class only). `ParseJSONPath` / `FormatJSONPath`: JSON-path (`items[0]`); wire `@` uses `>` (`@items>it_1`). |
 | `LiveParser` | Incremental feed (STRICT live). `FeedLine` = complete logical line (`""` is a syntax error). Encode trailing `\n` → `FeedText` / `Parse`, not `strings.Split` + `FeedLine` on the last empty |
+| `NewXaiopByteParser` / `NewXaiopByteParserRecover` / `NewXaiopSink` / `NewXaiopSinkRecover` | Consumer byte scan. Event sequences match Node [§3.4](../nodejs/API.md#34-xaiopbyteparser--xaiopsink). `On` subscribes a path. `OnHooks` also receives cancel and the following `recover`. `OnEvent` forwards events unchanged. `walk` has no tree. With `addressable` and `recover` `"off"`, `Value` matches `Parse`. `!` broadcast hits are ordered by object key |
 | `Materialize` / `MaterializeSnapshot` | Fragment → entries |
 | `MergeJSON` / `MergeToJSON` / `MergeToXAIOP` | Offline merge. Overlay parsed **alone**; `@` + `:value` append is `LiveParser` / concat parse, not merge/inject |
 | `Engine` | Upload / Get / InjectJSON / InjectXAIOP · CompatMode setters. Inject = merge, not live feed |

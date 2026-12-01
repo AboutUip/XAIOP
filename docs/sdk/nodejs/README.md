@@ -4,10 +4,10 @@
 
 | Field | Value |
 | --- | --- |
-| Package | `@bylan280/xaiop` (npm) |
-| SDK | **0.16.0** (TypeScript) |
-| Protocol package | **0.7.0** Draft |
-| Runtime | Node.js ≥ 18 (default entry); browsers → `@bylan280/xaiop/browser` |
+| Package | `@xuan0104/xaiop` (npm) |
+| SDK | **0.17.0** (TypeScript) |
+| Protocol package | **0.7.0** Frozen |
+| Runtime | Node.js ≥ 18 (default entry); browsers → `@xuan0104/xaiop/browser` |
 | Code | [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/) (`src/` → `dist/`) |
 
 **Full API:** [API.md](API.md)
@@ -15,9 +15,9 @@
 **Entrypoints:**
 
 ```js
-import { parseSync, XaiopWs } from "@bylan280/xaiop";                 // full Node surface
-import { parseSync, XaiopBrowserWs } from "@bylan280/xaiop/browser"; // browser client
-import { parseSync, encodeSync } from "@bylan280/xaiop/core";        // isomorphic core
+import { parseSync, XaiopWs } from "@xuan0104/xaiop";                 // full Node surface
+import { parseSync, XaiopBrowserWs } from "@xuan0104/xaiop/browser"; // browser client
+import { parseSync, encodeSync } from "@xuan0104/xaiop/core";        // isomorphic core
 ```
 
 **Protocol:** [../../protocol/](../../protocol/) · [../../meta/releases.md](../../meta/releases.md)  
@@ -29,10 +29,10 @@ import { parseSync, encodeSync } from "@bylan280/xaiop/core";        // isomorph
 
 ## Install
 
-Last published npm is **0.15.1**. This tree is **0.16.0** (`npm install` from the registry still resolves 0.15.1 until this cut is published).
+Previous npm scope `@bylan280/xaiop` stopped at **0.15.1**. This tree is **`@xuan0104/xaiop` 0.17.0**.
 
 ```bash
-npm install @bylan280/xaiop
+npm install @xuan0104/xaiop
 ```
 
 From source:

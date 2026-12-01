@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Document ID | `PROT-SYNTAX` |
-| Status | **Draft** |
+| Status | **Frozen** |
 | Version | 0.7.0 |
-| Last updated | 2026-08-27 |
+| Last updated | 2026-11-20 |
 | Normative | **Normative** — grammar entry point |
 | Depends on | `PROT-BOUND`, `PROT-HIER`, `PROT-CONTENT` |
 | Informs | Generators, Parsers, SKILL authors, `CONF` |

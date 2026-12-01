@@ -68,4 +68,4 @@ content 首字节快路径 · 手写 float · 无 broadcast 直调 · STRICT one
 
 - 跨运行时：[../../../performance.zh-CN.md](../../../performance.zh-CN.md)  
 - 编码注意：[encode-attention.zh-CN.md](encode-attention.zh-CN.md)  
-- 流式解析：[streaming-parse.zh-CN.md](streaming-parse.zh-CN.md)
+- 流式解析：[streaming-parse.zh-CN.md](streaming-parse.zh-CN.md)（相位 checkpoint；字节扫描见该文 §1b，不计入本页阶段计时）

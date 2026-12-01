@@ -4,13 +4,13 @@
 
 | Field | Value |
 | --- | --- |
-| Artifact | `io.github.aboutuip:xaiop` **0.16.0** this tree (last Central **0.15.1**; Java packages `io.xaiop.*`) |
-| Protocol | v0.7.0 Draft (`Xaiop.PROTOCOL_VERSION`) |
-| SDK version constant | `Xaiop.SDK_VERSION` = `0.16.0` |
+| Artifact | `io.github.aboutuip:xaiop` **0.17.0** this tree (Central has no artifact yet; Java packages `io.xaiop.*`) |
+| Protocol | v0.7.0 Frozen (`Xaiop.PROTOCOL_VERSION`) |
+| SDK version constant | `Xaiop.SDK_VERSION` = `0.17.0` |
 | Runtime | Java 17+ (zero runtime dependencies) |
 | Code | [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/) |
 
-This package tracks the Node.js reference (`xaiop` **0.16.0** ↔ protocol **0.7.0** Draft) at the
+This package tracks the Node.js reference (`xaiop` **0.17.0** ↔ protocol **0.7.0** Frozen) at the
 **observable-semantics** level. Pin the artifact version; read `Xaiop.PROTOCOL_VERSION` for the
 wire version. Java has no `xaiop/browser` subpath — listen and connect share one JDK package.
 
@@ -24,11 +24,12 @@ wire version. Java has no `xaiop/browser` subpath — listen and connect share o
 
 ## Status
 
-**Active** — Node-aligned full product surface (protocol **0.7.0** Draft).
+**Active** — Node-aligned full product surface (protocol **0.7.0** Frozen).
 
 | Area | State |
 | --- | --- |
 | `Parse` / `Parse.LiveXaiopParser` / `XaiopFragment` | Done |
+| `XaiopByteParser` / `XaiopByteParser.Sink` | Done |
 | `CompatPolicy` (8 fixes, individually toggleable) | Done |
 | `Encode` (all `dotPolicy` modes incl. path arrays) | Done |
 | `Merge` / inject (`overwrite` / `keep`) | Done |
@@ -111,18 +112,18 @@ The port keeps observable semantics, not JavaScript shapes. See also [ALIGNMENT.
 
 ## Install
 
-Maven Central last published **`io.github.aboutuip:xaiop:0.15.1`**. This tree is **0.16.0** — snippets below match the tree. Java packages remain **`io.xaiop.*`**. Older docs may still write the unpublished GAV `io.xaiop:xaiop` — consumers must use `io.github.aboutuip`.
+Maven Central has no `io.github.aboutuip:xaiop` artifact yet. This tree is **0.17.0** — snippets below match the tree. Java packages remain **`io.xaiop.*`**. Older docs may still write the unpublished GAV `io.xaiop:xaiop` — consumers must use `io.github.aboutuip`.
 
 ```xml
 <dependency>
   <groupId>io.github.aboutuip</groupId>
   <artifactId>xaiop</artifactId>
-  <version>0.16.0</version>
+  <version>0.17.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.aboutuip:xaiop:0.16.0")
+implementation("io.github.aboutuip:xaiop:0.17.0")
 ```
 
 Search: [Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop). Maintainer publish: [MAVEN-CENTRAL.md](../../../xaiop-sdk/java/MAVEN-CENTRAL.md).
@@ -370,6 +371,7 @@ immediately and coalesce the scan onto one daemon thread, so a burst of pushes s
 `Parse.LiveXaiopParser` keeps one live tree across feeds and is observationally equivalent to
 `Parse.parse` over the concatenation of everything fed — that is what the checkpoint engine uses
 internally to avoid re-parsing the growing prefix.
+For content before newline use `XaiopByteParser` ([API §3.4](API.md#34-xaiopbyteparser--xaiopbyteparsersink)); phase snapshots stay on the checkpoint.
 
 ```java
 Parse.LiveXaiopParser live = new Parse.LiveXaiopParser();   // or (true) / (CompatPolicy) / (overrides)
@@ -406,7 +408,7 @@ All of these are unchecked, so call sites mirror the JavaScript throw-anywhere b
 ```bash
 cd xaiop-sdk/java
 mvn test                  # full suite incl. StreamAdvancedTest
-mvn -DskipTests package   # target/xaiop-0.16.0.jar
+mvn -DskipTests package   # target/xaiop-0.17.0.jar
 mvn test                  # includes StreamTest / StreamConsistencyTest / StreamHttpTest / StreamAdvancedTest
 ```
 

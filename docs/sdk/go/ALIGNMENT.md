@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Document | Living parity matrix (Go official port) |
-| Go module | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · SDK **0.16.0** |
-| Node package | `@bylan280/xaiop` **0.16.0** this tree (last npm **0.15.1**) |
-| Protocol wire | **0.7.0** Draft (`xaiop.ProtocolVersion`) |
+| Go module | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · SDK **0.17.0** |
+| Node package | `@xuan0104/xaiop` **0.17.0** this tree (last npm **0.15.1**) |
+| Protocol wire | **0.7.0** Frozen (`xaiop.ProtocolVersion`) |
 | Normative | **No** — product parity inventory |
 | Authority | Node reference + [../behavioral-contract.md](../behavioral-contract.md) |
 
@@ -20,10 +20,10 @@
 
 | Stack | Package / module | SDK | Protocol | Status |
 | --- | --- | --- | --- | --- |
-| Node.js (primary) | `@bylan280/xaiop` | **0.16.0** | **0.7.0** Draft | Reference |
-| Java (official) | `io.github.aboutuip:xaiop` | **0.16.0** | **0.7.0** Draft | Aligned |
-| Python (official) | `xaiop` | **0.16.0** | **0.7.0** Draft | Aligned |
-| Go (official port) | `github.com/AboutUip/XAIOP/xaiop-sdk/go` | **0.16.0** | **0.7.0** Draft | Aligned |
+| Node.js (primary) | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | Reference |
+| Java (official) | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
+| Python (official) | `xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
+| Go (official port) | `github.com/AboutUip/XAIOP/xaiop-sdk/go` | **0.17.0** | **0.7.0** Frozen | Aligned |
 
 ---
 
@@ -38,6 +38,7 @@
 | Merge / inject | ✅ | ✅ | `MergeJSON` · `MergeToJSON` / `MergeToXAIOP` · Engine inject |
 | Engine store | ✅ | ✅ | `Engine` sync-first |
 | Live parse | ✅ | ✅ | `LiveParser` |
+| Byte scan | ✅ | ✅ | `NewXaiopByteParser` / `NewXaiopSink`. `OnHooks` cancel/recover, `OnEvent`. `!` hits ordered by object key |
 | `&` delete / `#` ignore | ✅ | ✅ | Cursor-chain forbid · cover tombstones |
 | Checkpoint Diff / cover / history | ✅ | ✅ | `xaiop/stream` |
 | Diff isolation (D1) / `@` Diff (D2) | ✅ | ✅ | |
@@ -62,6 +63,7 @@
 | `encode` / `encodeAsync` | **none** (use `Encode`; CPU-bound, no goroutine wrapper) |
 | `parseSync(src, true)` / CompatPolicy | `ParseWithOptions` · `compat.Resolve` |
 | `LiveXaiopParser` | `LiveParser` |
+| `XaiopByteParser` / `XaiopSink` | `NewXaiopByteParser` / `NewXaiopSink` |
 | `materializeSnapshot` | `Materialize` / `MaterializeSnapshot` |
 | Annotation Span keep (`undefined`) | `AnnotationSpanKeep` |
 | `for await (chunks())` | `Chunks() <-chan any` |

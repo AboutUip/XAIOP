@@ -140,6 +140,11 @@ public final class Parse {
       return p.cursorRestoreLines();
     }
 
+    /** Cursor locations after the lines fed so far. */
+    public List<Parser.CursorInfo> cursorInfos() {
+      return p.cursorInfos();
+    }
+
     /**
      * Live document root kind ({@code "object"} / {@code "array"} / {@code "fragment"}), or
      * {@code null} when unset.

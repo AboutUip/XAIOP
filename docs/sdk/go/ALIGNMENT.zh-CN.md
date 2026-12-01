@@ -5,9 +5,9 @@
 | 字段 | 值 |
 | --- | --- |
 | 文档 | 现行对等矩阵（Go 官方端口） |
-| Go 模块 | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · SDK **0.16.0** |
-| Node 包 | `@bylan280/xaiop` **0.16.0** 本树（上次 npm **0.15.1**） |
-| 协议线文 | **0.7.0** Draft（`xaiop.ProtocolVersion`） |
+| Go 模块 | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · SDK **0.17.0** |
+| Node 包 | `@xuan0104/xaiop` **0.17.0** 本树（上次 npm **0.15.1**） |
+| 协议线文 | **0.7.0** Frozen（`xaiop.ProtocolVersion`） |
 | 规范性 | **否** — 产品对等清单 |
 | 权威 | Node 参考实现 + [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) |
 
@@ -20,10 +20,10 @@
 
 | 栈 | 包 / 模块 | SDK | 协议 | 状态 |
 | --- | --- | --- | --- | --- |
-| Node.js（主） | `@bylan280/xaiop` | **0.16.0** | **0.7.0** Draft | 参考 |
-| Java（官方） | `io.github.aboutuip:xaiop` | **0.16.0** | **0.7.0** Draft | 已对齐 |
-| Python（官方） | `xaiop` | **0.16.0** | **0.7.0** Draft | 已对齐 |
-| Go（官方端口） | `github.com/AboutUip/XAIOP/xaiop-sdk/go` | **0.16.0** | **0.7.0** Draft | 已对齐 |
+| Node.js（主） | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | 参考 |
+| Java（官方） | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
+| Python（官方） | `xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
+| Go（官方端口） | `github.com/AboutUip/XAIOP/xaiop-sdk/go` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
 
 ---
 
@@ -38,6 +38,7 @@
 | Merge / inject | ✅ | ✅ | `MergeJSON` · Engine inject |
 | Engine 存储 | ✅ | ✅ | `Engine` sync-first |
 | Live parse | ✅ | ✅ | `LiveParser` |
+| 字节扫描 | ✅ | ✅ | `NewXaiopByteParser` / `NewXaiopSink`。`OnHooks` 作废/恢复，`OnEvent`。`!` 命中按键名排序 |
 | `&` 删除 / `#` 忽略 | ✅ | ✅ | Cursor 链禁止 · cover 墓碑 |
 | Checkpoint Diff / cover / history | ✅ | ✅ | `xaiop/stream` |
 | Diff 隔离（D1）/ `@` Diff（D2） | ✅ | ✅ | |

@@ -1,0 +1,7460 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "hello-phase",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e61727469636c650a3e626f64790a746578743a68656c6c6f0a3c0a3c0a2e0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">article",
+              "name": "article",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">body",
+              "name": "body",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article",
+                  "body"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "article",
+                  "body",
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "article",
+                  "body",
+                  "text"
+                ]
+              ],
+              "text": "hello"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "article",
+                  "body",
+                  "text"
+                ]
+              ],
+              "value": "hello"
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "phase",
+              "raw": ".",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "article": {
+          "body": {
+            "text": "hello"
+          }
+        }
+      }
+    },
+    {
+      "name": "number-not-final-until-newline",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "6e3a31"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "text": "1"
+            }
+          ]
+        },
+        {
+          "chunksHex": [
+            "320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-text",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "text": "2"
+            },
+            {
+              "type": "content-commit",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "value": 12
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "n": 12
+        }
+      }
+    },
+    {
+      "name": "forced-string",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a6e3a2031320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "text": "12"
+            },
+            {
+              "type": "content-commit",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "value": "12"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "n": "12"
+      }
+    },
+    {
+      "name": "escape-split",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a61625c"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "ab"
+            }
+          ]
+        },
+        {
+          "chunksHex": [
+            "6e0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "\n"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "ab\n"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "ab\n"
+        }
+      }
+    },
+    {
+      "name": "dangling-escape",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": true,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a61625c"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "ab"
+            },
+            {
+              "type": "error",
+              "code": "syntax",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "syntax",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "bad-escape",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": true,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a61625c710a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "ab"
+            },
+            {
+              "type": "error",
+              "code": "syntax",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "syntax",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "utf8-split",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a",
+            "e4",
+            "bd",
+            "a00a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "你"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "你"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "你"
+        }
+      }
+    },
+    {
+      "name": "truncated-utf8",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743ae4"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "invalid-utf8",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "ff"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "array-dash-and-scalar",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e74616773",
+            "2d0a3a610a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">tags-",
+              "name": "tags",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "tags"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ],
+              "text": "a"
+            },
+            {
+              "type": "content-commit",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ],
+              "value": "a"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "tags": [
+            "a"
+          ]
+        }
+      }
+    },
+    {
+      "name": "array-objects",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e6974656d732d0a6e616d653a610a6e616d653a620a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">items-",
+              "name": "items",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "items"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "name",
+              "paths": [
+                [
+                  "items",
+                  0,
+                  "name"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "name",
+              "paths": [
+                [
+                  "items",
+                  0,
+                  "name"
+                ]
+              ],
+              "text": "a"
+            },
+            {
+              "type": "content-commit",
+              "key": "name",
+              "paths": [
+                [
+                  "items",
+                  0,
+                  "name"
+                ]
+              ],
+              "value": "a"
+            },
+            {
+              "type": "content-open",
+              "key": "name",
+              "paths": [
+                [
+                  "items",
+                  1,
+                  "name"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "name",
+              "paths": [
+                [
+                  "items",
+                  1,
+                  "name"
+                ]
+              ],
+              "text": "b"
+            },
+            {
+              "type": "content-commit",
+              "key": "name",
+              "paths": [
+                [
+                  "items",
+                  1,
+                  "name"
+                ]
+              ],
+              "value": "b"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "items": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "crlf",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0d0a3e740d0a6b3a760d0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">t",
+              "name": "t",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "t"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "t",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "t",
+                  "k"
+                ]
+              ],
+              "text": "v"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "t",
+                  "k"
+                ]
+              ],
+              "value": "v"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "t": {
+          "k": "v"
+        }
+      }
+    },
+    {
+      "name": "empty-line",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": true,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "613a310a0a623a320a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "error",
+              "code": "syntax",
+              "line": 2
+            }
+          ],
+          "error": {
+            "code": "syntax",
+            "line": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "trailing-newlines",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "613a310a0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "name": "pop-root",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": true,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3c0a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "syntax",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "syntax",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "stack-gt",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": true,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e3e780a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "syntax",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "syntax",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "annotation",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "232068690a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "annotation",
+              "raw": "# hi",
+              "name": null,
+              "arg": null,
+              "annotation": " hi",
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "control-demux",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": true,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "23217861696f702f61636b2f76310a7b7d0a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "control",
+              "header": "#!xaiop/ack/v1",
+              "body": "{}"
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "bom-split",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "efbb",
+            "bf6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "wireHex": "efbbbf6b3a310a",
+      "tree": {
+        "$fragment": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "later-wins",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e6d6574610a6e616d653a6f6e650a2e0a3e6d6574610a6e616d653a74776f0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">meta",
+              "name": "meta",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "meta"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "text": "one"
+            },
+            {
+              "type": "content-commit",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "value": "one"
+            },
+            {
+              "type": "structure",
+              "kind": "phase",
+              "raw": ".",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">meta",
+              "name": "meta",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "meta"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "text": "two"
+            },
+            {
+              "type": "content-commit",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "value": "two"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "meta": {
+          "name": "two"
+        }
+      }
+    },
+    {
+      "name": "locate",
+      "modes": [
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e6d6574610a6e616d653a6f6e650a3c0a3d6d6574610a6e616d653a74776f0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">meta",
+              "name": "meta",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "meta"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "text": "one"
+            },
+            {
+              "type": "content-commit",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "value": "one"
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "locate",
+              "raw": "=meta",
+              "name": null,
+              "arg": "meta",
+              "annotation": null,
+              "cursors": [
+                [
+                  "meta"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "text": "two"
+            },
+            {
+              "type": "content-commit",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "value": "two"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "meta": {
+          "name": "two"
+        }
+      }
+    },
+    {
+      "name": "orders-select-delete",
+      "modes": [
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e6f72646572732d0a3e0a69643a41310a7374617475733a70656e64696e670a3c0a3e0a69643a41320a7374617475733a70656e64696e670a3c0a2e0a406f72646572730a3f69643a41320a7374617475733a736869707065640a2e0a406f72646572730a3f69643a41310a260a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">orders-",
+              "name": "orders",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders",
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "id",
+              "paths": [
+                [
+                  "orders",
+                  0,
+                  "id"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "id",
+              "paths": [
+                [
+                  "orders",
+                  0,
+                  "id"
+                ]
+              ],
+              "text": "A1"
+            },
+            {
+              "type": "content-commit",
+              "key": "id",
+              "paths": [
+                [
+                  "orders",
+                  0,
+                  "id"
+                ]
+              ],
+              "value": "A1"
+            },
+            {
+              "type": "content-open",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  0,
+                  "status"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  0,
+                  "status"
+                ]
+              ],
+              "text": "pending"
+            },
+            {
+              "type": "content-commit",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  0,
+                  "status"
+                ]
+              ],
+              "value": "pending"
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "id",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "id"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "id",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "id"
+                ]
+              ],
+              "text": "A2"
+            },
+            {
+              "type": "content-commit",
+              "key": "id",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "id"
+                ]
+              ],
+              "value": "A2"
+            },
+            {
+              "type": "content-open",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "status"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "status"
+                ]
+              ],
+              "text": "pending"
+            },
+            {
+              "type": "content-commit",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "status"
+                ]
+              ],
+              "value": "pending"
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "phase",
+              "raw": ".",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "exact",
+              "raw": "@orders",
+              "name": null,
+              "arg": "orders",
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "select",
+              "raw": "?id:A2",
+              "name": null,
+              "arg": "id:A2",
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "status"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "status"
+                ]
+              ],
+              "text": "shipped"
+            },
+            {
+              "type": "content-commit",
+              "key": "status",
+              "paths": [
+                [
+                  "orders",
+                  1,
+                  "status"
+                ]
+              ],
+              "value": "shipped"
+            },
+            {
+              "type": "structure",
+              "kind": "phase",
+              "raw": ".",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "exact",
+              "raw": "@orders",
+              "name": null,
+              "arg": "orders",
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "select",
+              "raw": "?id:A1",
+              "name": null,
+              "arg": "id:A1",
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders",
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "delete",
+              "raw": "&",
+              "name": null,
+              "arg": "",
+              "annotation": null,
+              "cursors": [
+                [
+                  "orders"
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "orders": [
+          {
+            "id": "A2",
+            "status": "shipped"
+          }
+        ]
+      }
+    },
+    {
+      "name": "broadcast",
+      "modes": [
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e610a3e64657461696c0a783a310a3c0a3c0a3e620a3e64657461696c0a783a310a3c0a3c0a2164657461696c0a793a320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">a",
+              "name": "a",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">detail",
+              "name": "detail",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "a",
+                  "detail"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "x",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "x"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "x",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "x"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "x",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "x"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">b",
+              "name": "b",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">detail",
+              "name": "detail",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "b",
+                  "detail"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "detail",
+                  "x"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "detail",
+                  "x"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "detail",
+                  "x"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "broadcast",
+              "raw": "!detail",
+              "name": null,
+              "arg": "detail",
+              "annotation": null,
+              "cursors": [
+                [
+                  "a",
+                  "detail"
+                ],
+                [
+                  "b",
+                  "detail"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "y",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "y"
+                ],
+                [
+                  "b",
+                  "detail",
+                  "y"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "y",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "y"
+                ],
+                [
+                  "b",
+                  "detail",
+                  "y"
+                ]
+              ],
+              "text": "2"
+            },
+            {
+              "type": "content-commit",
+              "key": "y",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "y"
+                ],
+                [
+                  "b",
+                  "detail",
+                  "y"
+                ]
+              ],
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "a": {
+          "detail": {
+            "x": 1,
+            "y": 2
+          }
+        },
+        "b": {
+          "detail": {
+            "x": 1,
+            "y": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "walk-rejects-address",
+      "modes": [
+        "walk"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3d6d6574610a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "address-operator",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "address-operator",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "walk-rejects-exact",
+      "modes": [
+        "walk"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "406d6574610a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "address-operator",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "address-operator",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "walk-rejects-broadcast",
+      "modes": [
+        "walk"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "2164657461696c0a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "address-operator",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "address-operator",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "walk-rejects-select",
+      "modes": [
+        "walk"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3f300a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "address-operator",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "address-operator",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "walk-rejects-delete",
+      "modes": [
+        "walk"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "266d6574610a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "address-operator",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "address-operator",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "inline-descend",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e613e620a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">a>b",
+              "name": "a>b",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "a",
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "b",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "b",
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "b",
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "a": {
+          "b": {
+            "k": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "finish-open-content",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a6869"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "hi"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "hi"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "hi"
+        }
+      }
+    },
+    {
+      "name": "symbol-keys",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": true,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e1f4069640a1f236b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">\u001f@id",
+              "name": "\u001f@id",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "@id"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "#k",
+              "paths": [
+                [
+                  "@id",
+                  "#k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "#k",
+              "paths": [
+                [
+                  "@id",
+                  "#k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "#k",
+              "paths": [
+                [
+                  "@id",
+                  "#k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "@id": {
+          "#k": 1
+        }
+      }
+    },
+    {
+      "name": "append-array-across-phase",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e746167732d0a3a610a2e0a3e746167732d0a3a620a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">tags-",
+              "name": "tags",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "tags"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ],
+              "text": "a"
+            },
+            {
+              "type": "content-commit",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ],
+              "value": "a"
+            },
+            {
+              "type": "structure",
+              "kind": "phase",
+              "raw": ".",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">tags-",
+              "name": "tags",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "tags"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  1
+                ]
+              ],
+              "text": "b"
+            },
+            {
+              "type": "content-commit",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  1
+                ]
+              ],
+              "value": "b"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "tags": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "name": "lone-cr",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0d6b3a760d"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "v"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": "v"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "k": "v"
+      }
+    },
+    {
+      "name": "cr-lf-split",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0d",
+            "0a6b3a760d0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "v"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": "v"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "k": "v"
+      }
+    },
+    {
+      "name": "escape-cr-slash",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a615c"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "a"
+            }
+          ]
+        },
+        {
+          "chunksHex": [
+            "725c"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "\r"
+            }
+          ]
+        },
+        {
+          "chunksHex": [
+            "5c620a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "\\b"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "a\r\\b"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "a\r\\b"
+        }
+      }
+    },
+    {
+      "name": "escape-one-push",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a615c725c5c620a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "a\r\\b"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "a\r\\b"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "a\r\\b"
+        }
+      }
+    },
+    {
+      "name": "emoji-split",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a",
+            "f0",
+            "9f",
+            "98",
+            "800a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "😀"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "😀"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "😀"
+        }
+      }
+    },
+    {
+      "name": "emoji-truncated",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743af09f"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "utf8-overlong",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "c0af"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "utf8-surrogate",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "eda080"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "utf8-bad-continuation",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "e420"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "utf8-invalid-after-text",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a61"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "a"
+            }
+          ]
+        },
+        {
+          "chunksHex": [
+            "ff"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "utf8-invalid-inside-chunk",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a61ff"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "bom-false-prefix",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "efbb",
+            "6b3a310a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "utf8",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "utf8",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "scalars",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a6f6b3a747275650a6e6f3a66616c73650a6e696c3a6e756c6c0a70693a312e350a6e65673a2d320a656d7074793a0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "ok",
+              "paths": [
+                [
+                  "ok"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "ok",
+              "paths": [
+                [
+                  "ok"
+                ]
+              ],
+              "text": "true"
+            },
+            {
+              "type": "content-commit",
+              "key": "ok",
+              "paths": [
+                [
+                  "ok"
+                ]
+              ],
+              "value": true
+            },
+            {
+              "type": "content-open",
+              "key": "no",
+              "paths": [
+                [
+                  "no"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "no",
+              "paths": [
+                [
+                  "no"
+                ]
+              ],
+              "text": "false"
+            },
+            {
+              "type": "content-commit",
+              "key": "no",
+              "paths": [
+                [
+                  "no"
+                ]
+              ],
+              "value": false
+            },
+            {
+              "type": "content-open",
+              "key": "nil",
+              "paths": [
+                [
+                  "nil"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "nil",
+              "paths": [
+                [
+                  "nil"
+                ]
+              ],
+              "text": "null"
+            },
+            {
+              "type": "content-commit",
+              "key": "nil",
+              "paths": [
+                [
+                  "nil"
+                ]
+              ],
+              "value": null
+            },
+            {
+              "type": "content-open",
+              "key": "pi",
+              "paths": [
+                [
+                  "pi"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "pi",
+              "paths": [
+                [
+                  "pi"
+                ]
+              ],
+              "text": "1.5"
+            },
+            {
+              "type": "content-commit",
+              "key": "pi",
+              "paths": [
+                [
+                  "pi"
+                ]
+              ],
+              "value": 1.5
+            },
+            {
+              "type": "content-open",
+              "key": "neg",
+              "paths": [
+                [
+                  "neg"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "neg",
+              "paths": [
+                [
+                  "neg"
+                ]
+              ],
+              "text": "-2"
+            },
+            {
+              "type": "content-commit",
+              "key": "neg",
+              "paths": [
+                [
+                  "neg"
+                ]
+              ],
+              "value": -2
+            },
+            {
+              "type": "content-open",
+              "key": "empty",
+              "paths": [
+                [
+                  "empty"
+                ]
+              ]
+            },
+            {
+              "type": "content-commit",
+              "key": "empty",
+              "paths": [
+                [
+                  "empty"
+                ]
+              ],
+              "value": ""
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ok": true,
+        "no": false,
+        "nil": null,
+        "pi": 1.5,
+        "neg": -2,
+        "empty": ""
+      }
+    },
+    {
+      "name": "one-push-lines",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "613a68690a623a796f0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "text": "hi"
+            },
+            {
+              "type": "content-commit",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "value": "hi"
+            },
+            {
+              "type": "content-open",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ],
+              "text": "yo"
+            },
+            {
+              "type": "content-commit",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ],
+              "value": "yo"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "a": "hi",
+          "b": "yo"
+        }
+      }
+    },
+    {
+      "name": "empty-chunk",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "613a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "chunksHex": [
+            ""
+          ],
+          "finish": false,
+          "events": []
+        },
+        {
+          "chunksHex": [
+            "310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-text",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "name": "forced-gap-split",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "6e3a",
+            "202031320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "text": "12"
+            },
+            {
+              "type": "content-commit",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "value": "12"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "n": "12"
+        }
+      }
+    },
+    {
+      "name": "tab-after-colon",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "6e3a09310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "text": "\t1"
+            },
+            {
+              "type": "content-commit",
+              "key": "n",
+              "paths": [
+                [
+                  "n"
+                ]
+              ],
+              "value": "\t1"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "n": "\t1"
+        }
+      }
+    },
+    {
+      "name": "hashbang-annotation",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "23216e6f74650a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "annotation",
+              "raw": "#!note",
+              "name": null,
+              "arg": null,
+              "annotation": "!note",
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "control-split",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": true,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "23217861696f702f61636b2f76310a"
+          ],
+          "finish": false,
+          "events": []
+        },
+        {
+          "chunksHex": [
+            "7b7d0a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "control",
+              "header": "#!xaiop/ack/v1",
+              "body": "{}"
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "control-finish-empty-body",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": true,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "23217861696f702f61636b2f76310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "control",
+              "header": "#!xaiop/ack/v1",
+              "body": ""
+            }
+          ]
+        }
+      ],
+      "tree": {}
+    },
+    {
+      "name": "pop-enter",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e610a6b3a310a3c620a783a320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">a",
+              "name": "a",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "k"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "structure",
+              "kind": "pop_enter",
+              "raw": "<b",
+              "name": "b",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "x"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "x"
+                ]
+              ],
+              "text": "2"
+            },
+            {
+              "type": "content-commit",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "x"
+                ]
+              ],
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "a": {
+          "k": 1
+        },
+        "b": {
+          "x": 2
+        }
+      }
+    },
+    {
+      "name": "nested-array",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": true,
+      "expectParseSyncError": false,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "2d0a2d0a3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "array_anon",
+              "raw": "-",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "array_anon",
+              "raw": "-",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  0,
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  0,
+                  0
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "",
+              "paths": [
+                [
+                  0,
+                  0
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "colon-at-object",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": true,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3a610a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "error",
+              "code": "syntax",
+              "line": 2
+            }
+          ],
+          "error": {
+            "code": "syntax",
+            "line": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "at-inside-name",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": true,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e666f6f406261720a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "error",
+              "code": "syntax",
+              "line": 1
+            }
+          ],
+          "error": {
+            "code": "syntax",
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "structure-drop-escape",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a6b3a61625c710a6d3a320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "abq"
+            },
+            {
+              "type": "content-cancel",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "drop",
+              "line": 2
+            },
+            {
+              "type": "content-open",
+              "key": "m",
+              "paths": [
+                [
+                  "m"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "m",
+              "paths": [
+                [
+                  "m"
+                ]
+              ],
+              "text": "2"
+            },
+            {
+              "type": "content-commit",
+              "key": "m",
+              "paths": [
+                [
+                  "m"
+                ]
+              ],
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "m": 2
+      }
+    },
+    {
+      "name": "structure-drop-empty",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "613a310a0a623a320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "drop",
+              "line": 2
+            },
+            {
+              "type": "content-open",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ],
+              "text": "2"
+            },
+            {
+              "type": "content-commit",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ],
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "a": 1,
+          "b": 2
+        }
+      }
+    },
+    {
+      "name": "structure-skip-enter",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e61727469636c650a3e626f2064790a3e780a6b3a310a3c0a3c0a7469746c653a6f6b0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">article",
+              "name": "article",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "skip",
+              "line": 3
+            },
+            {
+              "type": "content-open",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ],
+              "text": "ok"
+            },
+            {
+              "type": "content-commit",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ],
+              "value": "ok"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "article": {
+          "title": "ok"
+        }
+      }
+    },
+    {
+      "name": "structure-dot-ends-skip",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e61727469636c650a3e626f2064790a6b3a310a2e0a7469746c653a6f6b0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">article",
+              "name": "article",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "skip",
+              "line": 3
+            },
+            {
+              "type": "structure",
+              "kind": "phase",
+              "raw": ".",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "title",
+              "paths": [
+                [
+                  "title"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "title",
+              "paths": [
+                [
+                  "title"
+                ]
+              ],
+              "text": "ok"
+            },
+            {
+              "type": "content-commit",
+              "key": "title",
+              "paths": [
+                [
+                  "title"
+                ]
+              ],
+              "value": "ok"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "article": {},
+        "title": "ok"
+      }
+    },
+    {
+      "name": "structure-root-pop",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3c0a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "drop",
+              "line": 1
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "guess-bare",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "68656c6c6f0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 1
+            },
+            {
+              "type": "content-open",
+              "key": "hello",
+              "paths": [
+                [
+                  "hello"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "hello",
+              "paths": [
+                [
+                  "hello"
+                ]
+              ],
+              "text": "hello"
+            },
+            {
+              "type": "content-commit",
+              "key": "hello",
+              "paths": [
+                [
+                  "hello"
+                ]
+              ],
+              "value": "hello"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "hello": "hello"
+        }
+      }
+    },
+    {
+      "name": "guess-stack",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e3e6974656d0a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 1
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">item",
+              "name": "item",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "item"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "item",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "item",
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "item",
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "item": {
+            "k": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "guess-colon-object",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3a31320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  ""
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  ""
+                ]
+              ],
+              "text": "12"
+            },
+            {
+              "type": "content-cancel",
+              "key": "",
+              "paths": [
+                [
+                  ""
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 2
+            },
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">_-",
+              "name": "_",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "_"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  "_",
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  "_",
+                  0
+                ]
+              ],
+              "text": "12"
+            },
+            {
+              "type": "content-commit",
+              "key": "",
+              "paths": [
+                [
+                  "_",
+                  0
+                ]
+              ],
+              "value": 12
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "_": [
+          12
+        ]
+      }
+    },
+    {
+      "name": "guess-locate",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "3d6d6574610a6e616d653a610a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 1
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">meta",
+              "name": "meta",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "meta"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "text": "a"
+            },
+            {
+              "type": "content-commit",
+              "key": "name",
+              "paths": [
+                [
+                  "meta",
+                  "name"
+                ]
+              ],
+              "value": "a"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "meta": {
+            "name": "a"
+          }
+        }
+      }
+    },
+    {
+      "name": "guess-utf8",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743aff610a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "�a"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "�a"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "�a"
+        }
+      }
+    },
+    {
+      "name": "structure-address-drop",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3d6e6f70650a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "drop",
+              "line": 1
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "structure-pop-enter-skip",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e61727469636c650a6b3a310a3c626164206e616d650a783a320a3c0a7469746c653a6f6b0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">article",
+              "name": "article",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "article",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "article",
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "article",
+                  "k"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "skip",
+              "line": 4
+            },
+            {
+              "type": "content-open",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ],
+              "text": "ok"
+            },
+            {
+              "type": "content-commit",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ],
+              "value": "ok"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "article": {
+          "k": 1,
+          "title": "ok"
+        }
+      }
+    },
+    {
+      "name": "structure-popenter-neutral",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e61727469636c650a3e626f2064790a3c6e6578740a6b3a310a3c0a7469746c653a6f6b0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">article",
+              "name": "article",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "skip",
+              "line": 3
+            },
+            {
+              "type": "content-open",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ],
+              "text": "ok"
+            },
+            {
+              "type": "content-commit",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ],
+              "value": "ok"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "article": {
+          "title": "ok"
+        }
+      }
+    },
+    {
+      "name": "structure-finish-open-skip",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e61727469636c650a3e626f2064790a6b3a31"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">article",
+              "name": "article",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "skip",
+              "line": 3
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "article": {}
+      }
+    },
+    {
+      "name": "structure-keeps-array-scalar",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e746167732d0a3a610a3a620a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">tags-",
+              "name": "tags",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "tags"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ],
+              "text": "a"
+            },
+            {
+              "type": "content-commit",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  0
+                ]
+              ],
+              "value": "a"
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  1
+                ]
+              ],
+              "text": "b"
+            },
+            {
+              "type": "content-commit",
+              "key": "",
+              "paths": [
+                [
+                  "tags",
+                  1
+                ]
+              ],
+              "value": "b"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    },
+    {
+      "name": "structure-broadcast-drop",
+      "modes": [
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e610a3e64657461696c0a783a310a3c0a3c0a3e620a3e64657461696c0a783a310a3c0a3c0a2164657461696c0a3e626f2064790a6b3a390a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">a",
+              "name": "a",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">detail",
+              "name": "detail",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "a",
+                  "detail"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "x",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "x"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "x",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "x"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "x",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "x"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">b",
+              "name": "b",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">detail",
+              "name": "detail",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "b",
+                  "detail"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "detail",
+                  "x"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "detail",
+                  "x"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "x",
+              "paths": [
+                [
+                  "b",
+                  "detail",
+                  "x"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "broadcast",
+              "raw": "!detail",
+              "name": null,
+              "arg": "detail",
+              "annotation": null,
+              "cursors": [
+                [
+                  "a",
+                  "detail"
+                ],
+                [
+                  "b",
+                  "detail"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "drop",
+              "line": 13
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "k"
+                ],
+                [
+                  "b",
+                  "detail",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "k"
+                ],
+                [
+                  "b",
+                  "detail",
+                  "k"
+                ]
+              ],
+              "text": "9"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "a",
+                  "detail",
+                  "k"
+                ],
+                [
+                  "b",
+                  "detail",
+                  "k"
+                ]
+              ],
+              "value": 9
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "a": {
+          "detail": {
+            "x": 1,
+            "k": 9
+          }
+        },
+        "b": {
+          "detail": {
+            "x": 1,
+            "k": 9
+          }
+        }
+      }
+    },
+    {
+      "name": "structure-dangling",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a61625c"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "ab"
+            },
+            {
+              "type": "content-cancel",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "drop",
+              "line": 1
+            }
+          ]
+        }
+      ],
+      "tree": {}
+    },
+    {
+      "name": "structure-crlf-skip",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0d0a3e61727469636c650d0a3e626f2064790d0a6b3a310d0a3c0d0a7469746c653a6f6b0d0a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">article",
+              "name": "article",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "article"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "skip",
+              "line": 3
+            },
+            {
+              "type": "content-open",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ],
+              "text": "ok"
+            },
+            {
+              "type": "content-commit",
+              "key": "title",
+              "paths": [
+                [
+                  "article",
+                  "title"
+                ]
+              ],
+              "value": "ok"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "article": {
+          "title": "ok"
+        }
+      }
+    },
+    {
+      "name": "guess-bad-escape",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "6b3a61625c710a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "abq"
+            },
+            {
+              "type": "content-cancel",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 1
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "abq"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": "abq"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "k": "abq"
+        }
+      }
+    },
+    {
+      "name": "guess-dangling",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a61625c"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "ab"
+            },
+            {
+              "type": "content-cancel",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 1
+            },
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "ab"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "ab"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "ab"
+        }
+      }
+    },
+    {
+      "name": "guess-inside-array",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e626f782d0a3e6974656d0a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">box-",
+              "name": "box",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "box"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 3
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">item",
+              "name": "item",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "item"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "item",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "item",
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "item",
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "box": [],
+        "item": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "guess-fragment-bare-gt",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "613a310a3e0a623a320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 2
+            },
+            {
+              "type": "content-open",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ],
+              "text": "2"
+            },
+            {
+              "type": "content-commit",
+              "key": "b",
+              "paths": [
+                [
+                  "b"
+                ]
+              ],
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "a": 1,
+          "b": 2
+        }
+      }
+    },
+    {
+      "name": "guess-fragment-bare-dash",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "613a310a2d0a3a320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "a",
+              "paths": [
+                [
+                  "a"
+                ]
+              ],
+              "value": 1
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 2
+            },
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">_-",
+              "name": "_",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "_"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "",
+              "paths": [
+                [
+                  "_",
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "",
+              "paths": [
+                [
+                  "_",
+                  0
+                ]
+              ],
+              "text": "2"
+            },
+            {
+              "type": "content-commit",
+              "key": "",
+              "paths": [
+                [
+                  "_",
+                  0
+                ]
+              ],
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "a": 1,
+          "_": [
+            2
+          ]
+        }
+      }
+    },
+    {
+      "name": "guess-invalid-name",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a3e626f2064790a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 2
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">body",
+              "name": "body",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "body"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "body",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "body",
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "body",
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "body": {
+          "k": 1
+        }
+      }
+    },
+    {
+      "name": "guess-bang-before-tree",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "2164657461696c0a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 1
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">detail",
+              "name": "detail",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "detail"
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "detail",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "detail",
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "detail",
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "detail": {
+            "k": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "guess-question-miss",
+      "modes": [
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "2d0a3e0a69643a41310a3c0a3f69643a41320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "array_anon",
+              "raw": "-",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "id",
+              "paths": [
+                [
+                  0,
+                  "id"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "id",
+              "paths": [
+                [
+                  0,
+                  "id"
+                ]
+              ],
+              "text": "A1"
+            },
+            {
+              "type": "content-commit",
+              "key": "id",
+              "paths": [
+                [
+                  0,
+                  "id"
+                ]
+              ],
+              "value": "A1"
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 5
+            },
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "id",
+              "paths": [
+                [
+                  1,
+                  "id"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "id",
+              "paths": [
+                [
+                  1,
+                  "id"
+                ]
+              ],
+              "text": "A2"
+            },
+            {
+              "type": "content-commit",
+              "key": "id",
+              "paths": [
+                [
+                  1,
+                  "id"
+                ]
+              ],
+              "value": "A2"
+            }
+          ]
+        }
+      ],
+      "tree": [
+        {
+          "id": "A1"
+        },
+        {
+          "id": "A2"
+        }
+      ]
+    },
+    {
+      "name": "guess-legal-untouched",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "k": 1
+      }
+    },
+    {
+      "name": "guess-utf8-split",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743a",
+            "ff",
+            "610a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "�"
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "a"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "�a"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "�a"
+        }
+      }
+    },
+    {
+      "name": "guess-garbage",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "4040400a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 1
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">_",
+              "name": "_",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "_"
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "_": {}
+        }
+      }
+    },
+    {
+      "name": "structure-stays-open",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "structure",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a6b3a61625c710a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "abq"
+            },
+            {
+              "type": "content-cancel",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "structure",
+              "action": "drop",
+              "line": 2
+            }
+          ]
+        },
+        {
+          "chunksHex": [
+            "6d3a320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "m",
+              "paths": [
+                [
+                  "m"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "m",
+              "paths": [
+                [
+                  "m"
+                ]
+              ],
+              "text": "2"
+            },
+            {
+              "type": "content-commit",
+              "key": "m",
+              "paths": [
+                [
+                  "m"
+                ]
+              ],
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "m": 2
+      }
+    },
+    {
+      "name": "guess-truncated-utf8",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "746578743ae4"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "text": "�"
+            },
+            {
+              "type": "content-commit",
+              "key": "text",
+              "paths": [
+                [
+                  "text"
+                ]
+              ],
+              "value": "�"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "text": "�"
+        }
+      }
+    },
+    {
+      "name": "guess-index-pad",
+      "modes": [
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "2d0a3f320a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "array_anon",
+              "raw": "-",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 2
+            },
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "pop",
+              "raw": "<",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  2
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "tree": [
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "name": "guess-amp-noop",
+      "modes": [
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": true,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e0a260a6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "object_anon",
+              "raw": ">",
+              "name": null,
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                []
+              ]
+            },
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 2
+            },
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "k": 1
+      }
+    },
+    {
+      "name": "guess-stays-open",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": false,
+      "recover": "guess",
+      "steps": [
+        {
+          "chunksHex": [
+            "4040400a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "recover",
+              "mode": "guess",
+              "action": "rewrite",
+              "line": 1
+            },
+            {
+              "type": "structure",
+              "kind": "object_named",
+              "raw": ">_",
+              "name": "_",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "_"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "chunksHex": [
+            "6b3a310a"
+          ],
+          "finish": true,
+          "events": [
+            {
+              "type": "content-open",
+              "key": "k",
+              "paths": [
+                [
+                  "_",
+                  "k"
+                ]
+              ]
+            },
+            {
+              "type": "content-text",
+              "key": "k",
+              "paths": [
+                [
+                  "_",
+                  "k"
+                ]
+              ],
+              "text": "1"
+            },
+            {
+              "type": "content-commit",
+              "key": "k",
+              "paths": [
+                [
+                  "_",
+                  "k"
+                ]
+              ],
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "$fragment": {
+          "_": {
+            "k": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "named-inside-array",
+      "modes": [
+        "walk",
+        "addressable"
+      ],
+      "symbolKeys": false,
+      "demuxControl": false,
+      "splitStable": false,
+      "compareParseSync": false,
+      "expectParseSyncError": true,
+      "recover": "off",
+      "steps": [
+        {
+          "chunksHex": [
+            "3e746167732d0a3e6974656d0a"
+          ],
+          "finish": false,
+          "events": [
+            {
+              "type": "structure",
+              "kind": "array_named",
+              "raw": ">tags-",
+              "name": "tags",
+              "arg": null,
+              "annotation": null,
+              "cursors": [
+                [
+                  "tags"
+                ]
+              ]
+            },
+            {
+              "type": "error",
+              "code": "syntax",
+              "line": 2
+            }
+          ],
+          "error": {
+            "code": "syntax",
+            "line": 2
+          }
+        }
+      ]
+    }
+  ]
+}

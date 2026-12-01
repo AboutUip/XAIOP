@@ -5,8 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | `PROT-NOTE-LABEL-ESC` |
-| Status | **Draft** (targets protocol package **0.7.0**; SDK may ship ahead) |
-| Last updated | 2026-08-27 |
+| Status | **Frozen** (protocol package **0.7.0**) |
+| Last updated | 2026-11-20 |
 | Normative | **Yes** when `symbolKeys` / symbol-key mode is enabled |
 | Depends on | `PROT-SYNTAX`, `PROT-HIER`, `PROT-CONTENT` |
 

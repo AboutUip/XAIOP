@@ -73,4 +73,4 @@ Correctness: Node suite **901** · product golden **60/60** vs Java/Python/Go.
 
 - Cross-runtime summary: [../../../performance.md](../../../performance.md)  
 - Encode pitfalls: [encode-attention.md](encode-attention.md)  
-- Streaming parse: [streaming-parse.md](streaming-parse.md)
+- Streaming parse: [streaming-parse.md](streaming-parse.md) (phase checkpoint; byte scan is §1b there and is not part of the stage timings on this page)

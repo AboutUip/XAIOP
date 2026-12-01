@@ -2,8 +2,8 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**协议版本**: v0.7.0 Draft  
-**SDK 版本**: 0.16.0（Java）  
+**协议版本**: v0.7.0 Frozen  
+**SDK 版本**: 0.17.0（Java）  
 **运行时**: **Java 17+** · 产物 **`io.github.aboutuip:xaiop`**（Maven Central；Java 包名 `io.xaiop.*`；单 JAR，零 runtime 依赖）  
 **代码**: [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/)（`src/main/java/io/xaiop/`）  
 **对等矩阵**: [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · **产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) · **发行索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)  
@@ -30,7 +30,7 @@ Java 仅交付 **一个 JAR**。**没有** `xaiop/browser` / `xaiop/core` 子路
 | 服务端 `listen` | **是** — `XaiopWs.listen`（零依赖 RFC6455 `ServerSocket`） |
 | 客户端 `connect` | **是** — JDK `HttpClient` WebSocket（`XaiopWs.connect`） |
 | 相位 Diff（`.` / cover / 拦截 / Annotation Span / 控制根 / typeCheck） | **是** — 与 Node 可观测语义一致 |
-| 线语义 | 协议包 **0.7.0** Draft；经 **golden CI** 对照 Node（[ALIGNMENT.zh-CN.md §7](ALIGNMENT.zh-CN.md#7-一致性如何验证)） |
+| 线语义 | 协议包 **0.7.0** Frozen；经 **golden CI** 对照 Node（[ALIGNMENT.zh-CN.md §7](ALIGNMENT.zh-CN.md#7-一致性如何验证)） |
 
 ### Java 惯例（相对 Node）
 
@@ -71,7 +71,7 @@ Java 仅交付 **一个 JAR**。**没有** `xaiop/browser` / `xaiop/core` 子路
 <dependency>
   <groupId>io.xaiop</groupId>
   <artifactId>xaiop</artifactId>
-  <version>0.16.0</version>
+  <version>0.17.0</version>
 </dependency>
 ```
 
@@ -128,7 +128,7 @@ hub.close().join();
 
 ## 2. 核心概念
 
-**XAIOP 线格式**是面向流式的、按行组织的 **Cursor 构造协议**。本文档描述的是 **协议包 0.7.0 Draft** 的 Java 实现（SDK **0.16.0**），在可观测语义上对齐 Node 参考实现（[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)）。
+**XAIOP 线格式**是面向流式的、按行组织的 **Cursor 构造协议**。本文档描述的是 **协议包 0.7.0 Frozen** 的 Java 实现（SDK **0.17.0**），在可观测语义上对齐 Node 参考实现（[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)）。
 
 - 完整文法：[../../protocol/syntax.zh-CN.md](../../protocol/syntax.zh-CN.md)
 - 封存与发行索引：[../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
@@ -310,6 +310,27 @@ Object snap = Materialize.materializeSnapshot(live.value());
 | `notation()` | 调试字符串，例如 `"a":{}` |
 
 流式 / WS JSON 表面会走 `Materialize.materializeSnapshot`：fragment → entries 的克隆。Engine `getSync` 保留 fragment。
+
+### 3.4 `XaiopByteParser` / `XaiopByteParser.Sink`
+
+消费端字节扫描。事件序列与 Node [§3.4](../nodejs/API.zh-CN.md#34-xaiopbyteparser--xaiopsink) 相同。线、`Parse.parse`、`LiveXaiopParser.feedLine`、相位 checkpoint 都不变。
+
+```java
+new XaiopByteParser()
+new XaiopByteParser(String mode, boolean symbolKeys, boolean demuxControl)
+push(String chunk) / push(byte[] chunk)
+finish()
+value()                 // 仅 addressable；walk 抛 code "no-tree"
+events()
+
+new XaiopByteParser.Sink(String mode, boolean symbolKeys, boolean demuxControl)
+on(path, mode, onText, onCommit)
+on(path, mode, onText, onCommit, onCancel, onRecover)
+onEvent(listener)       // 原样转发每一条解析事件
+push(String) / push(byte[]) / finish() / value()
+```
+
+`mode` 为 `"walk"` 或 `"addressable"`。第四个构造参数 `recover` 为 `"off"`（默认）、`"structure"` 或 `"guess"`，语义同 Node §3.4。`append` 只收文本，`replace` / `clone` 只收提交。路径必须整段相等。`clone` 使用 `Json.deepClone`。
 
 ---
 
@@ -918,6 +939,8 @@ engine.injectXaiopSync(id, ">\nb:2\n");
 
 面向不完美模型输出的可选解析路径。**不** 改变已封存线协议；只改变摄入恢复。默认 **关闭**。
 
+这一节是 `Parse.parse` 的 Compat ×8。字节扫描的 `recover` 只作用在 `XaiopByteParser`，不打开这八项 fix。
+
 | 入口 | 形态 |
 | --- | --- |
 | 自由 `Parse.parse` / `parseAsync` | `boolean` \| `CompatPolicy` \| 覆盖 `Map` |
@@ -957,7 +980,7 @@ engine.setCompatFix(CompatFixId.forcedRoot, false); // 模式关闭时返回 fal
 | 导出 | 值 / 说明 |
 | --- | --- |
 | `Xaiop.PROTOCOL_VERSION` | `"0.7.0"` |
-| `Xaiop.SDK_VERSION` | `"0.16.0"` |
+| `Xaiop.SDK_VERSION` | `"0.17.0"` |
 | `DotPolicy` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM`（字符串常量） |
 | `MergeConflict` | `OVERWRITE` · `KEEP` |
 | `StreamMode` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -990,6 +1013,7 @@ engine.setCompatFix(CompatFixId.forcedRoot, false); // 模式关闭时返回 fal
 | 错误 | 时机 |
 | --- | --- |
 | `XaiopSyntaxError` | 非法线文；可选 `getLine()`。严格：立即失败。Compat：恢复失败或错误变化时仍抛 |
+| `XaiopByteError` | 字节扫描失败。`code` 为 `syntax` / `utf8` / `address-operator` / `closed` / `no-tree` |
 | `XaiopEncodeError` | 非法编码输入 / 选项 / 被拒键；可选 `getPath()`（如 `$.meta.name`）；选项级失败 path 为 `null` |
 | `XaiopTypeError` | 类型注册表 / 冻结 / schema 检查失败；可选 path / expected / actual / polarity |
 | `XaiopControlError` | 未知 / 畸形控制帧（默认软错误；见 §7.7） |

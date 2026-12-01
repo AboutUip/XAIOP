@@ -5,11 +5,11 @@
 | 字段 | 值 |
 | --- | --- |
 | 文档 ID | `PROT-HIER` |
-| 状态 | **Draft（草案）** |
+| 状态 | **Frozen（已封存）** |
 | 版本 | 0.7.0 |
 | 规范标题 | Boundary & Hierarchy Specification |
 | 规范版本 | v0.1 |
-| 最近更新 | 2026-08-27 |
+| 最近更新 | 2026-11-20 |
 | 规范性 | **规范性** |
 | 依赖 | `PROT-SYNTAX`、`PROT-BOUND`、`TERM-GLOSS` |
 | 影响 | `PROT-STREAM`、`PROT-CONTENT`、`CONF` |

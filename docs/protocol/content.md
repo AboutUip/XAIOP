@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Document ID | `PROT-CONTENT` |
-| Status | **Draft** |
+| Status | **Frozen** |
 | Version | 0.7.0 |
-| Last updated | 2026-08-27 |
+| Last updated | 2026-11-20 |
 | Normative | **Normative** |
 | Depends on | `PROT-SYNTAX`, `PROT-BOUND`, `PROT-HIER` |
 | Informs | `CONF` |

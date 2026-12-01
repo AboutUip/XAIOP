@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Protocol 0.7.0 Draft — always-on Content {@code \\} {@code \n} {@code \r}. */
+/** Protocol 0.7.0 Frozen — always-on Content {@code \\} {@code \n} {@code \r}. */
 class ContentEscapeTest {
 
   private static final EncodeOptions NONE = EncodeOptions.singlePhase();
