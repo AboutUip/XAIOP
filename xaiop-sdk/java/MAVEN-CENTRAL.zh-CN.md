@@ -2,8 +2,7 @@
 
 [English](MAVEN-CENTRAL.md) · [简体中文](MAVEN-CENTRAL.zh-CN.md)
 
-已发布坐标：Central 上还没有 `io.github.aboutuip:xaiop`。  
-本树：**`0.17.0`** · 协议 **0.7.0** Frozen — 下方片段跟树版本。Central 上还没有该坐标。  
+已发布坐标：`io.github.aboutuip:xaiop` **`0.17.0`** · 协议 **0.7.0** Frozen。  
 Java 包名仍是 **`io.xaiop.*`**。旧文档若仍写未上架的 GAV `io.xaiop:xaiop`，消费方必须用 `io.github.aboutuip`。
 
 检索：[central.sonatype.com/artifact/io.github.aboutuip/xaiop](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop)

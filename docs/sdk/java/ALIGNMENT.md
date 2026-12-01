@@ -5,8 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Document | Living parity matrix (Java official port) |
-| Java artifact | `io.github.aboutuip:xaiop` **0.17.0** this tree (Central has no artifact yet; packages `io.xaiop.*`) |
-| Node package | `@xuan0104/xaiop` **0.17.0** this tree (last npm **0.15.1**) |
+| Java artifact | `io.github.aboutuip:xaiop` **0.17.0** on Maven Central (packages `io.xaiop.*`) |
+| Node package | `@xuan0104/xaiop` **0.17.0** (published) |
 | Protocol wire | **0.7.0** Frozen (`Xaiop.PROTOCOL_VERSION`) |
 | Normative | **No** — product parity inventory (not protocol conformance) |
 | Authority | Node reference + [../behavioral-contract.md](../behavioral-contract.md) |

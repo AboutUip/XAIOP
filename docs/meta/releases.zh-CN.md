@@ -42,7 +42,7 @@
 
 | SDK | 实现的协议 | Git 标签（建议） | 说明 |
 | --- | --- | --- | --- |
-| `0.17.0` | `0.7.0` Frozen | `sdk-nodejs-v0.17.0` | **本树** — 在已封存的 0.7.0 线文上增加字节扫描 `XaiopByteParser` / `XaiopSink`；npm `@xuan0104/xaiop`。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
+| `0.17.0` | `0.7.0` Frozen | `sdk-nodejs-v0.17.0` | 已发布 [`@xuan0104/xaiop@0.17.0`](https://www.npmjs.com/package/@xuan0104/xaiop) — 在已封存的 0.7.0 线文上增加字节扫描 `XaiopByteParser` / `XaiopSink`。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
 | `0.16.0` | `0.7.0` Draft | `sdk-nodejs-v0.16.0` | 2026-08-27 树（`?` / 裸 `&` / Content 转义 / `LINE_KIND.SELECT`）。上架前被 **0.17.0** 接替。[release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) |
 | `0.15.1` | `0.6.0` | `sdk-nodejs-v0.15.1` | **npm 已上架** `@bylan280/xaiop@0.15.1` — [release-notes-2026-08-09-nodejs-npm.zh-CN.md](release-notes-2026-08-09-nodejs-npm.zh-CN.md)；tip 性能 **2026-08-09** 极限热路径 — [release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md)；此前 Diff/Commit 去双克隆；仍协议 **0.6.0** |
 | `0.15.0` | `0.6.0` | `sdk-nodejs-v0.15.0` | `bufferStats` / `compactCommitted`（长会话丢弃已提交线文）；仍协议 **0.6.0** |
@@ -65,7 +65,7 @@ Maven Central：[`io.github.aboutuip:xaiop`](https://central.sonatype.com/artifa
 
 | SDK | 实现的协议 | 说明 |
 | --- | --- | --- |
-| `0.17.0` | `0.7.0` Frozen | **本树** — 字节扫描；Central 此前没有该产物。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
+| `0.17.0` | `0.7.0` Frozen | 已发布 `io.github.aboutuip:xaiop:0.17.0` — 字节扫描。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
 | `0.16.0` | `0.7.0` Draft | 2026-08-27 树，与 Node **0.16.0** 同一产品面。部署前被 **0.17.0** 接替。Central 从未提供 **0.15.1**。[release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) |
 | `0.15.1` | `0.6.0` | 流式消费端接通 cover/history/typeCheck/control/拦截/Annotation Span + `chunks()`；**2026-08-09** 极限热路径 — [release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md)；**2026-08-08** 内部 Diff/history — [release-notes-2026-08-08-java-0.15.1-internal.zh-CN.md](release-notes-2026-08-08-java-0.15.1-internal.zh-CN.md)。现行对等：[../sdk/java/ALIGNMENT.zh-CN.md](../sdk/java/ALIGNMENT.zh-CN.md) |
 | `0.15.0` | `0.6.0` | 与 Node 对齐的完整产品面：WS · 控制根 · cover · typeCheck · 行拦截 / Annotation Span · history · buffer compact |
@@ -75,12 +75,12 @@ Maven Central：[`io.github.aboutuip:xaiop`](https://central.sonatype.com/artifa
 
 ### SDK 包（Python `xaiop` · Go module）
 
-Go 上次打标签：`go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1` — [pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1)。本树为 **0.17.0**（标签 `xaiop-sdk/go/v0.17.0`）· [安装](../sdk/go/README.zh-CN.md#安装)。
+Go：`go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0` — [pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0)。上一标签 `v0.15.1`。[安装](../sdk/go/README.zh-CN.md#安装)。
 
 | SDK | 协议 | 说明 |
 | --- | --- | --- |
-| Python **0.17.0** | `0.7.0` Frozen | **本树** — 字节扫描；PyPI 此前没有 `xaiop`。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
-| Go **0.17.0** | `0.7.0` Frozen | **本树** — 字节扫描；标签 `xaiop-sdk/go/v0.17.0`。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
+| Python **0.17.0** | `0.7.0` Frozen | 已发布 [`xaiop` 0.17.0](https://pypi.org/project/xaiop/0.17.0/) — 字节扫描。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
+| Go **0.17.0** | `0.7.0` Frozen | 已发布标签 `xaiop-sdk/go/v0.17.0` — 字节扫描。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
 | Python **0.16.0** | `0.7.0` Draft | 2026-08-27 树。上架前被 **0.17.0** 接替。PyPI 从未提供 **0.15.1**。[release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) |
 | Go **0.16.0** | `0.7.0` Draft | 2026-08-27 树。打标签前被 **0.17.0** 接替。[release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) |
 | Python **0.15.1** | `0.6.0` | 官方产品端口（稳定）；**2026-08-09** 极限热路径 — [release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md)；**2026-08-08** clone/history — [release-notes-2026-08-08-python-0.15.1-internal.zh-CN.md](release-notes-2026-08-08-python-0.15.1-internal.zh-CN.md)；[../sdk/python/ALIGNMENT.zh-CN.md](../sdk/python/ALIGNMENT.zh-CN.md) |
@@ -97,7 +97,7 @@ Go 上次打标签：`go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1` —
 
 | 日期 | 说明 |
 | --- | --- |
-| 2026-12-02 | [release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) — SDK **0.17.0**（字节扫描）；协议 **0.7.0** Frozen；npm `@xuan0104/xaiop` |
+| 2026-12-02 | [release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) — SDK **0.17.0**（字节扫描）；协议 **0.7.0** Frozen；npm `@xuan0104/xaiop` · Maven Central `io.github.aboutuip:xaiop` · PyPI `xaiop` · Go `xaiop-sdk/go/v0.17.0` |
 | 2026-08-27 | [release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) — SDK **0.16.0** 树（当天协议 **0.7.0** 仍是 Draft）。上架前被接替 |
 | 2026-08-09 | [release-notes-2026-08-09-nodejs-npm.zh-CN.md](release-notes-2026-08-09-nodejs-npm.zh-CN.md) — 首次 npm 发布 **`@bylan280/xaiop@0.15.1`** |
 | 2026-08-09 | [release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md) — Node/Java/Python/Go tip **0.15.1** 极限热路径（不升版本） |

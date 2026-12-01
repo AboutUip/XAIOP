@@ -7,7 +7,7 @@
 | Module | `github.com/AboutUip/XAIOP/xaiop-sdk/go` |
 | SDK | **0.17.0** |
 | Protocol | **0.7.0** Frozen |
-| Install | `go get …/xaiop-sdk/go@v0.17.0` after tag · last tagged [pkg.go.dev@v0.15.1](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1) |
+| Install | `go get …/xaiop-sdk/go@v0.17.0` · [pkg.go.dev@v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0) |
 | Parity | [ALIGNMENT.md](ALIGNMENT.md) |
 
 Import the facade:

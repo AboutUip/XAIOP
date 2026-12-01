@@ -29,7 +29,7 @@ import { parseSync, encodeSync } from "@xuan0104/xaiop/core";        // 同构�
 
 ## 安装
 
-旧 npm 作用域 `@bylan280/xaiop` 停在 **0.15.1**。本树是 **`@xuan0104/xaiop` 0.17.0**。
+旧 npm 作用域 `@bylan280/xaiop` 停在 **0.15.1**。本包是 **`@xuan0104/xaiop` 0.17.0**。
 
 ```bash
 npm install @xuan0104/xaiop

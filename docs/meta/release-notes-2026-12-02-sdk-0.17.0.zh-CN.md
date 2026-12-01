@@ -7,7 +7,10 @@
 | SDK | **0.17.0**（Node · Java · Python · Go） |
 | 协议 | **0.7.0** Frozen（2026-11-20 封存；不是协议升级） |
 | 类型 | 产品切分 — 增加消费端 API |
-| npm | `@xuan0104/xaiop`（旧作用域 `@bylan280/xaiop` 停在 **0.15.1**，协议 0.6.0） |
+| npm | [`@xuan0104/xaiop@0.17.0`](https://www.npmjs.com/package/@xuan0104/xaiop)（旧作用域 `@bylan280/xaiop` 停在 **0.15.1**，协议 0.6.0） |
+| Maven Central | [`io.github.aboutuip:xaiop:0.17.0`](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop/0.17.0) |
+| PyPI | [`xaiop` 0.17.0](https://pypi.org/project/xaiop/0.17.0/) |
+| Go | [`github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0`](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0) |
 
 ## 摘要
 
@@ -19,7 +22,7 @@
 - **`walk`：** 只保留键栈。行首 `= @ ! ? &` 立即失败。不建树。
 - **`addressable`：** 每行完成后送进现有解析器。恢复关闭时，值与 `parse` 一致。
 - **联合语料：** `xaiop-sdk/conformance/byte-parse/cases.json`。
-- **npm 包名：** 本切以 `@xuan0104/xaiop` 发布。新 npm 账号不能发布旧作用域。
+- **登记处：** npm `@xuan0104/xaiop@0.17.0`、Maven Central `io.github.aboutuip:xaiop:0.17.0`、PyPI `xaiop` 0.17.0、Go 标签 `xaiop-sdk/go/v0.17.0`。新 npm 账号不能发布旧作用域。
 
 ## 验证
 

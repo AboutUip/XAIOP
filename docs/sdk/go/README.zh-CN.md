@@ -8,7 +8,7 @@
 
 ## 安装
 
-在打标签前，上次发布的模块是 `@v0.15.1`。本树为 **0.17.0**。
+模块标签 `xaiop-sdk/go/v0.17.0`。
 
 ```bash
 go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0
@@ -21,7 +21,7 @@ v, err := xaiop.Parse(source)
 wire, err := xaiop.Encode(v, xaiop.EncodeOptions{TrailingNewline: true})
 ```
 
-模块：上次标签 [pkg.go.dev@v0.15.1](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1)。拟用标签：`xaiop-sdk/go/v0.17.0`。
+模块：[pkg.go.dev@v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0)。
 
 ## 验证
 

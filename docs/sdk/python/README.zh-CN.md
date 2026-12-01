@@ -18,7 +18,7 @@
 
 ## 状态
 
-**0.17.0** — 本树（PyPI 尚无 `xaiop`）。产品面在可观察语义层面与 Node **0.17.0** 对齐（见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)）。
+**0.17.0** 已上 [PyPI](https://pypi.org/project/xaiop/0.17.0/)。产品面在可观察语义层面与 Node **0.17.0** 对齐（见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)）。
 
 ## 公共 API（节选）
 

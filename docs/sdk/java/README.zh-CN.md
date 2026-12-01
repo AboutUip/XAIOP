@@ -4,7 +4,7 @@
 
 | 字段 | 值 |
 | --- | --- |
-| 产物 | `io.github.aboutuip:xaiop` **0.17.0** 本树（Central 尚无该产物；Java 包名 `io.xaiop.*`） |
+| 产物 | `io.github.aboutuip:xaiop` **0.17.0** 已上 Maven Central（Java 包名 `io.xaiop.*`） |
 | 协议 | v0.7.0 Frozen（`Xaiop.PROTOCOL_VERSION`） |
 | SDK 版本常量 | `Xaiop.SDK_VERSION` = `0.17.0` |
 | 运行时 | Java 17+（零 runtime 依赖） |
@@ -106,7 +106,7 @@ io.xaiop/                 门面 · Parse · Encode · Merge · Engine · 选项
 
 ## 安装
 
-Maven Central 上还没有 `io.github.aboutuip:xaiop`。本树为 **0.17.0** — 下方片段跟树版本。Java 包名仍是 **`io.xaiop.*`**。旧文档若仍写未上架的 GAV `io.xaiop:xaiop`，消费方必须用 `io.github.aboutuip`。
+Maven Central 提供 `io.github.aboutuip:xaiop` **0.17.0**。Java 包名仍是 **`io.xaiop.*`**。旧文档若仍写未上架的 GAV `io.xaiop:xaiop`，消费方必须用 `io.github.aboutuip`。
 
 ```xml
 <dependency>

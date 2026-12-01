@@ -5,7 +5,7 @@ Maven project producing a publishable **JAR** (`io.github.aboutuip:xaiop` **0.17
 Guide: [../../docs/sdk/java/README.md](../../docs/sdk/java/README.md) · 简体中文: [../../docs/sdk/java/README.zh-CN.md](../../docs/sdk/java/README.zh-CN.md)  
 **Parity matrix:** [../../docs/sdk/java/ALIGNMENT.md](../../docs/sdk/java/ALIGNMENT.md) · [中文](../../docs/sdk/java/ALIGNMENT.zh-CN.md)  
 Behavioral contract: [../../docs/sdk/behavioral-contract.md](../../docs/sdk/behavioral-contract.md)  
-**Maven Central:** [MAVEN-CENTRAL.md](MAVEN-CENTRAL.md) · [中文](MAVEN-CENTRAL.zh-CN.md) — this tree `io.github.aboutuip:xaiop:0.17.0` (Central has no artifact yet)
+**Maven Central:** [MAVEN-CENTRAL.md](MAVEN-CENTRAL.md) · [中文](MAVEN-CENTRAL.zh-CN.md) — `io.github.aboutuip:xaiop:0.17.0`
 
 ```xml
 <dependency>

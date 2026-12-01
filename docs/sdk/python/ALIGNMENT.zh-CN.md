@@ -6,7 +6,7 @@
 | --- | --- |
 | 文档 | 官方 Python 端口对等矩阵（持续维护） |
 | Python 包 | `xaiop` **0.17.0** |
-| Node 包 | `@xuan0104/xaiop` **0.17.0** 本树（上次 npm **0.15.1**） |
+| Node 包 | `@xuan0104/xaiop` **0.17.0**（已发布） |
 | 线文协议 | **0.7.0** Frozen（`PROTOCOL_VERSION`） |
 | 是否规范正文 | **否** — 产品可观察语义清单（≠ 仅协议符合） |
 | 权威来源 | Node 参考实现 + [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（若无则见英版） |

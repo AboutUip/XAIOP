@@ -2,8 +2,7 @@
 
 [English](MAVEN-CENTRAL.md) · [简体中文](MAVEN-CENTRAL.zh-CN.md)
 
-Published coordinates: Central has no `io.github.aboutuip:xaiop` artifact yet.  
-This tree: **`0.17.0`** · protocol **0.7.0** Frozen — snippets below match the tree. Central does not yet serve this coordinate.  
+Published coordinates: `io.github.aboutuip:xaiop` **`0.17.0`** · protocol **0.7.0** Frozen.  
 Java packages remain **`io.xaiop.*`**. Older docs may still write the unpublished GAV `io.xaiop:xaiop` — consumers must use `io.github.aboutuip`.
 
 Portal: [central.sonatype.com/artifact/io.github.aboutuip/xaiop](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop)

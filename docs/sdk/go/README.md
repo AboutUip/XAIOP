@@ -14,7 +14,7 @@
 
 ## Install
 
-Until this cut is tagged, last published module is `@v0.15.1`. This tree is **0.17.0**.
+Module tag `xaiop-sdk/go/v0.17.0`.
 
 ```bash
 go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0
@@ -27,7 +27,7 @@ v, err := xaiop.Parse(source)
 wire, err := xaiop.Encode(v, xaiop.EncodeOptions{TrailingNewline: true})
 ```
 
-Module: last tagged [pkg.go.dev@v0.15.1](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1). Intended tag: `xaiop-sdk/go/v0.17.0`.
+Module: [pkg.go.dev@v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0).
 
 ## Verify
 

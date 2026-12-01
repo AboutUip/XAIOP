@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Artifact | `io.github.aboutuip:xaiop` **0.17.0** this tree (Central has no artifact yet; Java packages `io.xaiop.*`) |
+| Artifact | `io.github.aboutuip:xaiop` **0.17.0** on Maven Central (Java packages `io.xaiop.*`) |
 | Protocol | v0.7.0 Frozen (`Xaiop.PROTOCOL_VERSION`) |
 | SDK version constant | `Xaiop.SDK_VERSION` = `0.17.0` |
 | Runtime | Java 17+ (zero runtime dependencies) |
@@ -112,7 +112,7 @@ The port keeps observable semantics, not JavaScript shapes. See also [ALIGNMENT.
 
 ## Install
 
-Maven Central has no `io.github.aboutuip:xaiop` artifact yet. This tree is **0.17.0** — snippets below match the tree. Java packages remain **`io.xaiop.*`**. Older docs may still write the unpublished GAV `io.xaiop:xaiop` — consumers must use `io.github.aboutuip`.
+Maven Central serves `io.github.aboutuip:xaiop` **0.17.0**. Java packages remain **`io.xaiop.*`**. Older docs may still write the unpublished GAV `io.xaiop:xaiop` — consumers must use `io.github.aboutuip`.
 
 ```xml
 <dependency>

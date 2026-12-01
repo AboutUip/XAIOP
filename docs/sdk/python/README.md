@@ -18,7 +18,7 @@ For the full Python API (parse / encode / engine / stream / WS / control / types
 
 ## Status
 
-**0.17.0** — this tree (not yet on PyPI). Full product surface aligned with Node **0.17.0** at observable-semantics level (see [ALIGNMENT.md](ALIGNMENT.md)).
+**0.17.0** on [PyPI](https://pypi.org/project/xaiop/0.17.0/). Full product surface aligned with Node **0.17.0** at observable-semantics level (see [ALIGNMENT.md](ALIGNMENT.md)).
 
 ## Public API (selected)
 

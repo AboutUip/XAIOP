@@ -42,7 +42,7 @@ From **0.17.0** the npm name is [`@xuan0104/xaiop`](https://www.npmjs.com/packag
 
 | SDK | Implements protocol | Git tag (recommended) | Notes |
 | --- | --- | --- | --- |
-| `0.17.0` | `0.7.0` Frozen | `sdk-nodejs-v0.17.0` | **This tree** — byte scan `XaiopByteParser` / `XaiopSink` on the Frozen 0.7.0 wire; npm `@xuan0104/xaiop`. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
+| `0.17.0` | `0.7.0` Frozen | `sdk-nodejs-v0.17.0` | Published [`@xuan0104/xaiop@0.17.0`](https://www.npmjs.com/package/@xuan0104/xaiop) — byte scan `XaiopByteParser` / `XaiopSink` on the Frozen 0.7.0 wire. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
 | `0.16.0` | `0.7.0` Draft | `sdk-nodejs-v0.16.0` | 2026-08-27 tree (`?` / bare `&` / Content escapes / `LINE_KIND.SELECT`). Superseded by **0.17.0** before registry publish. [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) |
 | `0.15.1` | `0.6.0` | `sdk-nodejs-v0.15.1` | **npm published** as `@bylan280/xaiop@0.15.1` — [release-notes-2026-08-09-nodejs-npm.md](release-notes-2026-08-09-nodejs-npm.md); Perf tip **2026-08-09** extreme hot-path — [release-notes-2026-08-09-sdk-extreme-perf-internal.md](release-notes-2026-08-09-sdk-extreme-perf-internal.md); prior: single Diff materialize + faster `cloneJson`; still protocol **0.6.0** |
 | `0.15.0` | `0.6.0` | `sdk-nodejs-v0.15.0` | `bufferStats` / `compactCommitted` (long-session wire discard); still protocol **0.6.0** |
@@ -65,7 +65,7 @@ Maven Central: [`io.github.aboutuip:xaiop`](https://central.sonatype.com/artifac
 
 | SDK | Protocol implemented | Notes |
 | --- | --- | --- |
-| `0.17.0` | `0.7.0` Frozen | **This tree** — byte scan; Central had no earlier artifact. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
+| `0.17.0` | `0.7.0` Frozen | Published `io.github.aboutuip:xaiop:0.17.0` — byte scan. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
 | `0.16.0` | `0.7.0` Draft | 2026-08-27 tree, same product surface as Node **0.16.0**. Superseded by **0.17.0** before deploy. Central never served **0.15.1**. [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) |
 | `0.15.1` | `0.6.0` | Stream consumer wires cover/history/typeCheck/control/intercept/Annotation Span + `chunks()`; **2026-08-09** extreme hot-path (float fast path · encode scans · checkpoint) — [release-notes-2026-08-09-sdk-extreme-perf-internal.md](release-notes-2026-08-09-sdk-extreme-perf-internal.md); **2026-08-08** internal Diff/history — [release-notes-2026-08-08-java-0.15.1-internal.md](release-notes-2026-08-08-java-0.15.1-internal.md). Living parity: [../sdk/java/ALIGNMENT.md](../sdk/java/ALIGNMENT.md) |
 | `0.15.0` | `0.6.0` | Full Node-aligned surface: WS · Control Root · cover · typeCheck · intercept / Annotation Span · history · buffer compact |
@@ -75,12 +75,12 @@ Maven Central: [`io.github.aboutuip:xaiop`](https://central.sonatype.com/artifac
 
 ### SDK packages (Python `xaiop` · Go module)
 
-Go last tagged: `go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1` — [pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1). This tree is **0.17.0** (tag `xaiop-sdk/go/v0.17.0`) · [install](../sdk/go/README.md#install).
+Go: `go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0` — [pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0). Prior tag `v0.15.1`. [install](../sdk/go/README.md#install).
 
 | SDK | Protocol | Notes |
 | --- | --- | --- |
-| Python **0.17.0** | `0.7.0` Frozen | **This tree** — byte scan; PyPI had no `xaiop` artifact before this cut. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
-| Go **0.17.0** | `0.7.0` Frozen | **This tree** — byte scan; tag `xaiop-sdk/go/v0.17.0`. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
+| Python **0.17.0** | `0.7.0` Frozen | Published [`xaiop` 0.17.0](https://pypi.org/project/xaiop/0.17.0/) — byte scan. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
+| Go **0.17.0** | `0.7.0` Frozen | Published tag `xaiop-sdk/go/v0.17.0` — byte scan. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
 | Python **0.16.0** | `0.7.0` Draft | 2026-08-27 tree. Superseded by **0.17.0** before publish. PyPI never served **0.15.1**. [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) |
 | Go **0.16.0** | `0.7.0` Draft | 2026-08-27 tree. Superseded by **0.17.0** before tagging. [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) |
 | Python **0.15.1** | `0.6.0` | Official product port (stable); **2026-08-09** extreme hot-path — [release-notes-2026-08-09-sdk-extreme-perf-internal.md](release-notes-2026-08-09-sdk-extreme-perf-internal.md); **2026-08-08** clone/history — [release-notes-2026-08-08-python-0.15.1-internal.md](release-notes-2026-08-08-python-0.15.1-internal.md); [../sdk/python/ALIGNMENT.md](../sdk/python/ALIGNMENT.md) |
@@ -97,7 +97,7 @@ Other languages: declare their own sealed mapping in language READMEs.
 
 | Date | Notes |
 | --- | --- |
-| 2026-12-02 | [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) — SDK **0.17.0** (byte scan); protocol **0.7.0** Frozen; npm `@xuan0104/xaiop` |
+| 2026-12-02 | [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) — SDK **0.17.0** (byte scan); protocol **0.7.0** Frozen; npm `@xuan0104/xaiop` · Maven Central `io.github.aboutuip:xaiop` · PyPI `xaiop` · Go `xaiop-sdk/go/v0.17.0` |
 | 2026-08-27 | [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) — SDK **0.16.0** tree (protocol **0.7.0** was still Draft). Superseded before publish |
 | 2026-08-09 | [release-notes-2026-08-09-nodejs-npm.md](release-notes-2026-08-09-nodejs-npm.md) — first npm publish **`@bylan280/xaiop@0.15.1`** |
 | 2026-08-09 | [release-notes-2026-08-09-sdk-extreme-perf-internal.md](release-notes-2026-08-09-sdk-extreme-perf-internal.md) — Node/Java/Python/Go tip **0.15.1** extreme hot-path (no version bump) |

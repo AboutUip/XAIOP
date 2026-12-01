@@ -7,7 +7,7 @@
 | 模块 | `github.com/AboutUip/XAIOP/xaiop-sdk/go` |
 | SDK | **0.17.0** |
 | 协议 | **0.7.0** Frozen |
-| 安装 | 打标签后 `go get …/xaiop-sdk/go@v0.17.0` · 上次标签 [pkg.go.dev@v0.15.1](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1) |
+| 安装 | `go get …/xaiop-sdk/go@v0.17.0` · [pkg.go.dev@v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0) |
 | 对等 | [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) |
 
 ```go

@@ -6,7 +6,7 @@
 | --- | --- |
 | Document | Living parity matrix (Python official port) |
 | Python package | `xaiop` **0.17.0** |
-| Node package | `@xuan0104/xaiop` **0.17.0** this tree (last npm **0.15.1**) |
+| Node package | `@xuan0104/xaiop` **0.17.0** (published) |
 | Protocol wire | **0.7.0** Frozen (`PROTOCOL_VERSION`) |
 | Normative | **No** — product parity inventory (not protocol conformance alone) |
 | Authority | Node reference + [../behavioral-contract.md](../behavioral-contract.md) |

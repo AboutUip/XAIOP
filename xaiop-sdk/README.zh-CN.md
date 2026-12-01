@@ -1,6 +1,6 @@
 # XAIOP SDK
 
-> 官方多运行时 **SDK** — 本树 **0.17.0**（协议 **0.7.0** Frozen）。本切之前的登记处：npm **`@bylan280/xaiop@0.15.1`**（协议 0.6.0）。Central 与 PyPI 没有 `xaiop` 产物。Go 上次标签 `@v0.15.1`
+> 官方多运行时 **SDK** — **0.17.0**（协议 **0.7.0** Frozen）。已发布：npm **`@xuan0104/xaiop@0.17.0`**（旧作用域 **`@bylan280/xaiop@0.15.1`**，协议 0.6.0）、Maven Central **`io.github.aboutuip:xaiop:0.17.0`**、PyPI **`xaiop` 0.17.0**、Go 标签 **`xaiop-sdk/go/v0.17.0`**。
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | Node npm 上架（2026-08-09） | [../docs/meta/release-notes-2026-08-09-nodejs-npm.zh-CN.md](../docs/meta/release-notes-2026-08-09-nodejs-npm.zh-CN.md) · [npm](https://www.npmjs.com/package/@xuan0104/xaiop) |
 | Java Maven Central | [java/MAVEN-CENTRAL.zh-CN.md](java/MAVEN-CENTRAL.zh-CN.md) · [central.sonatype.com](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop) · [安装](../docs/sdk/java/README.zh-CN.md#安装) |
-| Go 模块 | 上次标签 [pkg.go.dev@v0.15.1](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1) · 本树 **0.17.0** · [安装](../docs/sdk/go/README.zh-CN.md#安装) |
+| Go 模块 | [pkg.go.dev@v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0) · [安装](../docs/sdk/go/README.zh-CN.md#安装) |
 | 发行说明（2026-08-27 · SDK 0.16.0） | [../docs/meta/release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](../docs/meta/release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) |
 | 极限性能 tip（2026-08-09 · 全运行时） | [../docs/meta/release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](../docs/meta/release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md) |
 | SDK 阶段计时枢纽 | [../docs/performance.zh-CN.md](../docs/performance.zh-CN.md) · [timing/](timing/) |

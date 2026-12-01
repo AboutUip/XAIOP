@@ -6,7 +6,7 @@
 | --- | --- |
 | 文档 | 现行对等矩阵（Go 官方端口） |
 | Go 模块 | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · SDK **0.17.0** |
-| Node 包 | `@xuan0104/xaiop` **0.17.0** 本树（上次 npm **0.15.1**） |
+| Node 包 | `@xuan0104/xaiop` **0.17.0**（已发布） |
 | 协议线文 | **0.7.0** Frozen（`xaiop.ProtocolVersion`） |
 | 规范性 | **否** — 产品对等清单 |
 | 权威 | Node 参考实现 + [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) |

@@ -6,12 +6,12 @@
 | --- | --- |
 | Document ID | `SDK-BEHAVE` |
 | Status | Informative |
-| Last updated | 2026-08-27 |
+| Last updated | 2026-12-02 |
 | Normative | **No** — SDK product catalog (not protocol conformance) |
 | Reference implementation (primary) | Node.js `xaiop` **0.17.0** (`xaiop-sdk/nodejs/`) |
-| Official Java port | `io.github.aboutuip:xaiop` **0.17.0** this tree (Central has no artifact yet; packages `io.xaiop.*`) — aligned ([java/ALIGNMENT.md](java/ALIGNMENT.md) · [install](java/README.md#install)) |
-| Official Python port | `xaiop` **0.17.0** — aligned ([python/ALIGNMENT.md](python/ALIGNMENT.md)) |
-| Official Go port | `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.17.0** this tree (last tagged [v0.15.1](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.15.1)) — aligned ([go/ALIGNMENT.md](go/ALIGNMENT.md) · [install](go/README.md#install)) |
+| Official Java port | `io.github.aboutuip:xaiop` **0.17.0** on Maven Central (packages `io.xaiop.*`) — aligned ([java/ALIGNMENT.md](java/ALIGNMENT.md) · [install](java/README.md#install)) |
+| Official Python port | `xaiop` **0.17.0** on PyPI — aligned ([python/ALIGNMENT.md](python/ALIGNMENT.md)) |
+| Official Go port | `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.17.0** (tag [v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0)) — aligned ([go/ALIGNMENT.md](go/ALIGNMENT.md) · [install](go/README.md#install)) |
 | Protocol wire | **0.7.0** Frozen |
 
 **Isolation:** Protocol = **cursor IR** wire only · Practice = writers & transport · This page = **what an SDK must match for official parity** — [../SEPARATION.md](../SEPARATION.md).  
@@ -228,7 +228,7 @@ Detail: [nodejs/notes/ws-session.md](nodejs/notes/ws-session.md) · Practice: [.
 
 **Official Go port (`github.com/AboutUip/XAIOP/xaiop-sdk/go` 0.17.0):** satisfies this checklist — see [go/ALIGNMENT.md §8](go/ALIGNMENT.md). Verification: `go test ./...` + `golden-go` (**60** NDJSON) + `core-wire` (**152**) + Go fuzz. Cross-validation detail: [go/ALIGNMENT.md §5](go/ALIGNMENT.md#5-verification--cross-validation). Stage timing: [`../../xaiop-sdk/timing/go/`](../../xaiop-sdk/timing/go/) (`npm run bench:go`).
 
-**Node reference (`@xuan0104/xaiop` 0.17.0 this tree; last npm [0.15.1](https://www.npmjs.com/package/@xuan0104/xaiop)):** suite **901**; stage timing + Parse↔JSON gate: [nodejs/notes/performance.md](nodejs/notes/performance.md) · hub [../performance.md](../performance.md). Extreme-perf tip (2026-08-09, no version bump): [../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md](../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md). npm publish: [../meta/release-notes-2026-08-09-nodejs-npm.md](../meta/release-notes-2026-08-09-nodejs-npm.md).
+**Node reference ([`@xuan0104/xaiop` 0.17.0](https://www.npmjs.com/package/@xuan0104/xaiop)):** suite **901**; stage timing + Parse↔JSON gate: [nodejs/notes/performance.md](nodejs/notes/performance.md) · hub [../performance.md](../performance.md). Extreme-perf tip (2026-08-09, no version bump): [../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md](../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md). npm publish: [../meta/release-notes-2026-08-09-nodejs-npm.md](../meta/release-notes-2026-08-09-nodejs-npm.md).
 
 **Golden suites (Node):** `engine.test.js` · `encode.stability.test.js` · `merge.test.js` · `checkpoint.window.test.js` · `stream.consistency.test.js` · `ws.session.test.js` · `ws.phase-encode.test.js`.
 

@@ -6,7 +6,7 @@
 | --- | --- |
 | Document | Living parity matrix (Go official port) |
 | Go module | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · SDK **0.17.0** |
-| Node package | `@xuan0104/xaiop` **0.17.0** this tree (last npm **0.15.1**) |
+| Node package | `@xuan0104/xaiop` **0.17.0** (published) |
 | Protocol wire | **0.7.0** Frozen (`xaiop.ProtocolVersion`) |
 | Normative | **No** — product parity inventory |
 | Authority | Node reference + [../behavioral-contract.md](../behavioral-contract.md) |

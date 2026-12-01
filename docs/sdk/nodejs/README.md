@@ -29,7 +29,7 @@ import { parseSync, encodeSync } from "@xuan0104/xaiop/core";        // isomorph
 
 ## Install
 
-Previous npm scope `@bylan280/xaiop` stopped at **0.15.1**. This tree is **`@xuan0104/xaiop` 0.17.0**.
+Previous npm scope `@bylan280/xaiop` stopped at **0.15.1**. This package is **`@xuan0104/xaiop` 0.17.0**.
 
 ```bash
 npm install @xuan0104/xaiop
