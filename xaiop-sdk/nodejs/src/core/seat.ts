@@ -1456,10 +1456,10 @@ export class XaiopSession {
     if (rec.adopted && node === rec.adopted && child && typeof child === "object") {
       copyInto(rec.adopted, child);
     } else if (emptyAdopt) {
-      if (spineVal && typeof spineVal === "object") plant(spineVal, rec.path, child);
-      rec.adopted = child;
+      rec.adopted = node;
       rec.shellNode = null;
       rec.shellKeys = null;
+      copyInto(node, child);
     } else if (plainShell) {
       rec.shellNode = node;
       rec.shellKeys = { ...node };

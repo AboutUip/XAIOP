@@ -1093,10 +1093,10 @@ public final class XaiopSession {
     if (rec.adopted == node && (child instanceof Map<?, ?> || child instanceof List<?>)) {
       copyInto(rec.adopted, child);
     } else if (emptyAdopt) {
-      if (spineVal instanceof Map<?, ?> map) plant((Map<String, Object>) map, rec.path, child);
-      rec.adopted = child;
+      rec.adopted = node;
       rec.shellNode = null;
       rec.shellKeys = null;
+      copyInto(node, child);
     } else if (plainShell) {
       rec.shellNode = node;
       rec.shellKeys = new LinkedHashMap<>();

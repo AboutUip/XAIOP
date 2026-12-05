@@ -1250,12 +1250,15 @@ func (s *Session) refreshOne(r *rec) {
 	if r.adopted != nil && sameRef(r.adopted, node) && child != nil {
 		copyInto(r.adopted, child)
 	} else if emptyAdopt {
-		if root, ok := spineVal.(map[string]any); ok {
-			plant(root, r.path, child)
-		}
-		r.adopted = child
+		r.adopted = node
 		r.shellNode = nil
 		r.shell = nil
+		if nodeIsMap {
+			copyInto(node, child)
+		} else if root, ok := spineVal.(map[string]any); ok {
+			plant(root, r.path, child)
+			r.adopted = child
+		}
 	} else if plainShell {
 		r.shellNode = node
 		r.shell = map[string]any{}

@@ -1084,7 +1084,7 @@ const session = new XaiopSession({
 | `openSlice({ path, id, role, mode, parent, quantumLines, mount, root })` | 开一条车道。`mount: true` 只占住 path 并返回 `null`。子 `role` 是 `producer` 或 `consumer`。失败抛 `SeatError` |
 | `seat(path, parent?)` | 席位，没有则是 `undefined` |
 | `ingest(text)` / `finish()` | 入站文本。控制帧只剥一次，然后进入恰好一个引擎 |
-| `value()` | 带已接上 graft 的骨架树。壳键只在这次读取时覆盖。空占位就是子对象 |
+| `value()` | 带已接上 graft 的骨架树。壳键只在这次读取时覆盖。空占位仍是你已经拿着的那份对象，子键抄进去 |
 | `join({ paths, logSeq, requirePresent })` | 每个点名席位的 `logSeq` 都不旧于 cut 时闩住。`logSeq < 1` 抛 `JOIN_CUT_INVALID`。闩住的是当时的已提交值，不是历史 |
 | `takeOutbound()` | cross socket 的出站线文。只有一条切片有数据时不插入 `yield`。两条都有数据时按 `quantumLines` 交替。未关闭相的下一截用切片 op `open` |
 | `helloFrame()` | 会话 hello。对端 hello 列出 `xaiop/slice/v1` 之前，线上没有切片帧 |

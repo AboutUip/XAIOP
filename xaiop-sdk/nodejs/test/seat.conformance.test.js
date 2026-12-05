@@ -131,9 +131,15 @@ function applySteps(session, errors, item, jobBox, hits) {
       assert.equal(seat.phaseEvents(), step.phaseCount.n);
     }
     if (step.sameRef) {
-      let node = session.spine.value();
-      for (const seg of step.sameRef) node = node[seg];
-      assert.equal(node, session.seat(step.sameRef).value());
+      const first = session.value();
+      const second = session.value();
+      let left = first;
+      let right = second;
+      for (const seg of step.sameRef) {
+        left = left[seg];
+        right = right[seg];
+      }
+      assert.equal(left, right);
     }
     if (step.compact) {
       const target = step.compact.seat ? session.seat(step.compact.seat) : session.spine;

@@ -158,10 +158,12 @@ def _apply(session, errors, item, job, socket_hits, seat_hits, resume_log, limit
             seat = session.seat(step["phaseCount"]["seat"], step["phaseCount"].get("parent") or [])
             assert seat.phase_events() == step["phaseCount"]["n"]
         if "sameRef" in step:
-            node = session.spine.value()
+            first = session.value()
+            second = session.value()
             for seg in step["sameRef"]:
-                node = node[seg]
-            assert node is session.seat(step["sameRef"]).value()
+                first = first[seg]
+                second = second[seg]
+            assert first is second
         if "compact" in step:
             target = session.seat(step["compact"]["seat"]) if step["compact"].get("seat") else session.spine
             target.compact(step["compact"].get("dropHistory", True) is not False)

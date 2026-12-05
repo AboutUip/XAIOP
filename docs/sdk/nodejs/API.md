@@ -1086,7 +1086,7 @@ const session = new XaiopSession({
 | `openSlice({ path, id, role, mode, parent, quantumLines, mount, root })` | Opens a lane. `mount: true` reserves the path and returns `null`. Child `role` is `producer` or `consumer`. Throws `SeatError` |
 | `seat(path, parent?)` | The seat, or `undefined` |
 | `ingest(text)` / `finish()` | Inbound socket text. Control frames are peeled once, then one engine |
-| `value()` | Spine tree with attached grafts. Shell keys are overlaid on this read. An empty placeholder is the child object |
+| `value()` | Spine tree with attached grafts. Shell keys are overlaid on this read. An empty placeholder stays the object you already hold; child keys are copied into it |
 | `join({ paths, logSeq, requirePresent })` | Latches when every named seat has `logSeq >= cut`. `logSeq < 1` throws `JOIN_CUT_INVALID`. The latched value is the committed value at the latch, not history |
 | `takeOutbound()` | Cross-socket wire. One ready slice does not insert `yield`. Two ready slices alternate by `quantumLines`. The next piece of an open phase uses slice op `open` |
 | `helloFrame()` | Session hello. Slice frames stay off the wire until the peer hello lists `xaiop/slice/v1` |

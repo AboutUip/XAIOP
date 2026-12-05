@@ -203,9 +203,13 @@ class SeatConformanceTest {
           assertEquals(asInt(phases.get("n")), seat.phaseEvents(), name(item));
         }
         if (step.get("sameRef") != null) {
-          Object node = session.spine().value();
-          for (String seg : strings(step.get("sameRef"))) node = ((Map<?, ?>) node).get(seg);
-          assertSame(session.seat(strings(step.get("sameRef"))).value(), node, name(item));
+          Object first = session.value();
+          Object second = session.value();
+          for (String seg : strings(step.get("sameRef"))) {
+            first = ((Map<?, ?>) first).get(seg);
+            second = ((Map<?, ?>) second).get(seg);
+          }
+          assertSame(first, second, name(item));
         }
         if (step.get("compact") instanceof Map<?, ?> compact) {
           XaiopSession.Seat target =

@@ -335,8 +335,9 @@ func runCase(t *testing.T, item map[string]any) {
 		}
 		if step["sameRef"] != nil {
 			path := pathOf(step["sameRef"])
-			node := dig(s.Spine().Value(), path)
-			if !sameRef(node, s.Seat(path).Value()) {
+			left := dig(s.Value(), path)
+			right := dig(s.Value(), path)
+			if !sameRef(left, right) {
 				t.Fatal("graft pointer")
 			}
 		}

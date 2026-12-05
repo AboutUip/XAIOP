@@ -1271,11 +1271,10 @@ class XaiopSession:
         if rec.get("adopted") is node and isinstance(child, (dict, list)):
             _copy_into(rec["adopted"], child)
         elif empty_adopt:
-            if isinstance(spine_val, dict):
-                _plant(spine_val, rec["path"], child)
-            rec["adopted"] = child
+            rec["adopted"] = node
             rec["shell_node"] = None
             rec["shell_keys"] = None
+            _copy_into(node, child)
         elif plain_shell:
             rec["shell_node"] = node
             rec["shell_keys"] = dict(node)
