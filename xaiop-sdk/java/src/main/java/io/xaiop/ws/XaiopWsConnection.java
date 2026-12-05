@@ -1,7 +1,9 @@
 package io.xaiop.ws;
 
+import io.xaiop.DecideGate;
 import io.xaiop.Json;
 import io.xaiop.XaiopEngine;
+import io.xaiop.XaiopSession;
 import io.xaiop.compat.CompatPolicy;
 import io.xaiop.control.ControlFrames;
 import io.xaiop.control.ControlPlaneHost;
@@ -26,6 +28,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * One WebSocket carrying XAIOP phases (push and/or consume).
@@ -62,11 +65,16 @@ public final class XaiopWsConnection {
   private volatile boolean handlersLocked;
 
   private final ControlPlaneHost control;
+  /** Caller-owned seat session. This connection does not construct one. */
+  private XaiopSession seatsSession;
   private int outboundSeq;
   private final boolean autoRecordOutbound;
   private final ResumeWireLog outboundLog;
 
   private final DotCheckpointEngine engine;
+  private final List<Function<Map<String, Object>, Object>> deciders = new ArrayList<>();
+  private DecideGate decideGate;
+  private boolean decideSeen;
 
   private final CompletableFuture<Void> closedFuture = new CompletableFuture<>();
   private final CompletableFuture<Object> doneFuture = new CompletableFuture<>();
@@ -87,6 +95,9 @@ public final class XaiopWsConnection {
     public Boolean typeCheck;
     public Object typeSchema;
     public LineIntercept.Handler[] lineIntercept;
+    public List<Function<Map<String, Object>, Object>> decide;
+    public int budget;
+    public List<Consumer<DotCheckpointEngine.BufferStats>> onBudget;
     public AnnotationSpan.Handler[] annotationSpan;
     /** {@code true}, or a session init map ({@code sessionId}, {@code role}, …). */
     public Object session;
@@ -191,6 +202,11 @@ public final class XaiopWsConnection {
     this.asyncParse = Boolean.TRUE.equals(opts.asyncParse);
     this.cover = Boolean.TRUE.equals(opts.cover);
     this.symbolKeys = Boolean.TRUE.equals(opts.symbolKeys);
+    if (opts.decide != null) {
+      for (Function<Map<String, Object>, Object> fn : opts.decide) {
+        if (fn != null) deciders.add(fn);
+      }
+    }
     this.typeCheck = Boolean.TRUE.equals(opts.typeCheck) && !this.compatibilityMode;
 
     if (opts.onPhaseWithMeta != null) {
@@ -256,6 +272,8 @@ public final class XaiopWsConnection {
             .mergeChunkWindow(this.mergeChunkWindow)
             .cover(this.cover)
             .symbolKeys(this.symbolKeys)
+            .budget(opts.budget)
+            .onBudget(opts.onBudget)
             .onChunkWithMeta(this::onEngineChunk);
     if (this.compatibilityMode) {
       engineOpts.compat(this.compat);
@@ -345,6 +363,21 @@ public final class XaiopWsConnection {
     return engine.compactCommitted(dropHistory);
   }
 
+  public XaiopWsConnection budget(int limit) {
+    engine.budget(limit);
+    return this;
+  }
+
+  public XaiopWsConnection onBudget(Consumer<DotCheckpointEngine.BufferStats> fn) {
+    engine.onBudget(fn);
+    return this;
+  }
+
+  public XaiopWsConnection clearBudget() {
+    engine.clearBudget();
+    return this;
+  }
+
   /**
    * Called by {@link XaiopWs#connect} after handshake so late {@code onPhase} / interceptors cannot
    * miss early frames. Listen-accept connections stay unlocked.
@@ -375,6 +408,17 @@ public final class XaiopWsConnection {
 
   public XaiopWsConnection onChunk(Consumer<Object> fn) {
     return onPhase(fn);
+  }
+
+  public XaiopWsConnection onDecide(Function<Map<String, Object>, Object> fn) {
+    assertHandlersMutable("onDecide");
+    if (fn == null) throw new IllegalArgumentException("onDecide requires a function");
+    if (decideSeen && decideGate == null) {
+      throw new IllegalStateException("onDecide must be registered before the first byte");
+    }
+    deciders.add(fn);
+    if (decideGate != null) decideGate.onDecide(fn);
+    return this;
   }
 
   public XaiopWsConnection onLineIntercept(LineIntercept.Handler fn) {
@@ -658,7 +702,34 @@ public final class XaiopWsConnection {
     return control.sendSnapshot(json);
   }
 
+  /**
+   * Attach a caller-owned seat session. This connection does not construct one. {@code null}
+   * detaches it.
+   */
+  public XaiopWsConnection setSeatsSession(XaiopSession session) {
+    this.seatsSession = session;
+    return this;
+  }
+
+  /**
+   * No seat session: control-host cursor, {@code logSeq} equals {@code seq}. A path is ignored.
+   * With a seat session, the no-arg form is the spine.
+   */
   public Map<String, Object> getResumeState() {
+    if (seatsSession == null) return legacyResumeState();
+    return seatsResumeState(false, null, null);
+  }
+
+  /**
+   * Slice cursor. With no seat session this ignores {@code path} and {@code parent} and returns
+   * {@link #getResumeState()}.
+   */
+  public Map<String, Object> getResumeState(List<String> path, List<String> parent) {
+    if (seatsSession == null) return legacyResumeState();
+    return seatsResumeState(true, path, parent);
+  }
+
+  private Map<String, Object> legacyResumeState() {
     Map<String, Object> base = control.getResumeState(getCommittedSnapshot());
     if (base == null) return null;
     Map<String, Object> out = new LinkedHashMap<>(base);
@@ -666,6 +737,18 @@ public final class XaiopWsConnection {
     out.put("inboundSeq", engine.phaseSeq());
     out.put("outboundSeq", outboundSeq);
     return out;
+  }
+
+  private Map<String, Object> seatsResumeState(
+      boolean identity, List<String> path, List<String> parent) {
+    Map<String, Object> slice =
+        identity
+            ? seatsSession.getResumeState(
+                path == null ? List.of() : path, parent == null ? List.of() : parent)
+            : seatsSession.getResumeState();
+    Map<String, Object> base = control.getResumeState(getCommittedSnapshot());
+    return ResumeWireLog.mergeSeatsResumeState(
+        base, slice, engine.phaseSeq(), true, outboundSeq);
   }
 
   /** Close after outbound buffers drain (~2s max). */
@@ -742,13 +825,34 @@ public final class XaiopWsConnection {
     return m;
   }
 
+  private String decideWire(String text) {
+    if (deciders.isEmpty()) {
+      if (text != null && !text.isEmpty()) decideSeen = true;
+      return text == null ? "" : text;
+    }
+    if (text != null && !text.isEmpty()) decideSeen = true;
+    if (text == null || text.isEmpty()) return "";
+    return ensureDecide().push(text);
+  }
+
+  private String finishDecide() {
+    if (deciders.isEmpty()) return "";
+    decideSeen = true;
+    return ensureDecide().finish();
+  }
+
+  private DecideGate ensureDecide() {
+    if (decideGate == null) decideGate = new DecideGate(symbolKeys, deciders);
+    return decideGate;
+  }
+
   private void bindSocket() {
     onMessageBound =
         text -> {
           if (finished) return;
           try {
             if (text == null || text.isEmpty()) return;
-            String wire = control.push(text);
+            String wire = control.push(decideWire(text));
             if (wire == null || wire.isEmpty()) return;
             if (asyncParse) {
               asyncIngestChain =
@@ -780,7 +884,11 @@ public final class XaiopWsConnection {
           Runnable finishClose =
               () -> {
                 try {
+                  String tail = finishDecide();
                   String wire = "";
+                  if (tail != null && !tail.isEmpty()) {
+                    wire += Objects.toString(control.push(tail), "");
+                  }
                   wire += Objects.toString(control.flush(), "");
                   if (!wire.isEmpty() && !finished) {
                     if (asyncParse) {

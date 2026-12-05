@@ -3,7 +3,7 @@
 [English](API.md) · [简体中文](API.zh-CN.md)
 
 **Protocol**: v0.7.0 Frozen  
-**SDK**: 0.17.0 (Java)  
+**SDK**: 0.18.0 (Java)  
 **Runtime**: **Java 17+** · artifact **`io.github.aboutuip:xaiop`** (Maven Central; Java packages `io.xaiop.*`; single JAR, zero runtime deps)  
 **Code**: [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/) (`src/main/java/io/xaiop/`)  
 **Parity matrix**: [ALIGNMENT.md](ALIGNMENT.md) · **Product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) · **Releases**: [../../meta/releases.md](../../meta/releases.md)  
@@ -69,9 +69,9 @@ Java ships **one JAR**. There is **no** `xaiop/browser` / `xaiop/core` subpath s
 
 ```xml
 <dependency>
-  <groupId>io.xaiop</groupId>
+  <groupId>io.github.aboutuip</groupId>
   <artifactId>xaiop</artifactId>
-  <version>0.17.0</version>
+  <version>0.18.0</version>
 </dependency>
 ```
 
@@ -128,7 +128,7 @@ Primary methods are **sync**; async mirrors return `CompletableFuture` where Nod
 
 ## 2. Core concepts
 
-**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. These SDK docs describe the Java implementation of **protocol package 0.7.0 Frozen** (SDK **0.17.0**), aligned with the Node reference at the observable-semantics level ([ALIGNMENT.md](ALIGNMENT.md)).
+**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. These SDK docs describe the Java implementation of **protocol package 0.7.0 Frozen** (SDK **0.18.0**), aligned with the Node reference at the observable-semantics level ([ALIGNMENT.md](ALIGNMENT.md)).
 
 - Full grammar: [../../protocol/syntax.md](../../protocol/syntax.md)
 - Seal and release index: [../../meta/releases.md](../../meta/releases.md)
@@ -321,7 +321,9 @@ new XaiopByteParser(String mode, boolean symbolKeys, boolean demuxControl)
 push(String chunk) / push(byte[] chunk)
 finish()
 value()                 // addressable only; walk throws code "no-tree"
-events()
+events()                // cleared after each call unless retainEvents()
+retainEvents()
+watch(path) / watchAll()
 
 new XaiopByteParser.Sink(String mode, boolean symbolKeys, boolean demuxControl)
 on(path, mode, onText, onCommit)
@@ -329,6 +331,8 @@ on(path, mode, onText, onCommit, onCancel, onRecover)
 onEvent(listener)       // forwards every parser event unchanged
 push(String) / push(byte[]) / finish() / value()
 ```
+
+`push` and `finish` return that call's events, then drop them from `events()` unless `retainEvents()` was called. `on` watches its path. `onEvent` keeps the whole document. With no watch, the returned batch and `value()` match a full parse.
 
 `mode` is `"walk"` or `"addressable"`. The fourth constructor argument `recover` is `"off"` (default), `"structure"`, or `"guess"`, with the same meaning as Node §3.4. `append` receives text only. `replace` / `clone` receive commits only. The path must match exactly. `clone` uses `Json.deepClone`.
 
@@ -576,6 +580,7 @@ Facade: `Xaiop.stream(url)` / `Xaiop.stream(url, options)`.
 | `onChunk` / `onChunkWithMeta` / iterator | Phase / window boundary | Diff JSON; empty phase may be `null`; **meta** may include `seq` / `seqs` (phase sequence, §7.7) and `typeCheckEscapePaths`. Diff is already isolated from Commit — delivered **by reference** (Node-aligned); mutate carefully if multiple listeners share one chunk |
 | `getCommittedSnapshot()` | After each commit | Cumulative later-wins through last `.` / EOF |
 | `bufferStats()` / `compactCommitted(...)` | Mid-stream | Receive-buffer sizes / discard committed wire (keep live tree) |
+| `budget(n)` / `onBudget(fn)` | Mid-stream | Notify once when receive-buffer length crosses `n`. The hook calls `compactCommitted` itself |
 | `getSnapshot()` / `onDone` | After finish | Full-buffer parse; empty → `{}` |
 | Mid-stream `getSnapshot()` | `streaming` | Usually `null` / unset |
 
@@ -980,7 +985,7 @@ Recovery does **not** invent field names; still throws `XaiopSyntaxError` when r
 | Export | Value / notes |
 | --- | --- |
 | `Xaiop.PROTOCOL_VERSION` | `"0.7.0"` |
-| `Xaiop.SDK_VERSION` | `"0.17.0"` |
+| `Xaiop.SDK_VERSION` | `"0.18.0"` |
 | `DotPolicy` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` (string constants) |
 | `MergeConflict` | `OVERWRITE` · `KEEP` |
 | `StreamMode` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -1039,6 +1044,31 @@ try {
   System.err.println(e.getPath() + " " + e.getMessage());
 }
 ```
+
+---
+
+## Seats
+
+`io.xaiop.XaiopSession` on SDK **0.18.0**. Protocol stays **0.7.0** Frozen. Default `seats` is false and `capabilities()` does not include `xaiop/slice/v1`. The observable results match [Node §12](../nodejs/API.md#12-seats). Narrative: [../nodejs/notes/seats.md](../nodejs/notes/seats.md).
+
+Construct with `XaiopSession.Options`. `onSeatError` receives `SeatError`; `code()` is the string. `onDecide` runs once on the socket text before demux.
+
+| Java | Node |
+| --- | --- |
+| `spine()` | `spine` |
+| `openSlice(Map)` | `openSlice` |
+| `seat(path)` / `seat(path, parent)` | `seat` |
+| `ingest` / `finish` / `value` | same names |
+| `join(Map)` | `join({ paths, logSeq, requirePresent })` |
+| `takeOutbound()` | `takeOutbound` |
+| `setResumeLog` / `getResumeState` / `resumeWire` | same names |
+| `socketBudget` / `transportDown` / `transportDown(id)` | `socketBudget` / `transportDown` |
+| `Seat.watch` / `budget` / `onBudget` / `treeLimit` / `onLimit` / `compact` | same roles |
+| `retainEvents` / `events` | `retainEvents` / `events` |
+| `write` / `writePhase` | `write` / `writePhase` |
+| `leave` / `abort` | `leave` / `abort` |
+
+`openSlice` failures and `write` on a consumer or a closed lane throw `SeatError`. Soft results, including `SEAT_ROOT_MISMATCH`, stay on `onSeatError`. Go returns `error` for the throwing calls; Python raises `SeatError` and uses `open_slice`, `take_outbound`, `set_resume_log`.
 
 ---
 

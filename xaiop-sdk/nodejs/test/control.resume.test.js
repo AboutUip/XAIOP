@@ -13,6 +13,7 @@ import {
   XaiopResumeLogError,
   XaiopStream,
   XaiopWs,
+  XaiopWsConnection,
   dispatchControlFrame,
   encodeAckFrame,
   encodeControlFrame,
@@ -52,6 +53,24 @@ describe("ResumeWireLog", () => {
     );
     log.clear();
     assert.equal(log.size, 0);
+  });
+
+  test("a child lane does not share the spine seq", () => {
+    const log = new ResumeWireLog();
+    log.record({ seq: 1, wire: ">\na:1\n.\n" });
+    const child = { sessionId: "sess", parent: [], path: ["a"], id: "a" };
+    log.record({ seq: 1, wire: ">\nk:1\n.\n", ...child });
+    assert.equal(log.highestSeq, 1);
+    assert.equal(log.size, 1);
+    assert.match(log.wiresAfter(0), /#!xaiop\/seq\/v1/);
+    const sliced = log.wiresAfter(0, child);
+    assert.match(sliced, /#!xaiop\/slice\/v1/);
+    assert.equal(sliced.includes("#!xaiop/seq/v1"), false);
+    assert.match(sliced, /"seq":1/);
+    const spineAgain = log.wiresAfter(0, { sessionId: "sess", parent: [], path: [] });
+    assert.match(spineAgain, /#!xaiop\/seq\/v1/);
+    assert.match(spineAgain, /a:1/);
+    assert.equal(spineAgain.includes("k:1"), false);
   });
 });
 
@@ -234,6 +253,94 @@ describe("ControlPlaneHost + session helpers", () => {
     assert.equal(s.noteAck(5), true);
     assert.equal(s.noteAck(4), false);
     assert.equal(s.ackedSeq, 5);
+  });
+});
+
+describe("stream seats resume identity", () => {
+  function seats() {
+    return {
+      getResumeState(identity) {
+        if (!identity) {
+          return { sessionId: "seat-s", parent: null, path: [], logSeq: 4, epoch: 2 };
+        }
+        if (identity.path && identity.path[0] === "missing") return undefined;
+        return {
+          sessionId: "seat-s",
+          parent: identity.parent || null,
+          path: identity.path || [],
+          logSeq: 9,
+          epoch: 2,
+        };
+      },
+    };
+  }
+
+  test("identity is ignored until a seats session is attached", () => {
+    const stream = new XaiopStream("raw://seats-off", {
+      modes: ["callback"],
+      session: true,
+    });
+    const plain = stream.getResumeState();
+    assert.equal(plain.logSeq, plain.seq);
+    assert.equal(plain.path, undefined);
+    const ignored = stream.getResumeState({ path: ["a"], parent: [] });
+    assert.equal(ignored.logSeq, plain.seq);
+    assert.equal(ignored.seq, plain.seq);
+    assert.equal(ignored.path, undefined);
+    assert.equal(ignored.sessionId, plain.sessionId);
+
+    stream.setSeatsSession(seats());
+    const spine = stream.getResumeState();
+    assert.equal(spine.sessionId, "seat-s");
+    assert.equal(spine.seq, plain.seq);
+    assert.equal(spine.logSeq, 4);
+    assert.equal(spine.inboundSeq, 0);
+    assert.equal(spine.epoch, 2);
+    assert.deepEqual(spine.path, []);
+    assert.equal(spine.parent, null);
+    assert.equal("committedSnapshot" in spine, "committedSnapshot" in plain);
+    const child = stream.getResumeState({ path: ["a"], parent: ["p"] });
+    assert.equal(child.seq, plain.seq);
+    assert.equal(child.logSeq, 9);
+    assert.equal(child.inboundSeq, 0);
+    assert.deepEqual(child.path, ["a"]);
+    assert.deepEqual(child.parent, ["p"]);
+    assert.equal(stream.getResumeState({ path: ["missing"] }), null);
+
+    const off = new XaiopStream("raw://seats-only", { modes: ["callback"] });
+    assert.equal(off.getResumeState(), null);
+    assert.equal(off.getResumeState({ path: ["a"] }), null);
+    off.setSeatsSession(seats());
+    const only = off.getResumeState();
+    assert.equal(only.logSeq, 4);
+    assert.equal(only.seq, 0);
+    assert.equal(only.sessionId, "seat-s");
+    assert.deepEqual(only.path, []);
+  });
+
+  test("ws keeps connection seq and outboundSeq beside the seat cursor", () => {
+    const socket = {
+      send() {},
+      on() {},
+      off() {},
+    };
+    const conn = new XaiopWsConnection(socket, { session: true });
+    const plain = conn.getResumeState();
+    assert.equal(plain.logSeq, plain.seq);
+    assert.equal(plain.outboundSeq, 0);
+    assert.equal(conn.getResumeState({ path: ["a"] }).path, undefined);
+    conn.setSeatsSession(seats());
+    const spine = conn.getResumeState();
+    assert.equal(spine.logSeq, 4);
+    assert.equal(spine.seq, plain.seq);
+    assert.equal(spine.outboundSeq, 0);
+    assert.equal(spine.inboundSeq, 0);
+    assert.deepEqual(spine.path, []);
+    const child = conn.getResumeState({ path: ["a"], parent: [] });
+    assert.equal(child.logSeq, 9);
+    assert.deepEqual(child.path, ["a"]);
+    assert.equal(child.outboundSeq, 0);
+    assert.equal(child.seq, plain.seq);
   });
 });
 

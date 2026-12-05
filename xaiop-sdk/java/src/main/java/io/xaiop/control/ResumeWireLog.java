@@ -18,6 +18,7 @@ public final class ResumeWireLog {
   public record Entry(int seq, String wire, Object committed) {}
 
   private final List<Entry> entries = new ArrayList<>();
+  private final Map<String, List<Entry>> lanes = new LinkedHashMap<>();
 
   public int size() {
     return entries.size();
@@ -61,6 +62,7 @@ public final class ResumeWireLog {
     if (entry == null) {
       throw new IllegalArgumentException("ResumeWireLog.record requires seq >= 1");
     }
+    if (isLane(entry)) return recordLane(entry);
     Object seqObj = entry.get("seq");
     if (!(seqObj instanceof Number n) || n.intValue() < 1 || n.doubleValue() != n.intValue()) {
       throw new IllegalArgumentException("ResumeWireLog.record requires seq >= 1");
@@ -80,25 +82,82 @@ public final class ResumeWireLog {
    * prefixed with {@code #!xaiop/seq/v1}.
    */
   public String wiresAfter(int fromSeq) {
-    return joinAfter(fromSeq, true);
+    return joinAfter(fromSeq, true, null);
+  }
+
+  /** Child slice replay. Stamps {@code #!xaiop/slice/v1} seq, not {@code seq/v1}. */
+  public String wiresAfter(int fromSeq, Map<String, Object> identity) {
+    return joinAfter(fromSeq, true, identity);
   }
 
   /** Like {@link #wiresAfter(int)} but without seq stamp frames (tests / raw dump). */
   public String wiresAfterRaw(int fromSeq) {
-    return joinAfter(fromSeq, false);
+    return joinAfter(fromSeq, false, null);
   }
 
-  private String joinAfter(int fromSeq, boolean stamp) {
+  private String joinAfter(int fromSeq, boolean stamp, Map<String, Object> identity) {
     if (fromSeq < 0) {
       throw new IllegalArgumentException("wiresAfter requires non-negative integer fromSeq");
     }
+    boolean spine = identity == null || !isLane(identity);
+    List<Entry> rows = spine ? entries : lanes.getOrDefault(laneKey(identity), List.of());
     StringBuilder out = new StringBuilder();
-    for (Entry e : entries) {
+    for (Entry e : rows) {
       if (e.seq() > fromSeq) {
-        out.append(stamp ? ControlFrames.stampWireWithLogSeq(e.seq(), e.wire()) : e.wire());
+        out.append(stamp ? stampEntry(e, identity) : e.wire());
       }
     }
     return out.toString();
+  }
+
+  private String stampEntry(Entry e, Map<String, Object> identity) {
+    List<String> path = identity == null ? List.of() : strings(identity.get("path"));
+    Object id = identity == null ? null : identity.get("id");
+    boolean named = id != null && !String.valueOf(id).isEmpty();
+    if (path.isEmpty() && !named) return ControlFrames.stampWireWithLogSeq(e.seq(), e.wire());
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("op", "seq");
+    body.put("sessionId", identity == null || identity.get("sessionId") == null ? "" : String.valueOf(identity.get("sessionId")));
+    body.put("id", named ? String.valueOf(id) : String.join(".", path));
+    body.put("seq", e.seq());
+    return ControlFrames.encodeSliceFrame(body) + e.wire();
+  }
+
+  private ResumeWireLog recordLane(Map<String, Object> entry) {
+    Object seqObj = entry.get("seq");
+    if (!(seqObj instanceof Number n) || n.intValue() < 1) {
+      throw new IllegalArgumentException("ResumeWireLog.record requires seq >= 1");
+    }
+    Object wireObj = entry.get("wire");
+    if (!(wireObj instanceof String wire)) {
+      throw new IllegalArgumentException("ResumeWireLog.record requires wire string");
+    }
+    String key = laneKey(entry);
+    List<Entry> rows = lanes.computeIfAbsent(key, k -> new ArrayList<>());
+    int last = rows.isEmpty() ? 0 : rows.get(rows.size() - 1).seq();
+    if (n.intValue() <= last) {
+      throw new XaiopResumeLogError(
+          "ResumeWireLog seq must be strictly increasing (got " + n.intValue() + ", last " + last + ")",
+          "RESUME_LOG_SEQ",
+          n.intValue());
+    }
+    rows.add(new Entry(n.intValue(), wire, ABSENT));
+    return this;
+  }
+
+  private static boolean isLane(Map<String, Object> entry) {
+    return entry.get("path") instanceof List<?> path && !path.isEmpty()
+        || entry.get("parent") instanceof List<?> parent && !parent.isEmpty();
+  }
+
+  private static String laneKey(Map<String, Object> entry) {
+    return String.valueOf(entry.get("sessionId")) + "|" + strings(entry.get("parent")) + "|" + strings(entry.get("path"));
+  }
+
+  private static List<String> strings(Object value) {
+    List<String> out = new ArrayList<>();
+    if (value instanceof List<?> list) for (Object item : list) out.add(String.valueOf(item));
+    return out;
   }
 
   public Entry entryAt(int seq) {
@@ -145,7 +204,39 @@ public final class ResumeWireLog {
 
   public ResumeWireLog clear() {
     entries.clear();
+    lanes.clear();
     return this;
+  }
+
+  /**
+   * Overlay a seat cursor on the connection resume object. {@code seq} stays the control-plane
+   * cursor. {@code logSeq}, {@code path}, and {@code epoch} come from the seat slice.
+   *
+   * @param includeOutbound when true, {@code outboundSeq} is written even if it is zero
+   */
+  public static Map<String, Object> mergeSeatsResumeState(
+      Map<String, Object> base,
+      Map<String, Object> slice,
+      int inboundSeq,
+      boolean includeOutbound,
+      int outboundSeq) {
+    if (slice == null) return null;
+    Map<String, Object> out = new LinkedHashMap<>();
+    if (base != null) out.putAll(base);
+    out.putAll(slice);
+    out.put("seq", base != null && base.get("seq") != null ? base.get("seq") : 0);
+    out.put("logSeq", slice.get("logSeq"));
+    out.put("inboundSeq", inboundSeq);
+    if (slice.get("sessionId") != null) out.put("sessionId", slice.get("sessionId"));
+    if (slice.get("epoch") != null) out.put("epoch", slice.get("epoch"));
+    else if (base != null && base.get("epoch") != null) out.put("epoch", base.get("epoch"));
+    else out.put("epoch", 0);
+    out.put("path", List.copyOf(strings(slice.get("path"))));
+    Object parent = slice.get("parent");
+    if (parent instanceof List<?>) out.put("parent", List.copyOf(strings(parent)));
+    else if (slice.containsKey("parent")) out.put("parent", parent);
+    if (includeOutbound) out.put("outboundSeq", outboundSeq);
+    return out;
   }
 
   /** Sentinel: committed field was not provided. */

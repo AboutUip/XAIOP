@@ -13,6 +13,8 @@ from xaiop import (
     ResumeWireLog,
     XaiopControlError,
     XaiopResumeLogError,
+    XaiopStream,
+    XaiopWsConnection,
     encode_ack_frame,
     encode_session_frame,
     stamp_wire_with_log_seq,
@@ -32,6 +34,22 @@ def test_resume_log_record_and_wires_after() -> None:
     assert raw == ">\nb:2\n.\n"
     log.clear()
     assert log.size == 0
+
+
+def test_child_lane_replay_is_slice_stamped() -> None:
+    log = ResumeWireLog()
+    log.record({"seq": 1, "wire": ">\na:1\n.\n"})
+    child = {"sessionId": "sess", "parent": [], "path": ["a"], "id": "a"}
+    log.record({"seq": 1, "wire": ">\nk:1\n.\n", **child})
+    assert log.highest_seq == 1
+    assert "#!xaiop/seq/v1" in log.wires_after(0)
+    sliced = log.wires_after(0, child)
+    assert "#!xaiop/slice/v1" in sliced
+    assert "#!xaiop/seq/v1" not in sliced
+    spine_again = log.wires_after(0, {"sessionId": "sess", "parent": [], "path": []})
+    assert "#!xaiop/seq/v1" in spine_again
+    assert "a:1" in spine_again
+    assert "k:1" not in spine_again
 
 
 def test_resume_log_monotonic_guard() -> None:
@@ -106,6 +124,88 @@ def test_stamp_wire_seq() -> None:
     assert stamped.startswith("#!xaiop/")
     assert "a:1" in stamped
     assert CONTROL_CAPABILITY["SEQ_V1"] or "seq" in stamped.lower()
+
+
+class _ResumeSeats:
+    def get_resume_state(self, identity=None):
+        if identity is None:
+            return {"sessionId": "seat-s", "parent": None, "path": [], "logSeq": 4, "epoch": 2}
+        if identity.get("path") == ["missing"]:
+            return None
+        return {
+            "sessionId": "seat-s",
+            "parent": identity.get("parent"),
+            "path": list(identity.get("path") or []),
+            "logSeq": 9,
+            "epoch": 2,
+        }
+
+
+class _Sock:
+    def send(self, text):
+        return None
+
+    def recv(self):
+        return None
+
+    def close(self, code=1000, reason=""):
+        return None
+
+
+def test_stream_resume_identity_uses_attached_seats() -> None:
+    stream = XaiopStream("raw://seats-off", session=True)
+    plain = stream.get_resume_state()
+    assert plain["logSeq"] == plain["seq"]
+    assert "path" not in plain
+    ignored = stream.get_resume_state({"path": ["a"], "parent": []})
+    assert ignored["logSeq"] == plain["seq"]
+    assert ignored["sessionId"] == plain["sessionId"]
+    assert "path" not in ignored
+
+    stream.set_seats_session(_ResumeSeats())
+    spine = stream.get_resume_state()
+    assert spine["sessionId"] == "seat-s"
+    assert spine["seq"] == plain["seq"]
+    assert spine["logSeq"] == 4
+    assert spine["inboundSeq"] == 0
+    assert spine["epoch"] == 2
+    assert spine["path"] == []
+    child = stream.get_resume_state({"path": ["a"], "parent": ["p"]})
+    assert child["seq"] == plain["seq"]
+    assert child["logSeq"] == 9
+    assert child["path"] == ["a"]
+    assert child["parent"] == ["p"]
+    assert stream.get_resume_state({"path": ["missing"]}) is None
+
+    off = XaiopStream("raw://seats-only")
+    assert off.get_resume_state() is None
+    assert off.get_resume_state({"path": ["a"]}) is None
+    off.set_seats_session(_ResumeSeats())
+    only = off.get_resume_state()
+    assert only["logSeq"] == 4
+    assert only["seq"] == 0
+    assert only["path"] == []
+
+
+def test_ws_resume_keeps_outbound_seq_beside_seat_cursor() -> None:
+    conn = XaiopWsConnection(_Sock(), session=True)
+    conn._reader_thread.join(timeout=2)
+    plain = conn.get_resume_state()
+    assert plain["logSeq"] == plain["seq"]
+    assert plain["outboundSeq"] == 0
+    assert "path" not in conn.get_resume_state({"path": ["a"]})
+    conn.set_seats_session(_ResumeSeats())
+    spine = conn.get_resume_state()
+    assert spine["logSeq"] == 4
+    assert spine["seq"] == plain["seq"]
+    assert spine["outboundSeq"] == 0
+    assert spine["inboundSeq"] == 0
+    assert spine["path"] == []
+    child = conn.get_resume_state({"path": ["a"], "parent": []})
+    assert child["logSeq"] == 9
+    assert child["path"] == ["a"]
+    assert child["outboundSeq"] == 0
+    assert child["seq"] == plain["seq"]
 
 
 def test_back_to_back_control_frames() -> None:

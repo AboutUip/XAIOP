@@ -213,6 +213,24 @@ def test_handlers_locked_after_connect() -> None:
     hub.close()
 
 
+def test_decide_on_ws_sees_split_messages() -> None:
+    hub = XaiopWs.listen(host="127.0.0.1", port=0, merge_chunk_window=False)
+    server_ready: list = []
+    hub.on_connection(lambda conn, _req=None: server_ready.append(conn))
+    client = XaiopWs.connect(
+        hub.url(),
+        merge_chunk_window=False,
+        decide=lambda ctx: "HEL" if ctx["when"] == "text" and ctx["text"] == "hel" else None,
+    )
+    _ready(server_ready)
+    server = server_ready[0]
+    server.push_wire(">\nk:hel")
+    server.push_wire("lo\n.\n")
+    server.end().result(timeout=5)
+    assert _wait_done(client) == {"k": "HELlo"}
+    hub.close()
+
+
 def test_line_intercept_on_ws_connect() -> None:
     hub = XaiopWs.listen(host="127.0.0.1", port=0, merge_chunk_window=False)
     server_ready: list = []

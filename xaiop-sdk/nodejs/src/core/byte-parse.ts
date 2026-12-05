@@ -28,6 +28,28 @@ export const SINK_MODE = Object.freeze({
   CLONE: "clone",
 });
 
+/** Built-in error policies. Valid only when a decide hook is called with `when: "error"`. */
+const DECIDE_STRUCTURE = Object.freeze({ preset: "structure" });
+const DECIDE_GUESS = Object.freeze({ preset: "guess" });
+
+/**
+ * Ask the parser to run the structure recover policy for this error.
+ * @param {{ when?: string }} ctx
+ */
+export function decideStructure(ctx) {
+  if (!ctx || ctx.when !== "error") return undefined;
+  return DECIDE_STRUCTURE;
+}
+
+/**
+ * Ask the parser to run the guess recover policy for this error.
+ * @param {{ when?: string }} ctx
+ */
+export function decideGuess(ctx) {
+  if (!ctx || ctx.when !== "error") return undefined;
+  return DECIDE_GUESS;
+}
+
 const ADDRESS_HEADS = new Set(["=", "@", "!", "?", "&"]);
 
 export class XaiopByteError extends Error {
@@ -376,6 +398,20 @@ class WalkCursor {
   }
 }
 
+/**
+ * @param {unknown} value
+ * @param {string} raw
+ */
+function contentChars(value, raw) {
+  if (typeof value === "string") return value.length;
+  return raw.length;
+}
+
+function positiveLimit(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return 0;
+  return value;
+}
+
 export class XaiopByteParser {
   /**
    * @param {{
@@ -383,6 +419,9 @@ export class XaiopByteParser {
    *   symbolKeys?: boolean,
    *   demuxControl?: boolean,
    *   recover?: "off"|"structure"|"guess",
+   *   lineLimit?: number,
+   *   treeLimit?: number,
+   *   onLimit?: Function|Function[],
    * }} [options]
    */
   constructor(options = {}) {
@@ -429,6 +468,200 @@ export class XaiopByteParser {
       mode === "addressable"
         ? new LiveXaiopParser({ symbolKeys: this.symbolKeys })
         : null;
+    /** @type {Function[]} */
+    this._deciders = [];
+    /** Decoded content-text pieces for the open line, after the decide hook. */
+    /** @type {(string|null)[]} */
+    this._textPieces = [];
+    this._textTouched = false;
+    /** @type {string[]} */
+    this._wire = [];
+    this._retainWire = false;
+    this._skipRest = false;
+    this._inDecide = false;
+    /** Keep every event on `events`. Default off: each push/finish drops its batch after returning it. */
+    this.retainEvents = options.retainEvents === true;
+    /** @type {(string|number)[][]|null} null = whole document */
+    this._watches = null;
+    this._forceAll = false;
+    this._omitDepth = 0;
+    /** Decoded characters of the open content line. */
+    this._lineLen = 0;
+    /** Characters currently held in the addressable tree. */
+    this._treeLen = 0;
+    /** @type {Map<string, number>} */
+    this._treeAt = new Map();
+    this._lineLimit = positiveLimit(options.lineLimit);
+    this._treeLimit = positiveLimit(options.treeLimit);
+    /** @type {Function[]} */
+    this._limitHooks = [];
+    this._lineArmed = true;
+    this._treeArmed = true;
+    this._inLimit = false;
+    /** @type {any[][]} */
+    this._noticePaths = [];
+    if (options.onLimit) {
+      const init = Array.isArray(options.onLimit) ? options.onLimit : [options.onLimit];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._limitHooks.push(init[i]);
+      }
+    }
+  }
+
+  /** Keep the event log for later reads of `events`. */
+  retainEventsLog() {
+    this.retainEvents = true;
+    return this;
+  }
+
+  /**
+   * Materialize and emit only this path and its ancestors.
+   * Ignored after {@link watchAll}.
+   * @param {(string|number)[]} path
+   */
+  watch(path) {
+    if (this._forceAll) return this;
+    if (!Array.isArray(path)) throw new TypeError("watch path must be a segment list");
+    if (!this._watches) this._watches = [];
+    this._watches.push(path.slice());
+    return this;
+  }
+
+  /** Emit and materialize the whole document even if paths were watched. */
+  /** Open-line decoded length that notifies `onLimit` once per crossing. */
+  lineLimit(limit) {
+    this._lineLimit = positiveLimit(limit);
+    this._noteLimit("line");
+    return this;
+  }
+
+  /** Materialized-tree length that notifies `onLimit` once per crossing. */
+  treeLimit(limit) {
+    this._treeLimit = positiveLimit(limit);
+    this._noteLimit("tree");
+    return this;
+  }
+
+  /**
+   * @param {(notice: { kind: "line"|"tree", length: number, limit: number, paths: any[][] }) => void} fn
+   */
+  onLimit(fn) {
+    if (typeof fn !== "function") throw new TypeError("onLimit requires a function");
+    this._limitHooks.push(fn);
+    this._noteLimit("line");
+    this._noteLimit("tree");
+    return this;
+  }
+
+  clearLimit() {
+    this._lineLimit = 0;
+    this._treeLimit = 0;
+    this._limitHooks = [];
+    this._lineArmed = true;
+    this._treeArmed = true;
+    return this;
+  }
+
+  /**
+   * @param {any[]|null} path
+   * @param {number} size
+   */
+  _accountTree(path, size) {
+    if (this.mode !== "addressable") return;
+    if (path) {
+      const id = JSON.stringify(path);
+      const prev = this._treeAt.get(id) || 0;
+      this._treeAt.set(id, size);
+      this._treeLen += size - prev;
+      this._noticePaths = [path.slice()];
+    } else {
+      this._treeLen += size;
+      this._noticePaths = this._cursorPaths();
+    }
+    this._noteLimit("tree");
+  }
+
+  _cursorPaths() {
+    if (this.live) return this.live.cursorInfos().map((info) => info.path.slice());
+    return [this.walk.path()];
+  }
+
+  /** @param {"line"|"tree"} kind */
+  _noteLimit(kind) {
+    if (this._inLimit) return;
+    const limit = kind === "line" ? this._lineLimit : this._treeLimit;
+    const length = kind === "line" ? this._lineLen : this._treeLen;
+    if (limit <= 0 || this._limitHooks.length === 0) return;
+    if (length < limit) {
+      if (kind === "line") this._lineArmed = true;
+      else this._treeArmed = true;
+      return;
+    }
+    const armed = kind === "line" ? this._lineArmed : this._treeArmed;
+    if (!armed) return;
+    if (kind === "line") this._lineArmed = false;
+    else this._treeArmed = false;
+    const paths =
+      kind === "line"
+        ? this.open
+          ? this.open.paths.map((p) => p.slice())
+          : this._cursorPaths()
+        : this._noticePaths.map((p) => p.slice());
+    const notice = { kind, length, limit, paths };
+    this._inLimit = true;
+    try {
+      const hooks = this._limitHooks.slice();
+      for (let i = 0; i < hooks.length; i++) hooks[i](notice);
+    } finally {
+      this._inLimit = false;
+      const now = kind === "line" ? this._lineLen : this._treeLen;
+      const lim = kind === "line" ? this._lineLimit : this._treeLimit;
+      if (now < lim) {
+        if (kind === "line") this._lineArmed = true;
+        else this._treeArmed = true;
+      }
+    }
+  }
+
+  watchAll() {
+    this._forceAll = true;
+    this._watches = null;
+    this._omitDepth = 0;
+    return this;
+  }
+
+  /**
+   * Decide hook. `string` rewrites, `null` drops, `undefined` keeps.
+   * `when` is `"text"`, `"line"`, or `"error"`.
+   * @param {(ctx: any) => string|null|undefined|typeof DECIDE_STRUCTURE|typeof DECIDE_GUESS} fn
+   */
+  onDecide(fn) {
+    if (typeof fn !== "function") throw new TypeError("onDecide requires a function");
+    this._deciders.push(fn);
+    return this;
+  }
+
+  /** @returns {this} */
+  clearDecide() {
+    this._deciders = [];
+    return this;
+  }
+
+  /**
+   * Keep lines that were actually committed, so a stream can forward them.
+   * @returns {this}
+   */
+  retainWire() {
+    this._retainWire = true;
+    return this;
+  }
+
+  /** Completed lines since the last call, each already terminated by `\n`. */
+  takeWire() {
+    if (!this._wire.length) return "";
+    const out = `${this._wire.join("\n")}\n`;
+    this._wire = [];
+    return out;
   }
 
   /**
@@ -438,10 +671,15 @@ export class XaiopByteParser {
   push(chunk) {
     this._guard();
     const start = this.events.length;
-    const bytes = toBytes(chunk);
-    this._ingest(bytes, false);
-    this._flushText();
-    return this.events.slice(start);
+    try {
+      const bytes = toBytes(chunk);
+      this._ingest(bytes, false);
+      this._flushText();
+      return this._batch(start);
+    } catch (err) {
+      this._batch(start);
+      throw err;
+    }
   }
 
   /**
@@ -451,6 +689,16 @@ export class XaiopByteParser {
   finish() {
     this._guard();
     const start = this.events.length;
+    try {
+      return this._finishFrom(start);
+    } catch (err) {
+      this._batch(start);
+      throw err;
+    }
+  }
+
+  /** @param {number} start */
+  _finishFrom(start) {
     this._ingest(new Uint8Array(), true);
     if (this.holdSlash) {
       if (this.recover === "off") {
@@ -473,7 +721,14 @@ export class XaiopByteParser {
     this.pendingEmpty = false;
     this._flushText();
     this.finished = true;
-    return this.events.slice(start);
+    return this._batch(start);
+  }
+
+  /** @param {number} start */
+  _batch(start) {
+    const batch = this.events.slice(start);
+    if (!this.retainEvents) this.events.length = start;
+    return batch;
   }
 
   /** Live tree. Walk mode has none. */
@@ -516,7 +771,8 @@ export class XaiopByteParser {
       text = this.decoder.decode(data, { stream: !final });
     } catch {
       const truncated = final && incompleteUtf8Tail(data);
-      this._fail("utf8", truncated ? "truncated UTF-8" : "invalid UTF-8");
+      this._fail("utf8", truncated ? "truncated UTF-8" : "invalid UTF-8", "", null, false);
+      return;
     }
     if (text) this._scan(text);
   }
@@ -558,6 +814,10 @@ export class XaiopByteParser {
           i++;
           continue;
         }
+      }
+      if (this._skipRest) {
+        i = this._burnLine(text, i);
+        continue;
       }
       if (this.holdSlash || this.state === "line") {
         i = this._one(text, i);
@@ -630,13 +890,20 @@ export class XaiopByteParser {
 
   /** @param {string} s */
   _appendPending(s) {
-    if (s) this.pendingParts.push(s);
+    if (!s) return;
+    this.pendingParts.push(s);
+    this._lineLen += s.length;
+    this._noteLimit("line");
   }
 
   /** @param {string} s */
   _appendValue(s) {
     this.lineParts.push(s);
     this.pendingParts.push(s);
+    if (s) {
+      this._lineLen += s.length;
+      this._noteLimit("line");
+    }
   }
 
   _lineString() {
@@ -674,7 +941,8 @@ export class XaiopByteParser {
         if (this.skipDepth > 0) {
           this.pendingEmpty = false;
         } else if (this.recover === "off") {
-          this._fail("syntax", "empty line is a Content syntax error");
+          this.pendingEmpty = false;
+          this._fail("syntax", "empty line is a Content syntax error", "", null, false);
         } else {
           this.pendingEmpty = false;
           this._note("drop");
@@ -683,7 +951,8 @@ export class XaiopByteParser {
       }
       if (this.mode === "walk" && ADDRESS_HEADS.has(ch) && this.recover === "off") {
         this._setLine(ch);
-        this._fail("address-operator", `walk mode rejects ${ch}`);
+        this._fail("address-operator", `walk mode rejects ${ch}`, ch, null, false);
+        return;
       }
       this._setLine(ch);
       if (ch === ":") {
@@ -740,9 +1009,21 @@ export class XaiopByteParser {
         return;
       }
       if (this.recover !== "guess") {
-        this._fail("syntax", ":value scalar Content is only valid at array level");
+        if (
+          this._fail(
+            "syntax",
+            ":value scalar Content is only valid at array level",
+            line,
+            null,
+            true,
+          )
+        ) {
+          return;
+        }
       }
     }
+    this._textPieces = [];
+    this._textTouched = false;
     const paths = infos.map((info) => {
       if (info.kind === "array") {
         const p = info.path.concat([info.length]);
@@ -751,10 +1032,12 @@ export class XaiopByteParser {
       }
       return info.path.concat([key]);
     });
-    this.open = { key, paths };
+    const silent =
+      this._watching() && (this._omitDepth > 0 || !paths.some((p) => this._keeps(p)));
+    this.open = { key, paths, silent };
     this.pendingParts = [];
     this.holdSlash = false;
-    this._emit({ type: "content-open", key, paths });
+    if (!silent) this._emit({ type: "content-open", key, paths });
   }
 
   /**
@@ -767,9 +1050,16 @@ export class XaiopByteParser {
       if (ch === "n") this._appendPending("\n");
       else if (ch === "r") this._appendPending("\r");
       else if (ch === "\\") this._appendPending("\\");
-      else if (this.recover === "off") {
+      else       if (this.recover === "off") {
         this._flushText();
-        this._fail("syntax", `unknown Content escape \\${ch}`);
+        this._fail(
+          "syntax",
+          `unknown Content escape \\${ch}`,
+          this._lineString(),
+          this.open,
+          true,
+        );
+        return;
       } else {
         this._appendPending(ch);
       }
@@ -786,30 +1076,87 @@ export class XaiopByteParser {
 
   _flushText() {
     if (!this.open || this.pendingParts.length === 0) return;
-    const text = this._takePending();
-    this._emit({
-      type: "content-text",
-      key: this.open.key,
-      paths: this.open.paths,
-      text,
-    });
+    if (this.open.silent) {
+      this._takePending();
+      return;
+    }
+    let text = this._takePending();
+    if (this._deciders.length) {
+      const verdict = this._callDecide({
+        when: "text",
+        key: this.open.key,
+        paths: this.open.paths.map((p) => p.slice()),
+        text,
+      });
+      if (verdict === null) {
+        this._textTouched = true;
+        this._textPieces.push(null);
+        return;
+      }
+      if (typeof verdict === "string" && verdict !== text) {
+        text = verdict;
+        this._textTouched = true;
+      }
+      this._textPieces.push(text);
+    }
+    if (text) {
+      this._emit({
+        type: "content-text",
+        key: this.open.key,
+        paths: this.open.paths,
+        text,
+      });
+    }
   }
 
   _endLine() {
     if (this.holdSlash) {
       if (this.recover === "off") {
         this._flushText();
-        this._fail("syntax", "incomplete Content escape (trailing backslash)");
+        if (
+          this._fail(
+            "syntax",
+            "incomplete Content escape (trailing backslash)",
+            this._lineString(),
+            this.open,
+            false,
+          )
+        ) {
+          return;
+        }
       }
       this.holdSlash = false;
     }
     this._flushText();
-    const line = this._lineString();
+    this._lineLen = 0;
+    this._lineArmed = true;
+    let line = this._lineString();
     this.lineParts = [];
-    const open = this.open;
+    let open = this.open;
     this.open = null;
     this.pendingParts = [];
     this.state = "line";
+    if (this._deciders.length && this.skipDepth === 0 && !this.poison) {
+      const verdict = this._callDecide({
+        when: "line",
+        raw: line,
+        view: classifyLine(line),
+      });
+      if (verdict === null) {
+        this._cancel(open);
+        this._clearText();
+        this.completed++;
+        return;
+      }
+      if (typeof verdict === "string") {
+        line = verdict;
+        this._clearText();
+        if (!(open && isContentLine(line))) {
+          this._cancel(open);
+          open = null;
+        }
+      }
+    }
     if (this.skipDepth > 0) {
       this._skipLine(line, open);
       return;
@@ -824,6 +1171,12 @@ export class XaiopByteParser {
     try {
       this._drive(line, open);
     } catch (err) {
+      this._clearText();
+      if (isRecoverable(err) && this._deciders.length) {
+        const code = err instanceof XaiopByteError ? err.code : "syntax";
+        const message = stripLinePrefix(err.message || "");
+        if (this._offerError(code, message, line, open, false)) return;
+      }
       if (this.recover !== "off" && isRecoverable(err)) {
         this._onLineError(line, open, err);
         return;
@@ -836,7 +1189,7 @@ export class XaiopByteParser {
         throw err;
       }
       if (err instanceof XaiopSyntaxError) {
-        this._fail("syntax", stripLinePrefix(err.message));
+        if (this._fail("syntax", stripLinePrefix(err.message), line, open, false)) return;
       }
       throw err;
     }
@@ -849,6 +1202,7 @@ export class XaiopByteParser {
   _drive(line, open) {
     const lineNo = this.completed + 1;
     if (this.expectBody) {
+      if (this._retainWire) this._wire.push(line);
       this._emit({
         type: "control",
         header: this.controlHeader,
@@ -861,13 +1215,14 @@ export class XaiopByteParser {
     }
     if (line.length === 0) {
       if (this.recover === "off") {
-        this._fail("syntax", "empty line is a Content syntax error");
+        if (this._fail("syntax", "empty line is a Content syntax error", "", open, false)) return;
       }
       this._note("drop");
       this.completed++;
       return;
     }
     if (this.demuxControl && isSdkControlLine(line)) {
+      if (this._retainWire) this._wire.push(line);
       this.expectBody = true;
       this.controlHeader = line;
       this.completed++;
@@ -879,10 +1234,27 @@ export class XaiopByteParser {
       const key = open
         ? open.key
         : decodeWireLabel(line.slice(0, colon), this.symbolKeys);
-      const value = parseValue(rawValue, lineNo);
+      let value = parseValue(rawValue, lineNo);
+      let feed = line;
+      if (this._textTouched) {
+        const decoded = this._textPieces.filter((part) => part != null).join("");
+        const escaped = escapeContent(decoded);
+        value = parseValue(escaped, lineNo);
+        const head = colon < 0 ? (key === "" ? ":" : `${key}:`) : line.slice(0, colon + 1);
+        feed = head + escaped;
+      }
+      this._clearText();
       const paths = open ? open.paths : this._pathsFor(key);
-      if (this.mode === "addressable") this.live.feedLine(line);
-      else this.walk.applyContent(key, lineNo);
+      if (this._watching() && !this._contentWatched(paths, line)) {
+        this.walk.applyContent(key, lineNo);
+        this.completed++;
+        return;
+      }
+      if (this.mode === "addressable") {
+        if (this._watching()) this.walk.applyContent(key, lineNo);
+        this.live.feedLine(feed);
+        this._accountTree(paths && paths[0], contentChars(value, rawValue) + (key ? key.length : 0));
+      } else this.walk.applyContent(key, lineNo);
       if (!open) {
         this._emit({ type: "content-open", key, paths });
         const text = displayText(rawValue);
@@ -894,12 +1266,22 @@ export class XaiopByteParser {
         paths,
         value,
       });
+      this._remember(feed);
       this.completed++;
       return;
     }
-    if (this.mode === "addressable") this.live.feedLine(line);
-    else this.walk.applyStructure(line, lineNo);
+    this._clearText();
+    if (this._watching() && !this._structureWatched(line, lineNo)) {
+      this.completed++;
+      return;
+    }
+    if (this.mode === "addressable") {
+      if (this._watching()) this.walk.applyStructure(line, lineNo);
+      this.live.feedLine(line);
+      if (line !== ".") this._accountTree(null, line.length);
+    } else this.walk.applyStructure(line, lineNo);
     this._emitStructure(line);
+    this._remember(line);
     this.completed++;
   }
 
@@ -1044,11 +1426,235 @@ export class XaiopByteParser {
    * @param {string} code
    * @param {string} message
    */
-  _fail(code, message) {
+  /**
+   * @param {string} code
+   * @param {string} message
+   * @param {string} [raw]
+   * @param {{ key: string, paths: any[] }|null} [open]
+   * @param {boolean} [midLine]
+   * @returns {boolean} true when a decide hook handled the failure
+   */
+  _fail(code, message, raw, open, midLine) {
+    if (this._offerError(code, message, raw, open, midLine === true)) return true;
     const line = this.completed + 1;
     this.failed = true;
     this._emit({ type: "error", code, line });
     throw new XaiopByteError(message, { code, line });
+  }
+
+  _offerError(code, message, raw, open, midLine) {
+    if (!this._deciders.length || this._inDecide) return false;
+    this._inDecide = true;
+    try {
+      const verdict = this._callDecide({
+        when: "error",
+        code,
+        message,
+        line: this.completed + 1,
+        raw: raw == null ? "" : raw,
+      });
+      if (verdict === null) {
+        this._cancel(open || this.open);
+        this._resetAfterDecide();
+        this.completed++;
+        this._skipRest = midLine;
+        return true;
+      }
+      if (typeof verdict === "string") {
+        this._cancel(open || this.open);
+        this._resetAfterDecide();
+        this._skipRest = midLine;
+        try {
+          this._drive(verdict, null);
+        } catch (err) {
+          const msg = stripLinePrefix(
+            err && err.message ? err.message : "decide replacement failed",
+          );
+          const lineNo = this.completed + 1;
+          this.failed = true;
+          this._emit({ type: "error", code: "syntax", line: lineNo });
+          throw new XaiopByteError(msg, { code: "syntax", line: lineNo });
+        }
+        return true;
+      }
+      if (verdict === DECIDE_STRUCTURE || verdict === DECIDE_GUESS) {
+        const prev = this.recover;
+        this.recover = verdict.preset;
+        const err = new XaiopByteError(message, { code, line: this.completed + 1 });
+        this._onLineError(raw == null ? "" : raw, open || this.open, err);
+        this.recover = prev;
+        this._resetAfterDecide();
+        this._skipRest = midLine;
+        return true;
+      }
+      return false;
+    } finally {
+      this._inDecide = false;
+    }
+  }
+
+  _resetAfterDecide() {
+    this.lineParts = [];
+    this.pendingParts = [];
+    this._lineLen = 0;
+    this._lineArmed = true;
+    this.holdSlash = false;
+    this.open = null;
+    this.poison = false;
+    this.state = "line";
+    this._clearText();
+  }
+
+  _clearText() {
+    this._textPieces = [];
+    this._textTouched = false;
+  }
+
+  /** @param {string} line */
+  _remember(line) {
+    if (this._retainWire) this._wire.push(line);
+  }
+
+  _watching() {
+    return !!(this._watches && !this._forceAll);
+  }
+
+  _prefix(path, sub) {
+    if (path.length > sub.length) return false;
+    for (let i = 0; i < path.length; i++) if (path[i] !== sub[i]) return false;
+    return true;
+  }
+
+  _keeps(path) {
+    for (const sub of this._watches) {
+      if (this._prefix(path, sub) || this._prefix(sub, path)) return true;
+    }
+    return false;
+  }
+
+  _exact(path) {
+    for (const sub of this._watches) {
+      if (sub.length === path.length && this._prefix(path, sub)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * @param {any[]} paths
+   * @param {string} line
+   */
+  _contentWatched(paths, line) {
+    if (this._omitDepth > 0) {
+      this._bumpOmit(line);
+      return false;
+    }
+    return paths.some((path) => this._keeps(path));
+  }
+
+  /**
+   * @param {string} line
+   * @param {number} lineNo
+   */
+  _structureWatched(line, lineNo) {
+    if (this._omitDepth > 0) {
+      this._bumpOmit(line);
+      this.walk.applyStructure(line, lineNo);
+      return false;
+    }
+    const shape = lineShape(line);
+    if (shape === "phase" || shape === "exit" || shape === "popEnter") return true;
+    const next = this._predictEnter(line);
+    if (next && !this._keeps(next)) {
+      this._omitDepth = 1;
+      this.walk.applyStructure(line, lineNo);
+      return false;
+    }
+    return true;
+  }
+
+  /** @param {string} line */
+  _bumpOmit(line) {
+    const shape = lineShape(line);
+    if (shape === "phase") {
+      this._omitDepth = 0;
+      return;
+    }
+    if (shape === "enter") this._omitDepth++;
+    else if (shape === "exit" || shape === "popEnter") this._omitDepth--;
+    if (this._omitDepth < 0) this._omitDepth = 0;
+  }
+
+  /** @param {string} line */
+  _predictEnter(line) {
+    const info = (this.walk.infos()[0]) || { path: [], kind: "none", length: -1 };
+    const path = info.path.slice();
+    if (line === ">" || line === "-") {
+      if (info.kind === "array") path.push(info.length);
+      return path;
+    }
+    if (line.startsWith(">")) {
+      let name = line.slice(1);
+      if (name.endsWith("-")) name = name.slice(0, -1);
+      const chain = name.split(">");
+      for (const part of chain) if (part) path.push(part);
+      return path;
+    }
+    return path;
+  }
+
+  /**
+   * @param {string} text
+   * @param {number} i
+   */
+  _burnLine(text, i) {
+    const n = text.length;
+    while (i < n) {
+      const c = text.charCodeAt(i);
+      i += c >= 0xd800 && c <= 0xdbff && i + 1 < n ? 2 : 1;
+      if (c === 10 || c === 13) {
+        if (c === 13) this.skipLf = true;
+        this._skipRest = false;
+        this.state = "line";
+        break;
+      }
+    }
+    return i;
+  }
+
+  _callDecide(detail) {
+    let value = detail.when === "text" ? detail.text : detail.raw;
+    let changed = false;
+    for (let i = 0; i < this._deciders.length; i++) {
+      const ctx =
+        detail.when === "text"
+          ? { when: "text", key: detail.key, paths: detail.paths, text: value }
+          : detail.when === "line"
+            ? { when: "line", raw: value, view: classifyLine(value) }
+            : {
+                when: "error",
+                code: detail.code,
+                message: detail.message,
+                line: detail.line,
+                raw: value,
+              };
+      const verdict = this._deciders[i](ctx);
+      if (verdict === null) return null;
+      if (verdict === DECIDE_STRUCTURE || verdict === DECIDE_GUESS) {
+        if (detail.when !== "error") {
+          throw new TypeError("decideStructure and decideGuess are only valid for an error");
+        }
+        return verdict;
+      }
+      if (typeof verdict === "string") {
+        value = verdict;
+        changed = true;
+        continue;
+      }
+      if (verdict !== undefined) {
+        throw new TypeError("decide hook must return a string, null, or undefined");
+      }
+    }
+    return changed ? value : undefined;
   }
 
   /**
@@ -1122,6 +1728,18 @@ function displayText(rawValue) {
 /**
  * @param {string} value
  */
+function escapeContent(text) {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\") out += "\\\\";
+    else if (c === "\n") out += "\\n";
+    else if (c === "\r") out += "\\r";
+    else out += c;
+  }
+  return out;
+}
+
 function unescapeLoose(value) {
   let out = "";
   for (let i = 0; i < value.length; i++) {
@@ -1346,6 +1964,7 @@ export class XaiopSink {
     if (mode !== "append" && mode !== "replace" && mode !== "clone") {
       throw new TypeError("XaiopSink.on mode must be append, replace, or clone");
     }
+    this.parser.watch(path);
     this.subs.push({
       path: path.slice(),
       mode,
@@ -1363,7 +1982,40 @@ export class XaiopSink {
    */
   onEvent(fn) {
     if (typeof fn !== "function") throw new TypeError("XaiopSink.onEvent requires a function");
+    this.parser.watchAll();
     this.eventListeners.push(fn);
+    return this;
+  }
+
+  lineLimit(limit) {
+    this.parser.lineLimit(limit);
+    return this;
+  }
+
+  treeLimit(limit) {
+    this.parser.treeLimit(limit);
+    return this;
+  }
+
+  onLimit(fn) {
+    this.parser.onLimit(fn);
+    return this;
+  }
+
+  clearLimit() {
+    this.parser.clearLimit();
+    return this;
+  }
+
+  /** @param {Function} fn */
+  onDecide(fn) {
+    this.parser.onDecide(fn);
+    return this;
+  }
+
+  /** @returns {this} */
+  clearDecide() {
+    this.parser.clearDecide();
     return this;
   }
 
@@ -1420,6 +2072,43 @@ export class XaiopSink {
       }
     }
     return events;
+  }
+}
+
+/**
+ * Byte parser used by a stream or socket. Forwards only lines the decide
+ * hook kept, so the checkpoint does not see a dropped or rewritten line.
+ */
+export class DecideGate {
+  /**
+   * @param {boolean} symbolKeys
+   * @param {Function[]} deciders
+   */
+  constructor(symbolKeys, deciders) {
+    this.parser = new XaiopByteParser({
+      mode: "walk",
+      symbolKeys: symbolKeys === true,
+      demuxControl: true,
+    });
+    this.parser.retainWire();
+    for (const fn of deciders) this.parser.onDecide(fn);
+  }
+
+  /** @param {Function} fn */
+  onDecide(fn) {
+    this.parser.onDecide(fn);
+    return this;
+  }
+
+  /** @param {string} chunk */
+  push(chunk) {
+    this.parser.push(chunk);
+    return this.parser.takeWire();
+  }
+
+  finish() {
+    if (!this.parser.finished && !this.parser.failed) this.parser.finish();
+    return this.parser.takeWire();
   }
 }
 

@@ -8,9 +8,10 @@
 import { CompatPolicy } from "../core/compat.js";
 import { cloneJson } from "../core/clone.js";
 import { DotCheckpointEngine } from "../core/checkpoint.js";
+import { DecideGate } from "../core/byte-parse.js";
 import { encodePhaseJson, encodePhaseObject } from "../core/phase-encode.js";
 import { ControlPlaneHost } from "../core/control-host.js";
-import { ResumeWireLog } from "../core/resume-log.js";
+import { ResumeWireLog, mergeSeatsResumeState } from "../core/resume-log.js";
 import { stampWireWithLogSeq } from "../core/control.js";
 import {
   TypeFreezeSession,
@@ -70,6 +71,42 @@ export class XaiopBrowserWsConnection {
     this._asyncParse = options.asyncParse === true;
     this._cover = options.cover === true;
     this._symbolKeys = options.symbolKeys === true;
+    /** @type {Function[]} */
+    this._deciders = [];
+    /** @type {DecideGate|null} */
+    this._decideGate = null;
+    this._decideSeen = false;
+    if (options.decide) {
+      const init = Array.isArray(options.decide) ? options.decide : [options.decide];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._deciders.push(init[i]);
+      }
+    }
+    /** @type {number} */
+    this._budgetLimit =
+      typeof options.budget === "number" && Number.isFinite(options.budget) && options.budget > 0
+        ? options.budget
+        : 0;
+    /** @type {Function[]} */
+    this._budgetHooks = [];
+    if (options.onBudget) {
+      const init = Array.isArray(options.onBudget) ? options.onBudget : [options.onBudget];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._budgetHooks.push(init[i]);
+      }
+    }
+    const limitOf = (value) =>
+      typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+    this._lineLimit = limitOf(options.lineLimit);
+    this._treeLimit = limitOf(options.treeLimit);
+    /** @type {Function[]} */
+    this._limitHooks = [];
+    if (options.onLimit) {
+      const init = Array.isArray(options.onLimit) ? options.onLimit : [options.onLimit];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._limitHooks.push(init[i]);
+      }
+    }
     this._typeCheck = !!options.typeCheck && !this._compatibilityMode;
     this._compat = new CompatPolicy();
 
@@ -157,6 +194,9 @@ export class XaiopBrowserWsConnection {
       cover: this._cover,
       lineIntercept: options.lineIntercept,
       annotationSpan: options.annotationSpan,
+      budget: this._budgetLimit,
+      lineLimit: this._lineLimit,
+      treeLimit: this._treeLimit,
       onChunk: (diff, meta) => {
         this._buffer = this._engine.buffer;
         this._syncCommitted();
@@ -182,6 +222,12 @@ export class XaiopBrowserWsConnection {
         if (this._onPhase) this._onPhase(diff, meta);
       },
     });
+    for (let i = 0; i < this._budgetHooks.length; i++) {
+      this._engine.onBudget(this._budgetHooks[i]);
+    }
+    for (let i = 0; i < this._limitHooks.length; i++) {
+      this._engine.onLimit(this._limitHooks[i]);
+    }
     this._control.bindCheckpoint(this._engine);
 
     if (options.autoSession === true) {
@@ -284,6 +330,62 @@ export class XaiopBrowserWsConnection {
   }
 
   /**
+   * @param {number} limit
+   */
+  budget(limit) {
+    this._budgetLimit =
+      typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? limit : 0;
+    this._engine.budget(this._budgetLimit);
+    return this;
+  }
+
+  /**
+   * @param {(stats: { length: number, committedAt: number, pendingBytes: number, openPhase: boolean }) => void} fn
+   */
+  onBudget(fn) {
+    if (typeof fn !== "function") throw new TypeError("onBudget requires a function");
+    this._budgetHooks.push(fn);
+    this._engine.onBudget(fn);
+    return this;
+  }
+
+  clearBudget() {
+    this._budgetLimit = 0;
+    this._budgetHooks = [];
+    this._engine.clearBudget();
+    return this;
+  }
+
+  lineLimit(limit) {
+    this._lineLimit =
+      typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? limit : 0;
+    this._engine.lineLimit(this._lineLimit);
+    return this;
+  }
+
+  treeLimit(limit) {
+    this._treeLimit =
+      typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? limit : 0;
+    this._engine.treeLimit(this._treeLimit);
+    return this;
+  }
+
+  onLimit(fn) {
+    if (typeof fn !== "function") throw new TypeError("onLimit requires a function");
+    this._limitHooks.push(fn);
+    this._engine.onLimit(fn);
+    return this;
+  }
+
+  clearLimit() {
+    this._lineLimit = 0;
+    this._treeLimit = 0;
+    this._limitHooks = [];
+    this._engine.clearLimit();
+    return this;
+  }
+
+  /**
    * Called by `XaiopBrowserWs.connect` after handshake.
    * @returns {this}
    */
@@ -326,6 +428,47 @@ export class XaiopBrowserWsConnection {
     this._assertHandlersMutable("onLineIntercept");
     this._engine.onLineIntercept(fn);
     return this;
+  }
+
+  /**
+   * Byte-stream decide hook. Pass `decide` in connect options to see the first bytes.
+   * @param {Function} fn
+   * @returns {this}
+   */
+  onDecide(fn) {
+    this._assertHandlersMutable("onDecide");
+    if (typeof fn !== "function") throw new TypeError("onDecide requires a function");
+    if (this._decideSeen && !this._decideGate) {
+      throw new TypeError("onDecide must be registered before the first byte");
+    }
+    this._deciders.push(fn);
+    if (this._decideGate) this._decideGate.onDecide(fn);
+    return this;
+  }
+
+  /** @param {string} wire */
+  _decideWire(wire) {
+    if (!this._deciders.length) {
+      if (wire) this._decideSeen = true;
+      return wire || "";
+    }
+    if (wire) this._decideSeen = true;
+    if (!wire) return "";
+    if (!this._decideGate) {
+      this._decideGate = new DecideGate(this._symbolKeys, this._deciders);
+    }
+    return this._decideGate.push(wire);
+  }
+
+  /** @param {string} wire */
+  _finishDecide(wire) {
+    if (!this._deciders.length) return wire || "";
+    if (!this._decideGate) {
+      this._decideGate = new DecideGate(this._symbolKeys, this._deciders);
+    }
+    const mid = wire ? this._decideGate.push(wire) : "";
+    this._decideSeen = true;
+    return mid + this._decideGate.finish();
   }
 
   /** @returns {this} */
@@ -526,16 +669,38 @@ export class XaiopBrowserWsConnection {
     return this._control.sendSnapshot(json);
   }
 
-  getResumeState() {
+  /**
+   * Attach a caller-owned seat session. This connection does not construct one.
+   * @param {object|null|undefined} session
+   * @returns {this}
+   */
+  setSeatsSession(session) {
+    this._seatsSession = session ?? null;
+    return this;
+  }
+
+  /**
+   * @param {{ path?: any[], parent?: any[]|null }} [identity]
+   */
+  getResumeState(identity) {
     const base = this._control.getResumeState(this.getCommittedSnapshot());
-    if (!base) return null;
-    return {
-      ...base,
-      seq: base.seq,
-      logSeq: base.seq,
+    if (!this._seatsSession) {
+      if (!base) return null;
+      return {
+        ...base,
+        seq: base.seq,
+        logSeq: base.seq,
+        inboundSeq: this._engine.phaseSeq,
+        outboundSeq: this._outboundSeq,
+      };
+    }
+    const slice = identity
+      ? this._seatsSession.getResumeState(identity)
+      : this._seatsSession.getResumeState();
+    return mergeSeatsResumeState(base, slice, {
       inboundSeq: this._engine.phaseSeq,
       outboundSeq: this._outboundSeq,
-    };
+    });
   }
 
   /**
@@ -621,8 +786,9 @@ export class XaiopBrowserWsConnection {
       const finishClose = () => {
         try {
           const tail = this._binaryDecoder.decode();
+          const decided = this._finishDecide(tail || "");
           let wire = "";
-          if (tail) wire += this._control.push(tail);
+          if (decided) wire += this._control.push(decided);
           wire += this._control.flush();
           if (wire && !this._finished) {
             if (this._asyncParse) {
@@ -666,7 +832,7 @@ export class XaiopBrowserWsConnection {
 
   /** @param {string} text */
   _ingestText(text) {
-    const wire = this._control.push(text);
+    const wire = this._control.push(this._decideWire(text));
     if (!wire) return;
     if (this._asyncParse) {
       this._asyncIngestChain = this._asyncIngestChain

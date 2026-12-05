@@ -20,6 +20,7 @@ const (
 	NameAck      = "ack"
 	NameSnapshot = "snapshot"
 	NameSeq      = "seq"
+	NameSlice    = "slice"
 
 	CapTypesV1    = "xaiop/types/v1"
 	CapSessionV1  = "xaiop/session/v1"
@@ -27,6 +28,7 @@ const (
 	CapAckV1      = "xaiop/ack/v1"
 	CapSnapshotV1 = "xaiop/snapshot/v1"
 	CapSeqV1      = "xaiop/seq/v1"
+	CapSliceV1    = "xaiop/slice/v1"
 )
 
 var headerRE = regexp.MustCompile(`^#!([A-Za-z][A-Za-z0-9_-]*)/([A-Za-z][A-Za-z0-9_-]*)/v(\d+)$`)
@@ -143,6 +145,11 @@ func EncodeSnapshotFrame(body any) (string, error) {
 }
 
 // EncodeSeqFrame encodes #!xaiop/seq/v1 with {"seq":n}.
+// EncodeSliceFrame encodes #!xaiop/slice/v1.
+func EncodeSliceFrame(body any) (string, error) {
+	return EncodeControlFrame(ControlNS, NameSlice, 1, body)
+}
+
 func EncodeSeqFrame(seq int) (string, error) {
 	if seq < 1 {
 		return "", fmt.Errorf("encode_seq_frame requires seq >= 1")

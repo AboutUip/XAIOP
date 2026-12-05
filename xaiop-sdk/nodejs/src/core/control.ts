@@ -30,6 +30,8 @@ export const CONTROL_NAME = Object.freeze({
   SNAPSHOT: "snapshot",
   /** Session-log phase cursor stamp (pairs with the following document phase). */
   SEQ: "seq",
+  /** Opt-in slice lane (SDK). Unknown to peers that have not advertised it. */
+  SLICE: "slice",
 });
 
 /** Capability ids `ns/name/vN`. */
@@ -40,6 +42,7 @@ export const CONTROL_CAPABILITY = Object.freeze({
   ACK_V1: "xaiop/ack/v1",
   SNAPSHOT_V1: "xaiop/snapshot/v1",
   SEQ_V1: "xaiop/seq/v1",
+  SLICE_V1: "xaiop/slice/v1",
 });
 
 const HEADER_RE = /^#!([A-Za-z][A-Za-z0-9_-]*)\/([A-Za-z][A-Za-z0-9_-]*)\/v(\d+)$/;
@@ -172,6 +175,11 @@ export function encodeSeqFrame(body) {
   return encodeControlFrame(CONTROL_NS, CONTROL_NAME.SEQ, 1, { seq: n });
 }
 
+/** @param {object} body */
+export function encodeSliceFrame(body) {
+  return encodeControlFrame(CONTROL_NS, CONTROL_NAME.SLICE, 1, body);
+}
+
 /**
  * Prefix document wire with a log-seq stamp frame (resume / pushJson path).
  * @param {number} seq
@@ -244,9 +252,17 @@ export class ControlDemux {
     const errors = [];
     /** @type {string[]} */
     const wireParts = [];
+    this._steps = [];
 
     if (typeof text === "string" && text.length > 0) {
       this._carry += text;
+    }
+    if (!this._pendingHeader && this._peelFrameSplit()) {
+      errors.push(
+        new XaiopControlError("slice frame split a document line", {
+          code: "SLICE_FRAME_SPLIT",
+        }),
+      );
     }
 
     // Preserve original terminators (LF / CRLF) for document wire lines.
@@ -285,6 +301,7 @@ export class ControlDemux {
       wireText: wireParts.join(""),
       frames,
       errors,
+      steps: this._steps,
     };
   }
 
@@ -302,6 +319,30 @@ export class ControlDemux {
       this._pendingHeader != null ||
       this._skipBodyAfterBadHeader != null
     );
+  }
+
+  /**
+   * A control header that does not start the logical line means a binding frame
+   * landed inside an unfinished document line. Drop the prefix and keep the header.
+   * @returns {boolean}
+   */
+  _peelFrameSplit() {
+    const buf = this._carry;
+    let i = 0;
+    while (i < buf.length) {
+      const nl = buf.indexOf("\n", i);
+      const end = nl < 0 ? buf.length : nl;
+      let line = buf.slice(i, end);
+      if (line.endsWith("\r")) line = line.slice(0, -1);
+      const bang = line.indexOf("#!");
+      if (bang > 0 && HEADER_RE.test(line.slice(bang))) {
+        this._carry = buf.slice(i + bang);
+        return true;
+      }
+      if (nl < 0) return false;
+      i = nl + 1;
+    }
+    return false;
   }
 
   /**
@@ -348,6 +389,7 @@ export class ControlDemux {
 
     // Document wire: keep original terminator bytes.
     wireParts.push(rawLineWithNl);
+    this._steps.push({ text: rawLineWithNl });
   }
 
   /**
@@ -388,6 +430,7 @@ export class ControlDemux {
         return;
       }
       wireParts.push(rem);
+      this._steps.push({ text: rem });
       return;
     }
 
@@ -410,7 +453,7 @@ export class ControlDemux {
     const h = this._pendingHeader;
     if (!h) return;
     const bodyText = typeof body === "string" ? body : "";
-    frames.push({
+    const frame = {
       ns: h.ns,
       name: h.name,
       version: h.version,
@@ -418,7 +461,9 @@ export class ControlDemux {
       header: h.header,
       body: bodyText,
       raw: `${h.header}\n${bodyText}`,
-    });
+    };
+    frames.push(frame);
+    if (this._steps) this._steps.push({ frame });
   }
 }
 
@@ -580,6 +625,31 @@ export function dispatchControlFrame(frame, handlers = {}) {
         if (typeof handlers.onSeq === "function") handlers.onSeq(body, frame);
         return;
       }
+      case CONTROL_NAME.SLICE: {
+        if (frame.version !== 1) {
+          report(
+            new XaiopControlError(`unsupported slice version: v${frame.version}`, {
+              code: "CONTROL_UNKNOWN_CAPABILITY",
+              header: frame.header,
+              frame,
+            }),
+          );
+          return;
+        }
+        const body = parseControlBodyJson(frame) ?? {};
+        if (typeof handlers.onSlice === "function") {
+          handlers.onSlice(body, frame);
+          return;
+        }
+        report(
+          new XaiopControlError(`unknown control capability: ${frame.id}`, {
+            code: "CONTROL_UNKNOWN_CAPABILITY",
+            header: frame.header,
+            frame,
+          }),
+        );
+        return;
+      }
       default:
         report(
           new XaiopControlError(`unknown control capability: ${frame.id}`, {
@@ -647,6 +717,21 @@ export class ControlIngest {
       dispatchControlFrame(frames[i], this._handlers);
     }
     return wireText;
+  }
+
+  /**
+   * Dispatch each control frame where it appears, and pass the document bytes
+   * between frames to `onWire` before the next frame.
+   * @param {string} text
+   * @param {(wire: string) => void} onWire
+   */
+  pushInterleaved(text, onWire) {
+    const { steps, errors } = this._demux.push(text);
+    this._emitErrors(errors);
+    for (const step of steps || []) {
+      if (step.frame) dispatchControlFrame(step.frame, this._handlers);
+      else if (step.text) onWire(step.text);
+    }
   }
 
   /** @returns {string} */

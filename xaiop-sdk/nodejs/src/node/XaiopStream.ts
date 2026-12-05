@@ -11,6 +11,7 @@
 import { CompatPolicy } from "../core/compat.js";
 import { cloneJson } from "../core/clone.js";
 import { DotCheckpointEngine } from "../core/checkpoint.js";
+import { DecideGate } from "../core/byte-parse.js";
 import {
   ALL_STREAM_MODES,
   normalizeModes,
@@ -18,6 +19,7 @@ import {
 } from "../core/modes.js";
 import { isStreamBusy, STREAM_STATUS } from "../core/states.js";
 import { ControlPlaneHost } from "../core/control-host.js";
+import { mergeSeatsResumeState } from "../core/resume-log.js";
 import {
   TypeFreezeSession,
 } from "../core/types.js";
@@ -139,6 +141,44 @@ export class XaiopStream {
      * @type {Array<(ctx: { raw: string, view: import("../core/line-intercept.js").LineView }) => string|null|void>}
      */
     this._lineInterceptors = [];
+    /** @type {Function[]} */
+    this._deciders = [];
+    /** @type {DecideGate|null} */
+    this._decideGate = null;
+    this._decideSeen = false;
+    if (options.decide) {
+      const init = Array.isArray(options.decide) ? options.decide : [options.decide];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._deciders.push(init[i]);
+      }
+    }
+    /** @type {number} */
+    this._budgetLimit =
+      typeof options.budget === "number" && Number.isFinite(options.budget) && options.budget > 0
+        ? options.budget
+        : 0;
+    /** @type {Function[]} */
+    this._budgetHooks = [];
+    if (options.onBudget) {
+      const init = Array.isArray(options.onBudget) ? options.onBudget : [options.onBudget];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._budgetHooks.push(init[i]);
+      }
+    }
+    const limitOf = (value) =>
+      typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+    /** @type {number} */
+    this._lineLimit = limitOf(options.lineLimit);
+    /** @type {number} */
+    this._treeLimit = limitOf(options.treeLimit);
+    /** @type {Function[]} */
+    this._limitHooks = [];
+    if (options.onLimit) {
+      const init = Array.isArray(options.onLimit) ? options.onLimit : [options.onLimit];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._limitHooks.push(init[i]);
+      }
+    }
     if (options.lineIntercept) {
       const init = Array.isArray(options.lineIntercept)
         ? options.lineIntercept
@@ -285,6 +325,63 @@ export class XaiopStream {
   }
 
   /**
+   * Receive-buffer length that notifies `onBudget` once per crossing.
+   * @param {number} limit
+   */
+  budget(limit) {
+    this._budgetLimit =
+      typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? limit : 0;
+    if (this._engine) this._engine.budget(this._budgetLimit);
+    return this;
+  }
+
+  /**
+   * @param {(stats: { length: number, committedAt: number, pendingBytes: number, openPhase: boolean }) => void} fn
+   */
+  onBudget(fn) {
+    if (typeof fn !== "function") throw new TypeError("onBudget requires a function");
+    this._budgetHooks.push(fn);
+    if (this._engine) this._engine.onBudget(fn);
+    return this;
+  }
+
+  clearBudget() {
+    this._budgetLimit = 0;
+    this._budgetHooks = [];
+    if (this._engine) this._engine.clearBudget();
+    return this;
+  }
+
+  lineLimit(limit) {
+    this._lineLimit =
+      typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? limit : 0;
+    if (this._engine) this._engine.lineLimit(this._lineLimit);
+    return this;
+  }
+
+  treeLimit(limit) {
+    this._treeLimit =
+      typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? limit : 0;
+    if (this._engine) this._engine.treeLimit(this._treeLimit);
+    return this;
+  }
+
+  onLimit(fn) {
+    if (typeof fn !== "function") throw new TypeError("onLimit requires a function");
+    this._limitHooks.push(fn);
+    if (this._engine) this._engine.onLimit(fn);
+    return this;
+  }
+
+  clearLimit() {
+    this._lineLimit = 0;
+    this._treeLimit = 0;
+    this._limitHooks = [];
+    if (this._engine) this._engine.clearLimit();
+    return this;
+  }
+
+  /**
    * Discard committed receive-wire while keeping the live Commit tree.
    * @param {{ dropHistory?: boolean }} [options]
    * @returns {{ discardedBytes: number, length: number }}
@@ -314,16 +411,38 @@ export class XaiopStream {
     return this._control.ackedSeq;
   }
 
-  /** @returns {{ sessionId: string, seq: number, logSeq?: number, inboundSeq: number, epoch: number, committedSnapshot?: unknown }|null} */
-  getResumeState() {
+  /**
+   * Attach a caller-owned seat session. This stream does not construct one.
+   * @param {object|null|undefined} session object with `getResumeState(identity?)`
+   * @returns {this}
+   */
+  setSeatsSession(session) {
+    this._seatsSession = session ?? null;
+    return this;
+  }
+
+  /**
+   * No seats session: the control-host cursor (`logSeq` equals `seq`). An identity is ignored.
+   * With a seats session: no-arg is the spine; `{path, parent}` is that slice.
+   * `seq` and `inboundSeq` stay connection-local.
+   * @param {{ path?: any[], parent?: any[]|null }} [identity]
+   * @returns {{ sessionId: string, seq: number, logSeq?: number, inboundSeq: number, epoch: number, path?: any[], committedSnapshot?: unknown }|null}
+   */
+  getResumeState(identity) {
     const base = this._control.getResumeState(this.getCommittedSnapshot());
-    if (!base) return null;
-    return {
-      ...base,
-      seq: base.seq,
-      logSeq: base.seq,
-      inboundSeq: this.phaseSeq,
-    };
+    if (!this._seatsSession) {
+      if (!base) return null;
+      return {
+        ...base,
+        seq: base.seq,
+        logSeq: base.seq,
+        inboundSeq: this.phaseSeq,
+      };
+    }
+    const slice = identity
+      ? this._seatsSession.getResumeState(identity)
+      : this._seatsSession.getResumeState();
+    return mergeSeatsResumeState(base, slice, { inboundSeq: this.phaseSeq });
   }
 
   /** @returns {string} */
@@ -576,6 +695,58 @@ export class XaiopStream {
   }
 
   /**
+   * Byte-stream decide hook. `string` rewrites, `null` drops, `undefined` keeps.
+   * Register before the first document byte, or pass `decide` to the constructor.
+   * @param {Function} fn
+   * @returns {this}
+   */
+  onDecide(fn) {
+    if (typeof fn !== "function") throw new TypeError("onDecide requires a function");
+    if (this._decideSeen && !this._decideGate) {
+      throw new TypeError("onDecide must be registered before the first byte");
+    }
+    this._deciders.push(fn);
+    if (this._decideGate) this._decideGate.onDecide(fn);
+    return this;
+  }
+
+  /** @returns {this} */
+  clearDecide() {
+    if (this._decideSeen) {
+      throw new TypeError("clearDecide is closed after the first byte");
+    }
+    this._deciders = [];
+    return this;
+  }
+
+  /** @param {string} wire */
+  _decideWire(wire) {
+    if (!this._deciders.length) {
+      if (wire) this._decideSeen = true;
+      return wire || "";
+    }
+    if (wire) this._decideSeen = true;
+    if (!wire) return "";
+    return this._ensureDecide().push(wire);
+  }
+
+  /** @param {string} wire */
+  _finishDecide(wire) {
+    if (!this._deciders.length) return wire || "";
+    const gate = this._ensureDecide();
+    const mid = wire ? gate.push(wire) : "";
+    this._decideSeen = true;
+    return mid + gate.finish();
+  }
+
+  _ensureDecide() {
+    if (!this._decideGate) {
+      this._decideGate = new DecideGate(this._symbolKeys, this._deciders);
+    }
+    return this._decideGate;
+  }
+
+  /**
    * Phase `#` annotation-span handler (before Diff / typeCheck).
    * @param {import("../core/annotation-span.js").AnnotationSpanHandler} fn
    * @returns {this}
@@ -749,8 +920,17 @@ export class XaiopStream {
       cover: this._cover,
       lineIntercept: this._lineInterceptors.slice(),
       annotationSpan: this._annotationSpanHandlers.slice(),
+      budget: this._budgetLimit,
+      lineLimit: this._lineLimit,
+      treeLimit: this._treeLimit,
       onChunk: (diff, meta) => this._deliverChunk(diff, meta),
     });
+    for (let i = 0; i < this._budgetHooks.length; i++) {
+      this._engine.onBudget(this._budgetHooks[i]);
+    }
+    for (let i = 0; i < this._limitHooks.length; i++) {
+      this._engine.onLimit(this._limitHooks[i]);
+    }
     this._control.bindCheckpoint(this._engine);
     if (this._historySnapshot && this._engine.history) {
       this._engine.history.setSource(url);
@@ -773,7 +953,7 @@ export class XaiopStream {
             this._emitStatus();
           }
           try {
-            const wire = this._control.push(text);
+            const wire = this._control.push(this._decideWire(text));
             if (!wire) return;
             if (this._asyncParse) {
               this._asyncIngestChain = this._asyncIngestChain
@@ -804,7 +984,8 @@ export class XaiopStream {
         },
         onDone: () => {
           try {
-            const wire = this._control.flush();
+            const tail = this._finishDecide("");
+            const wire = (tail ? this._control.push(tail) : "") + (this._control.flush() || "");
             if (wire) {
               if (this._asyncParse) {
                 this._asyncIngestChain = this._asyncIngestChain
@@ -881,6 +1062,7 @@ export class XaiopStream {
     this._promiseResolve = null;
     this._promiseReject = null;
     this._engine = null;
+    this._decideGate = null;
     this._clearTransport();
   }
 

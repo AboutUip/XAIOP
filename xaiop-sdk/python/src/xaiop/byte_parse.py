@@ -22,6 +22,40 @@ BYTE_MODE = {"WALK": "walk", "ADDRESSABLE": "addressable"}
 SINK_MODE = {"APPEND": "append", "REPLACE": "replace", "CLONE": "clone"}
 _ADDRESS_HEADS = set("=@!?&")
 _WS = re.compile(r"\s")
+# Stop at the nearest delimiter. A newline search that runs to EOL, then a
+# second search for "\", repeats the tail once per Content escape.
+_VALUE_STOP = re.compile(r"[\n\r\\]")
+_KEY_STOP = re.compile(r"[\n\r:]")
+_BREAK_STOP = re.compile(r"[\n\r]")
+_ESCAPE_RUN = re.compile(r"(?:\\[nr\\])+")
+_ESCAPE_DECODE = str.maketrans({"n": "\n", "r": "\r"})
+
+# None keeps. DROP drops. A str rewrites. decide_structure / decide_guess
+# are only meaningful when when == "error".
+class _Preset:
+    def __init__(self, name: str) -> None:
+        self.preset = name
+
+
+DROP = object()
+_DECIDE_STRUCTURE = _Preset("structure")
+_DECIDE_GUESS = _Preset("guess")
+
+
+def decide_structure(ctx: dict[str, Any] | None) -> Any:
+    if not ctx or ctx.get("when") != "error":
+        return None
+    return _DECIDE_STRUCTURE
+
+
+def decide_guess(ctx: dict[str, Any] | None) -> Any:
+    if not ctx or ctx.get("when") != "error":
+        return None
+    return _DECIDE_GUESS
+
+
+def _escape_content(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
 
 
 class XaiopByteError(Exception):
@@ -201,17 +235,6 @@ def _guess_lines(line: str, message: str, kind: str, length: int, code: str) -> 
     if line == ".":
         return ["."]
     return [_bare_as_content(line, kind)]
-
-
-def _line_end(text: str, i: int) -> int:
-    """Index of the next line break, or len(text). Search stays inside this line."""
-    n = len(text)
-    nl = text.find("\n", i)
-    if nl == -1:
-        cr = text.find("\r", i)
-        return n if cr == -1 else cr
-    cr = text.find("\r", i, nl)
-    return nl if cr == -1 else cr
 
 
 def _complete_prefix(data: bytes) -> int:
@@ -486,6 +509,20 @@ class _Walk:
         raise XaiopSyntaxError(f"Bare Label or unknown line form: {line!r}", line=line_no)
 
 
+def _positive_limit(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    if value <= 0:
+        return 0
+    return int(value)
+
+
+def _content_chars(value: Any, raw: str) -> int:
+    if isinstance(value, str):
+        return len(value)
+    return len(raw)
+
+
 class XaiopByteParser:
     def __init__(
         self,
@@ -494,6 +531,10 @@ class XaiopByteParser:
         symbol_keys: bool = False,
         demux_control: bool = False,
         recover: str = "off",
+        retain_events: bool = False,
+        line_limit: int = 0,
+        tree_limit: int = 0,
+        on_limit: Callable[..., Any] | list[Any] | None = None,
     ) -> None:
         self.mode = "addressable" if mode == "addressable" else "walk"
         self.symbol_keys = symbol_keys
@@ -518,6 +559,30 @@ class XaiopByteParser:
         self.bom = bytearray()
         self.bom_done = False
         self.walk = _Walk(symbol_keys)
+        self._deciders: list[Callable[..., Any]] = []
+        self._text_pieces: list[str | None] = []
+        self._text_touched = False
+        self._wire: list[str] = []
+        self._retain_wire = False
+        self._skip_rest = False
+        self._in_decide = False
+        self.retain_events = bool(retain_events)
+        self._watches: list[list[Any]] | None = None
+        self._force_all = False
+        self._omit_depth = 0
+        self._line_len = 0
+        self._tree_len = 0
+        self._tree_at: dict[tuple, int] = {}
+        self._line_limit = _positive_limit(line_limit)
+        self._tree_limit = _positive_limit(tree_limit)
+        self._limit_hooks: list[Callable[..., Any]] = []
+        self._line_armed = True
+        self._tree_armed = True
+        self._in_limit = False
+        self._notice_paths: list[list[Any]] = []
+        if on_limit:
+            init = on_limit if isinstance(on_limit, list) else [on_limit]
+            self._limit_hooks = [fn for fn in init if callable(fn)]
         self.live = (
             LiveParser({"symbolKeys": True})
             if self.mode == "addressable" and symbol_keys
@@ -526,16 +591,155 @@ class XaiopByteParser:
             else None
         )
 
+    def on_decide(self, fn: Callable[..., Any]) -> XaiopByteParser:
+        if not callable(fn):
+            raise TypeError("on_decide requires a function")
+        self._deciders.append(fn)
+        return self
+
+    def clear_decide(self) -> XaiopByteParser:
+        self._deciders = []
+        return self
+
+    def retain_wire(self) -> XaiopByteParser:
+        self._retain_wire = True
+        return self
+
+    def take_wire(self) -> str:
+        if not self._wire:
+            return ""
+        out = "\n".join(self._wire) + "\n"
+        self._wire = []
+        return out
+
+    def retain_events_log(self) -> XaiopByteParser:
+        self.retain_events = True
+        return self
+
+    def watch(self, path: list[Any]) -> XaiopByteParser:
+        if self._force_all:
+            return self
+        if not isinstance(path, list):
+            raise TypeError("watch path must be a segment list")
+        if self._watches is None:
+            self._watches = []
+        self._watches.append(list(path))
+        return self
+
+    def line_limit(self, limit: int) -> XaiopByteParser:
+        self._line_limit = _positive_limit(limit)
+        self._note_limit("line")
+        return self
+
+    def tree_limit(self, limit: int) -> XaiopByteParser:
+        self._tree_limit = _positive_limit(limit)
+        self._note_limit("tree")
+        return self
+
+    def on_limit(self, fn: Callable[..., Any]) -> XaiopByteParser:
+        if not callable(fn):
+            raise TypeError("on_limit requires a function")
+        self._limit_hooks.append(fn)
+        self._note_limit("line")
+        self._note_limit("tree")
+        return self
+
+    def clear_limit(self) -> XaiopByteParser:
+        self._line_limit = 0
+        self._tree_limit = 0
+        self._limit_hooks = []
+        self._line_armed = True
+        self._tree_armed = True
+        return self
+
+    def _account_tree(self, path: list[Any] | None, size: int) -> None:
+        if self.mode != "addressable":
+            return
+        if path is not None:
+            key = tuple(path)
+            prev = self._tree_at.get(key, 0)
+            self._tree_at[key] = size
+            self._tree_len += size - prev
+            self._notice_paths = [list(path)]
+        else:
+            self._tree_len += size
+            self._notice_paths = self._cursor_paths()
+        self._note_limit("tree")
+
+    def _cursor_paths(self) -> list[list[Any]]:
+        if self.live is not None:
+            return [list(info["path"]) for info in self.live.cursor_infos()]
+        return [self.walk.path()]
+
+    def _note_limit(self, kind: str) -> None:
+        if self._in_limit:
+            return
+        limit = self._line_limit if kind == "line" else self._tree_limit
+        length = self._line_len if kind == "line" else self._tree_len
+        if limit <= 0 or not self._limit_hooks:
+            return
+        if length < limit:
+            if kind == "line":
+                self._line_armed = True
+            else:
+                self._tree_armed = True
+            return
+        armed = self._line_armed if kind == "line" else self._tree_armed
+        if not armed:
+            return
+        if kind == "line":
+            self._line_armed = False
+        else:
+            self._tree_armed = False
+        if kind == "line" and self.open:
+            paths = [list(p) for p in self.open["paths"]]
+        elif kind == "line":
+            paths = self._cursor_paths()
+        else:
+            paths = [list(p) for p in self._notice_paths]
+        notice = {"kind": kind, "length": length, "limit": limit, "paths": paths}
+        self._in_limit = True
+        try:
+            hooks = list(self._limit_hooks)
+            for fn in hooks:
+                fn(notice)
+        finally:
+            self._in_limit = False
+            now = self._line_len if kind == "line" else self._tree_len
+            lim = self._line_limit if kind == "line" else self._tree_limit
+            if now < lim:
+                if kind == "line":
+                    self._line_armed = True
+                else:
+                    self._tree_armed = True
+
+    def watch_all(self) -> XaiopByteParser:
+        self._force_all = True
+        self._watches = None
+        self._omit_depth = 0
+        return self
+
     def push(self, chunk: str | bytes | bytearray) -> list[dict[str, Any]]:
         self._guard()
         start = len(self.events)
-        self._ingest(_to_bytes(chunk), False)
-        self._flush_text()
-        return self.events[start:]
+        try:
+            self._ingest(_to_bytes(chunk), False)
+            self._flush_text()
+            return self._batch(start)
+        except Exception:
+            self._batch(start)
+            raise
 
     def finish(self) -> list[dict[str, Any]]:
         self._guard()
         start = len(self.events)
+        try:
+            return self._finish_from(start)
+        except Exception:
+            self._batch(start)
+            raise
+
+    def _finish_from(self, start: int) -> list[dict[str, Any]]:
         self._ingest(b"", True)
         if self.hold_slash:
             if self.recover == "off":
@@ -552,7 +756,13 @@ class XaiopByteParser:
         self.pending_empty = False
         self._flush_text()
         self.finished = True
-        return self.events[start:]
+        return self._batch(start)
+
+    def _batch(self, start: int) -> list[dict[str, Any]]:
+        batch = self.events[start:]
+        if not self.retain_events:
+            del self.events[start:]
+        return batch
 
     def value(self) -> Any:
         if self.mode != "addressable" or self.live is None:
@@ -610,7 +820,11 @@ class XaiopByteParser:
             self._fail(
                 "utf8",
                 "truncated UTF-8" if final and _incomplete_tail(data) else "invalid UTF-8",
+                "",
+                None,
+                False,
             )
+            return ""
 
     def _scan(self, text: str) -> None:
         n = len(text)
@@ -621,6 +835,9 @@ class XaiopByteParser:
                 if text[i] == "\n":
                     i += 1
                     continue
+            if self._skip_rest:
+                i = self._burn_line(text, i)
+                continue
             if self.hold_slash or self.state == "line":
                 i = self._one(text, i)
                 continue
@@ -638,22 +855,34 @@ class XaiopByteParser:
 
     def _scan_run(self, text: str, i: int, is_value: bool, stop_colon: bool) -> int:
         n = len(text)
-        end = _line_end(text, i)
-        if is_value:
-            found = text.find("\\", i, end)
-            if found != -1:
-                end = found
-        elif stop_colon:
-            found = text.find(":", i, end)
-            if found != -1:
-                end = found
-        if end > i:
-            slice_ = text[i:end]
+        while True:
             if is_value:
-                self._append_value(slice_)
+                pattern = _VALUE_STOP
+            elif stop_colon:
+                pattern = _KEY_STOP
             else:
-                self._append_line(slice_)
-        return self._one(text, end) if end < n else end
+                pattern = _BREAK_STOP
+            found = pattern.search(text, i)
+            end = n if found is None else found.start()
+            if end > i:
+                slice_ = text[i:end]
+                if is_value:
+                    self._append_value(slice_)
+                else:
+                    self._append_line(slice_)
+            if end >= n:
+                return n
+            if is_value and text[end] == "\\":
+                run = _ESCAPE_RUN.match(text, end)
+                if run is not None:
+                    raw = run.group()
+                    self._append_line(raw)
+                    self._append_pending(raw[1::2].translate(_ESCAPE_DECODE))
+                    i = run.end()
+                    if i < n:
+                        continue
+                    return i
+            return self._one(text, end)
 
     def _scan_gap(self, text: str, i: int) -> int:
         n = len(text)
@@ -677,12 +906,18 @@ class XaiopByteParser:
             self.line_parts.append(text)
 
     def _append_pending(self, text: str) -> None:
-        if text:
-            self.pending_parts.append(text)
+        if not text:
+            return
+        self.pending_parts.append(text)
+        self._line_len += len(text)
+        self._note_limit("line")
 
     def _append_value(self, text: str) -> None:
         self.line_parts.append(text)
         self.pending_parts.append(text)
+        if text:
+            self._line_len += len(text)
+            self._note_limit("line")
 
     def _line_string(self) -> str:
         parts = self.line_parts
@@ -717,14 +952,16 @@ class XaiopByteParser:
                 if self.skip_depth > 0:
                     self.pending_empty = False
                 elif self.recover == "off":
-                    self._fail("syntax", "empty line is a Content syntax error")
+                    self.pending_empty = False
+                    self._fail("syntax", "empty line is a Content syntax error", "", None, False)
                 else:
                     self.pending_empty = False
                     self._note("drop")
                     self.completed += 1
             if self.mode == "walk" and ch in _ADDRESS_HEADS and self.recover == "off":
                 self._set_line(ch)
-                self._fail("address-operator", f"walk mode rejects {ch}")
+                if self._fail("address-operator", f"walk mode rejects {ch}", ch, None, False):
+                    return
             self._set_line(ch)
             if ch == ":":
                 self._open_content()
@@ -770,7 +1007,16 @@ class XaiopByteParser:
                 self.poison = True
                 return
             if self.recover != "guess":
-                self._fail("syntax", ":value scalar Content is only valid at array level")
+                if self._fail(
+                    "syntax",
+                    ":value scalar Content is only valid at array level",
+                    line,
+                    None,
+                    True,
+                ):
+                    return
+        self._text_pieces = []
+        self._text_touched = False
         paths = []
         for info in infos:
             if info["kind"] == "array":
@@ -780,10 +1026,12 @@ class XaiopByteParser:
             else:
                 path = list(info["path"]) + [key]
             paths.append(path)
-        self.open = {"key": key, "paths": paths}
+        silent = self._watching() and (self._omit_depth > 0 or not any(self._keeps(p) for p in paths))
+        self.open = {"key": key, "paths": paths, "silent": silent}
         self.pending_parts = []
         self.hold_slash = False
-        self._emit({"type": "content-open", "key": key, "paths": paths})
+        if not silent:
+            self._emit({"type": "content-open", "key": key, "paths": paths})
 
     def _value_char(self, ch: str) -> None:
         if self.hold_slash:
@@ -797,7 +1045,14 @@ class XaiopByteParser:
                 self._append_pending("\\")
             elif self.recover == "off":
                 self._flush_text()
-                self._fail("syntax", f"unknown Content escape \\{ch}")
+                self._fail(
+                    "syntax",
+                    f"unknown Content escape \\{ch}",
+                    self._line_string(),
+                    self.open,
+                    True,
+                )
+                return
             else:
                 self._append_pending(ch)
             return
@@ -811,29 +1066,72 @@ class XaiopByteParser:
     def _flush_text(self) -> None:
         if not self.open or not self.pending_parts:
             return
+        if self.open.get("silent"):
+            self._take_pending()
+            return
         text = self._take_pending()
-        self._emit(
-            {
-                "type": "content-text",
-                "key": self.open["key"],
-                "paths": self.open["paths"],
-                "text": text,
-            }
-        )
+        if self._deciders:
+            verdict = self._call_decide(
+                {
+                    "when": "text",
+                    "key": self.open["key"],
+                    "paths": [list(p) for p in self.open["paths"]],
+                    "text": text,
+                }
+            )
+            if verdict is DROP:
+                self._text_touched = True
+                self._text_pieces.append(None)
+                return
+            if isinstance(verdict, str) and verdict != text:
+                text = verdict
+                self._text_touched = True
+            self._text_pieces.append(text)
+        if text:
+            self._emit(
+                {
+                    "type": "content-text",
+                    "key": self.open["key"],
+                    "paths": self.open["paths"],
+                    "text": text,
+                }
+            )
 
     def _end_line(self) -> None:
         if self.hold_slash:
             if self.recover == "off":
                 self._flush_text()
-                self._fail("syntax", "incomplete Content escape (trailing backslash)")
+                if self._fail(
+                    "syntax",
+                    "incomplete Content escape (trailing backslash)",
+                    self._line_string(),
+                    self.open,
+                    False,
+                ):
+                    return
             self.hold_slash = False
         self._flush_text()
+        self._line_len = 0
+        self._line_armed = True
         line = self._line_string()
         self.line_parts = []
         opened = self.open
         self.open = None
         self.pending_parts = []
         self.state = "line"
+        if self._deciders and self.skip_depth == 0 and not self.poison:
+            verdict = self._call_decide({"when": "line", "raw": line, "view": classify_line(line)})
+            if verdict is DROP:
+                self._cancel(opened)
+                self._clear_text()
+                self.completed += 1
+                return
+            if isinstance(verdict, str):
+                line = verdict
+                self._clear_text()
+                if not (opened and _is_content_line(line)):
+                    self._cancel(opened)
+                    opened = None
         if self.skip_depth > 0:
             self._skip_line(line, opened)
             return
@@ -846,6 +1144,11 @@ class XaiopByteParser:
         try:
             self._drive(line, opened)
         except (XaiopByteError, XaiopSyntaxError) as err:
+            self._clear_text()
+            if self._deciders:
+                code = err.code if isinstance(err, XaiopByteError) else "syntax"
+                if self._offer_error(code, _strip_line_prefix(str(err)), line, opened, False):
+                    return
             if self.recover != "off":
                 self._on_line_error(line, opened, err)
                 return
@@ -854,11 +1157,14 @@ class XaiopByteParser:
                     self.failed = True
                     self._emit({"type": "error", "code": err.code, "line": err.line})
                 raise
-            self._fail("syntax", _strip_line_prefix(str(err)))
+            if self._fail("syntax", _strip_line_prefix(str(err)), line, opened, False):
+                return
 
     def _drive(self, line: str, opened: dict[str, Any] | None) -> None:
         line_no = self.completed + 1
         if self.expect_body:
+            if self._retain_wire:
+                self._wire.append(line)
             self._emit({"type": "control", "header": self.control_header, "body": line})
             self.expect_body = False
             self.control_header = None
@@ -866,11 +1172,14 @@ class XaiopByteParser:
             return
         if line == "":
             if self.recover == "off":
-                self._fail("syntax", "empty line is a Content syntax error")
+                if self._fail("syntax", "empty line is a Content syntax error", "", opened, False):
+                    return
             self._note("drop")
             self.completed += 1
             return
         if self.demux_control and _control_line(line):
+            if self._retain_wire:
+                self._wire.append(line)
             self.expect_body = True
             self.control_header = line
             self.completed += 1
@@ -880,10 +1189,25 @@ class XaiopByteParser:
             raw_value = "" if colon < 0 else line[colon + 1 :]
             key = opened["key"] if opened else decode_wire_label(line[:colon], self.symbol_keys)
             value = parse_value(raw_value, line_no=line_no)
+            feed = line
+            if self._text_touched:
+                decoded = "".join(part for part in self._text_pieces if part is not None)
+                escaped = _escape_content(decoded)
+                value = parse_value(escaped, line_no=line_no)
+                head = (":" if key == "" else f"{key}:") if colon < 0 else line[: colon + 1]
+                feed = head + escaped
+            self._clear_text()
             paths = opened["paths"] if opened else self._paths_for(key)
+            if self._watching() and not self._content_watched(paths, line):
+                self.walk.apply_content(key, line_no)
+                self.completed += 1
+                return
             if self.mode == "addressable":
                 assert self.live is not None
-                self.live.feed_line(line)
+                if self._watching():
+                    self.walk.apply_content(key, line_no)
+                self.live.feed_line(feed)
+                self._account_tree(paths[0] if paths else None, _content_chars(value, raw_value) + (len(key) if key else 0))
             else:
                 self.walk.apply_content(key, line_no)
             if not opened:
@@ -892,14 +1216,24 @@ class XaiopByteParser:
                 if text:
                     self._emit({"type": "content-text", "key": key, "paths": paths, "text": text})
             self._emit({"type": "content-commit", "key": key, "paths": paths, "value": value})
+            self._remember(feed)
+            self.completed += 1
+            return
+        self._clear_text()
+        if self._watching() and not self._structure_watched(line, line_no):
             self.completed += 1
             return
         if self.mode == "addressable":
             assert self.live is not None
+            if self._watching():
+                self.walk.apply_structure(line, line_no)
             self.live.feed_line(line)
+            if line != ".":
+                self._account_tree(None, len(line))
         else:
             self.walk.apply_structure(line, line_no)
         self._emit_structure(line)
+        self._remember(line)
         self.completed += 1
 
     def _emit_structure(self, line: str) -> None:
@@ -1003,11 +1337,204 @@ class XaiopByteParser:
             return
         self._emit({"type": "content-cancel", "key": opened["key"], "paths": opened["paths"]})
 
-    def _fail(self, code: str, message: str) -> None:
+    def _fail(
+        self,
+        code: str,
+        message: str,
+        raw: str | None = "",
+        opened: dict[str, Any] | None = None,
+        mid_line: bool = False,
+    ) -> bool:
+        if self._offer_error(code, message, raw, opened, mid_line):
+            return True
         line = self.completed + 1
         self.failed = True
         self._emit({"type": "error", "code": code, "line": line})
         raise XaiopByteError(message, code=code, line=line)
+
+    def _offer_error(
+        self,
+        code: str,
+        message: str,
+        raw: str | None,
+        opened: dict[str, Any] | None,
+        mid_line: bool,
+    ) -> bool:
+        if not self._deciders or self._in_decide:
+            return False
+        self._in_decide = True
+        try:
+            verdict = self._call_decide(
+                {
+                    "when": "error",
+                    "code": code,
+                    "message": message,
+                    "line": self.completed + 1,
+                    "raw": "" if raw is None else raw,
+                }
+            )
+            target = opened or self.open
+            if verdict is DROP:
+                self._cancel(target)
+                self._reset_after_decide()
+                self.completed += 1
+                self._skip_rest = mid_line
+                return True
+            if isinstance(verdict, str):
+                self._cancel(target)
+                self._reset_after_decide()
+                self._skip_rest = mid_line
+                try:
+                    self._drive(verdict, None)
+                except (XaiopByteError, XaiopSyntaxError) as err:
+                    msg = _strip_line_prefix(str(err))
+                    line_no = self.completed + 1
+                    self.failed = True
+                    self._emit({"type": "error", "code": "syntax", "line": line_no})
+                    raise XaiopByteError(msg, code="syntax", line=line_no) from err
+                return True
+            if isinstance(verdict, _Preset):
+                prev = self.recover
+                self.recover = verdict.preset
+                err = XaiopByteError(message, code=code, line=self.completed + 1)
+                self._on_line_error("" if raw is None else raw, target, err)
+                self.recover = prev
+                self._reset_after_decide()
+                self._skip_rest = mid_line
+                return True
+            return False
+        finally:
+            self._in_decide = False
+
+    def _reset_after_decide(self) -> None:
+        self.line_parts = []
+        self.pending_parts = []
+        self._line_len = 0
+        self._line_armed = True
+        self.hold_slash = False
+        self.open = None
+        self.poison = False
+        self.state = "line"
+        self._clear_text()
+
+    def _clear_text(self) -> None:
+        self._text_pieces = []
+        self._text_touched = False
+
+    def _remember(self, line: str) -> None:
+        if self._retain_wire:
+            self._wire.append(line)
+
+    def _watching(self) -> bool:
+        return self._watches is not None and not self._force_all
+
+    def _prefix(self, path: list[Any], sub: list[Any]) -> bool:
+        if len(path) > len(sub):
+            return False
+        return all(a == b for a, b in zip(path, sub))
+
+    def _keeps(self, path: list[Any]) -> bool:
+        assert self._watches is not None
+        return any(self._prefix(path, sub) or self._prefix(sub, path) for sub in self._watches)
+
+    def _content_watched(self, paths: list[list[Any]], line: str) -> bool:
+        if self._omit_depth > 0:
+            self._bump_omit(line)
+            return False
+        return any(self._keeps(path) for path in paths)
+
+    def _structure_watched(self, line: str, line_no: int) -> bool:
+        if self._omit_depth > 0:
+            self._bump_omit(line)
+            self.walk.apply_structure(line, line_no)
+            return False
+        shape = _line_shape(line)
+        if shape in ("phase", "exit", "popEnter"):
+            return True
+        nxt = self._predict_enter(line)
+        if nxt is not None and not self._keeps(nxt):
+            self._omit_depth = 1
+            self.walk.apply_structure(line, line_no)
+            return False
+        return True
+
+    def _bump_omit(self, line: str) -> None:
+        shape = _line_shape(line)
+        if shape == "phase":
+            self._omit_depth = 0
+            return
+        if shape == "enter":
+            self._omit_depth += 1
+        elif shape in ("exit", "popEnter"):
+            self._omit_depth -= 1
+        if self._omit_depth < 0:
+            self._omit_depth = 0
+
+    def _predict_enter(self, line: str) -> list[Any] | None:
+        info = self.walk.infos()[0]
+        path = list(info["path"])
+        if line in (">", "-"):
+            if info["kind"] == "array":
+                path.append(info["length"])
+            return path
+        if line.startswith(">"):
+            name = line[1:]
+            if name.endswith("-"):
+                name = name[:-1]
+            for part in name.split(">"):
+                if part:
+                    path.append(part)
+            return path
+        return path
+
+    def _burn_line(self, text: str, i: int) -> int:
+        n = len(text)
+        while i < n:
+            ch = text[i]
+            i += 1
+            if ch in "\n\r":
+                if ch == "\r":
+                    self.skip_lf = True
+                self._skip_rest = False
+                self.state = "line"
+                break
+        return i
+
+    def _call_decide(self, detail: dict[str, Any]) -> Any:
+        value = detail["text"] if detail["when"] == "text" else detail["raw"]
+        changed = False
+        for fn in self._deciders:
+            if detail["when"] == "text":
+                ctx = {
+                    "when": "text",
+                    "key": detail["key"],
+                    "paths": detail["paths"],
+                    "text": value,
+                }
+            elif detail["when"] == "line":
+                ctx = {"when": "line", "raw": value, "view": classify_line(value)}
+            else:
+                ctx = {
+                    "when": "error",
+                    "code": detail["code"],
+                    "message": detail["message"],
+                    "line": detail["line"],
+                    "raw": value,
+                }
+            verdict = fn(ctx)
+            if verdict is DROP:
+                return DROP
+            if isinstance(verdict, _Preset):
+                if detail["when"] != "error":
+                    raise TypeError("decide_structure and decide_guess are only valid for an error")
+                return verdict
+            if isinstance(verdict, str):
+                value = verdict
+                changed = True
+                continue
+            if verdict is not None:
+                raise TypeError("decide hook must return a string, DROP, or None")
+        return value if changed else None
 
     def _emit(self, ev: dict[str, Any]) -> None:
         if "paths" in ev:
@@ -1061,6 +1588,7 @@ class XaiopSink:
             raise TypeError("XaiopSink.on path must be a segment list")
         if mode not in ("append", "replace", "clone"):
             raise TypeError("XaiopSink.on mode must be append, replace, or clone")
+        self.parser.watch(path)
         self.subs.append(
             {
                 "path": list(path),
@@ -1076,7 +1604,32 @@ class XaiopSink:
     def on_event(self, fn: Callable[..., None]) -> XaiopSink:
         if not callable(fn):
             raise TypeError("XaiopSink.on_event requires a function")
+        self.parser.watch_all()
         self.event_listeners.append(fn)
+        return self
+
+    def line_limit(self, limit: int) -> XaiopSink:
+        self.parser.line_limit(limit)
+        return self
+
+    def tree_limit(self, limit: int) -> XaiopSink:
+        self.parser.tree_limit(limit)
+        return self
+
+    def on_limit(self, fn: Callable[..., Any]) -> XaiopSink:
+        self.parser.on_limit(fn)
+        return self
+
+    def clear_limit(self) -> XaiopSink:
+        self.parser.clear_limit()
+        return self
+
+    def on_decide(self, fn: Callable[..., Any]) -> XaiopSink:
+        self.parser.on_decide(fn)
+        return self
+
+    def clear_decide(self) -> XaiopSink:
+        self.parser.clear_decide()
         return self
 
     def push(self, chunk: str | bytes | bytearray) -> list[dict[str, Any]]:
@@ -1122,3 +1675,26 @@ class XaiopSink:
                     value = deepcopy(ev["value"]) if sub["mode"] == "clone" else ev["value"]
                     sub["on_commit"](value, ev)
         return events
+
+
+class DecideGate:
+    """Forwards only lines a decide hook kept."""
+
+    def __init__(self, symbol_keys: bool, deciders: list[Callable[..., Any]]) -> None:
+        self.parser = XaiopByteParser(mode="walk", symbol_keys=symbol_keys, demux_control=True)
+        self.parser.retain_wire()
+        for fn in deciders:
+            self.parser.on_decide(fn)
+
+    def on_decide(self, fn: Callable[..., Any]) -> DecideGate:
+        self.parser.on_decide(fn)
+        return self
+
+    def push(self, chunk: str) -> str:
+        self.parser.push(chunk)
+        return self.parser.take_wire()
+
+    def finish(self) -> str:
+        if not self.parser.finished and not self.parser.failed:
+            self.parser.finish()
+        return self.parser.take_wire()

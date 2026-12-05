@@ -17,6 +17,7 @@ CONTROL_NAME = {
     "ACK": "ack",
     "SNAPSHOT": "snapshot",
     "SEQ": "seq",
+    "SLICE": "slice",
 }
 
 CONTROL_CAPABILITY = {
@@ -26,6 +27,7 @@ CONTROL_CAPABILITY = {
     "ACK_V1": "xaiop/ack/v1",
     "SNAPSHOT_V1": "xaiop/snapshot/v1",
     "SEQ_V1": "xaiop/seq/v1",
+    "SLICE_V1": "xaiop/slice/v1",
 }
 
 _HEADER_RE = re.compile(
@@ -131,6 +133,10 @@ def encode_seq_frame(body: Any) -> str:
     return encode_control_frame(CONTROL_NS, CONTROL_NAME["SEQ"], 1, {"seq": n})
 
 
+def encode_slice_frame(body: Any) -> str:
+    return encode_control_frame(CONTROL_NS, CONTROL_NAME["SLICE"], 1, body)
+
+
 def stamp_wire_with_log_seq(seq: int, wire: str) -> str:
     if not isinstance(wire, str):
         raise TypeError("stamp_wire_with_log_seq requires wire string")
@@ -164,9 +170,17 @@ class ControlDemux:
         frames: list[ControlFrame] = []
         errors: list[XaiopControlError] = []
         wire_parts: list[str] = []
+        self._steps: list[dict[str, Any]] = []
 
         if isinstance(text, str) and text:
             self._carry += text
+        if self._pending_header is None and self._peel_frame_split():
+            errors.append(
+                XaiopControlError(
+                    "slice frame split a document line",
+                    code="SLICE_FRAME_SPLIT",
+                )
+            )
 
         start = 0
         while start < len(self._carry):
@@ -201,7 +215,26 @@ class ControlDemux:
             "wireText": "".join(wire_parts),
             "frames": frames,
             "errors": errors,
+            "steps": self._steps,
         }
+
+    def _peel_frame_split(self) -> bool:
+        buf = self._carry
+        i = 0
+        while i < len(buf):
+            nl = buf.find("\n", i)
+            end = len(buf) if nl < 0 else nl
+            line = buf[i:end]
+            if line.endswith("\r"):
+                line = line[:-1]
+            bang = line.find("#!")
+            if bang > 0 and _HEADER_RE.match(line[bang:]):
+                self._carry = buf[i + bang :]
+                return True
+            if nl < 0:
+                return False
+            i = nl + 1
+        return False
 
     def flush(self) -> dict[str, Any]:
         return self.push("", finalize_bodies=True)
@@ -251,6 +284,7 @@ class ControlDemux:
             return
         self._skip_next_empty_wire_line = False
         wire_parts.append(raw_line_with_nl)
+        self._steps.append({"text": raw_line_with_nl})
 
     def _finalize_pending(
         self,
@@ -287,6 +321,7 @@ class ControlDemux:
                     self._pending_header = None
                 return
             wire_parts.append(rem)
+            self._steps.append({"text": rem})
             return
         if self._skip_body_after_bad_header:
             self._skip_body_after_bad_header = None
@@ -300,17 +335,19 @@ class ControlDemux:
         if not h:
             return
         body_text = body if isinstance(body, str) else ""
-        frames.append(
-            ControlFrame(
-                ns=h["ns"],
-                name=h["name"],
-                version=h["version"],
-                id=h["id"],
-                header=h["header"],
-                body=body_text,
-                raw=f"{h['header']}\n{body_text}",
-            )
+        frame = ControlFrame(
+            ns=h["ns"],
+            name=h["name"],
+            version=h["version"],
+            id=h["id"],
+            header=h["header"],
+            body=body_text,
+            raw=f"{h['header']}\n{body_text}",
         )
+        frames.append(frame)
+        steps = getattr(self, "_steps", None)
+        if steps is not None:
+            steps.append({"frame": frame})
 
 
 def parse_control_body_json(frame: ControlFrame) -> Any:
@@ -471,6 +508,32 @@ def dispatch_control_frame(
                 fn(body, frame)
             return
 
+        if frame.name == CONTROL_NAME["SLICE"]:
+            if frame.version != 1:
+                report(
+                    XaiopControlError(
+                        f"unsupported slice version: v{frame.version}",
+                        code="CONTROL_UNKNOWN_CAPABILITY",
+                        header=frame.header,
+                        frame=frame,
+                    )
+                )
+                return
+            body = parse_control_body_json(frame) or {}
+            fn = handlers.get("onSlice")
+            if callable(fn):
+                fn(body, frame)
+                return
+            report(
+                XaiopControlError(
+                    f"unknown control capability: {frame.id}",
+                    code="CONTROL_UNKNOWN_CAPABILITY",
+                    header=frame.header,
+                    frame=frame,
+                )
+            )
+            return
+
         report(
             XaiopControlError(
                 f"unknown control capability: {frame.id}",
@@ -507,6 +570,16 @@ class ControlIngest:
         for frame in result["frames"]:
             dispatch_control_frame(frame, self._handlers)
         return result["wireText"]
+
+    def push_interleaved(self, text: str, on_wire) -> None:
+        result = self._demux.push(text)
+        self._emit_errors(result["errors"])
+        for step in result.get("steps") or []:
+            frame = step.get("frame")
+            if frame is not None:
+                dispatch_control_frame(frame, self._handlers)
+            elif step.get("text"):
+                on_wire(step["text"])
 
     def flush(self) -> str:
         result = self._demux.flush()

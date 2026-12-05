@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from .byte_parse import (
     BYTE_MODE,
+    DROP,
     SINK_MODE,
     XaiopByteError,
     XaiopByteParser,
     XaiopSink,
+    decide_guess,
+    decide_structure,
 )
 from .annotation_span import (
     AnnotationSpan,
@@ -17,6 +20,7 @@ from .annotation_span import (
     path_escapes_type_check,
 )
 from .checkpoint import DotCheckpointEngine
+from .seat import SEAT_CAPABILITY, SeatError, XaiopSession
 from .clone import clone_json
 from .compat import COMPAT_FIX_DEFAULTS, COMPAT_FIX_IDS, CompatPolicy, resolve_compat_options
 from .control import (
@@ -92,7 +96,7 @@ from .types import (
 )
 from .ws import XaiopWs, XaiopWsConnection, XaiopWsHub, listen as ws_listen
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"
 
 __all__ = [
     "COMPAT_FIX_DEFAULTS",
@@ -124,6 +128,9 @@ __all__ = [
     "ControlPlaneHost",
     "ControlSessionState",
     "DotCheckpointEngine",
+    "SEAT_CAPABILITY",
+    "SeatError",
+    "XaiopSession",
     "LiveParser",
     "LineView",
     "ParseHistory",
@@ -132,6 +139,7 @@ __all__ = [
     "TypeChecker",
     "TypeFreezeSession",
     "TypeRegistry",
+    "DROP",
     "XaiopByteError",
     "XaiopByteParser",
     "XaiopControlError",
@@ -153,6 +161,8 @@ __all__ = [
     "canonicalize_type",
     "chunks_of",
     "classify_line",
+    "decide_guess",
+    "decide_structure",
     "classify_value",
     "clone_json",
     "clone_type",

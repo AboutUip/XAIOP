@@ -16,6 +16,10 @@ import io.xaiop.control.ControlSessionState;
 import io.xaiop.control.ResumeWireLog;
 import io.xaiop.control.XaiopControlError;
 import io.xaiop.control.XaiopResumeLogError;
+import io.xaiop.stream.XaiopStream;
+import io.xaiop.ws.WsSocket;
+import io.xaiop.ws.XaiopWsConnection;
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,6 +47,165 @@ class ControlResumeTest {
     assertThrows(XaiopResumeLogError.class, () -> log.record(2, "x"));
     log.clear();
     assertEquals(0, log.size());
+  }
+
+  @Test
+  void childLaneReplayIsSliceStamped() {
+    ResumeWireLog log = new ResumeWireLog();
+    log.record(1, ">\na:1\n.\n");
+    Map<String, Object> child = new LinkedHashMap<>();
+    child.put("seq", 1);
+    child.put("wire", ">\nk:1\n.\n");
+    child.put("sessionId", "sess");
+    child.put("parent", List.of());
+    child.put("path", List.of("a"));
+    child.put("id", "a");
+    log.record(child);
+    assertEquals(1, log.highestSeq());
+    assertTrue(log.wiresAfter(0).contains("#!xaiop/seq/v1"));
+    String sliced =
+        log.wiresAfter(
+            0, Map.of("sessionId", "sess", "parent", List.of(), "path", List.of("a"), "id", "a"));
+    assertTrue(sliced.contains("#!xaiop/slice/v1"));
+    assertFalse(sliced.contains("#!xaiop/seq/v1"));
+    String spineAgain =
+        log.wiresAfter(0, Map.of("sessionId", "sess", "parent", List.of(), "path", List.of()));
+    assertTrue(spineAgain.contains("#!xaiop/seq/v1"));
+    assertTrue(spineAgain.contains("a:1"));
+    assertFalse(spineAgain.contains("k:1"));
+  }
+
+  @Test
+  void streamResumeStateUsesAttachedSeats() {
+    XaiopStream.Options opts = new XaiopStream.Options();
+    opts.session = Boolean.TRUE;
+    XaiopStream stream = new XaiopStream("raw://seats-off", opts);
+    Map<String, Object> plain = stream.getResumeState();
+    assertEquals(plain.get("seq"), plain.get("logSeq"));
+    assertFalse(plain.containsKey("path"));
+    Map<String, Object> ignored = stream.getResumeState(List.of("a"), List.of());
+    assertEquals(plain.get("seq"), ignored.get("logSeq"));
+    assertEquals(plain.get("sessionId"), ignored.get("sessionId"));
+    assertFalse(ignored.containsKey("path"));
+
+    XaiopSession.Options so = new XaiopSession.Options();
+    so.seats = true;
+    so.sessionId = "seat-s";
+    so.epoch = 2;
+    XaiopSession session = new XaiopSession(so);
+    session.ingest(session.helloFrame());
+    session.ingest(sliceHello(session, "spine", List.of(), "duplex"));
+    session.ingest(sliceSeq(session, "spine", 1));
+    session.ingest(">\nk:1\n.\n");
+    session.openSlice(Map.of("path", List.of("a"), "id", "a", "role", "producer"));
+    stream.setSeatsSession(session);
+
+    Map<String, Object> spine = stream.getResumeState();
+    assertEquals("seat-s", spine.get("sessionId"));
+    assertEquals(plain.get("seq"), spine.get("seq"));
+    assertEquals(1, ((Number) spine.get("logSeq")).intValue());
+    assertEquals(0, ((Number) spine.get("inboundSeq")).intValue());
+    assertEquals(2, ((Number) spine.get("epoch")).intValue());
+    assertEquals(List.of(), spine.get("path"));
+    assertTrue(spine.containsKey("committedSnapshot"));
+
+    Map<String, Object> child = stream.getResumeState(List.of("a"), List.of());
+    assertEquals(plain.get("seq"), child.get("seq"));
+    assertEquals(0, ((Number) child.get("logSeq")).intValue());
+    assertEquals(List.of("a"), child.get("path"));
+    assertEquals(0, ((Number) child.get("inboundSeq")).intValue());
+    assertNull(stream.getResumeState(List.of("missing"), List.of()));
+
+    XaiopStream off = new XaiopStream("raw://seats-only");
+    assertNull(off.getResumeState());
+    assertNull(off.getResumeState(List.of("a"), List.of()));
+    off.setSeatsSession(session);
+    Map<String, Object> only = off.getResumeState();
+    assertEquals(1, ((Number) only.get("logSeq")).intValue());
+    assertEquals(0, ((Number) only.get("seq")).intValue());
+    assertEquals(List.of(), only.get("path"));
+  }
+
+  @Test
+  void wsResumeStateKeepsOutboundSeqBesideSeatCursor() {
+    XaiopWsConnection.Options opts = new XaiopWsConnection.Options();
+    opts.session = Boolean.TRUE;
+    XaiopWsConnection conn = new XaiopWsConnection(new QuietSocket(), opts);
+    Map<String, Object> plain = conn.getResumeState();
+    assertEquals(plain.get("seq"), plain.get("logSeq"));
+    assertEquals(0, ((Number) plain.get("outboundSeq")).intValue());
+    assertFalse(conn.getResumeState(List.of("a"), List.of()).containsKey("path"));
+    assertTrue(conn.pushJson("a", 1));
+
+    XaiopSession.Options so = new XaiopSession.Options();
+    so.seats = true;
+    so.sessionId = "seat-s";
+    so.epoch = 1;
+    XaiopSession session = new XaiopSession(so);
+    conn.setSeatsSession(session);
+    Map<String, Object> spine = conn.getResumeState();
+    assertEquals(0, ((Number) spine.get("logSeq")).intValue());
+    assertEquals(plain.get("seq"), spine.get("seq"));
+    assertEquals(1, ((Number) spine.get("outboundSeq")).intValue());
+    assertEquals(0, ((Number) spine.get("inboundSeq")).intValue());
+    assertEquals(1, ((Number) spine.get("epoch")).intValue());
+    assertEquals(List.of(), spine.get("path"));
+    assertEquals("seat-s", spine.get("sessionId"));
+  }
+
+  private static String sliceHello(XaiopSession session, String id, List<String> path, String role) {
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("op", "hello");
+    body.put("sessionId", session.sessionId());
+    body.put("id", id);
+    body.put("path", path);
+    body.put("parent", null);
+    body.put("role", role);
+    body.put("epoch", 2);
+    body.put("endpointToken", "tok-" + id);
+    return ControlFrames.encodeSliceFrame(body);
+  }
+
+  private static String sliceSeq(XaiopSession session, String id, int n) {
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("op", "seq");
+    body.put("sessionId", session.sessionId());
+    body.put("id", id);
+    body.put("seq", n);
+    return ControlFrames.encodeSliceFrame(body);
+  }
+
+  private static final class QuietSocket implements WsSocket {
+    @Override
+    public int readyState() {
+      return OPEN;
+    }
+
+    @Override
+    public long bufferedAmount() {
+      return 0;
+    }
+
+    @Override
+    public void send(String text) {}
+
+    @Override
+    public void close(int code, String reason) {}
+
+    @Override
+    public void terminate() {}
+
+    @Override
+    public void onMessage(Consumer<String> handler) {}
+
+    @Override
+    public void onClose(Runnable handler) {}
+
+    @Override
+    public void onError(Consumer<Throwable> handler) {}
+
+    @Override
+    public void removeListeners() {}
   }
 
   @Test

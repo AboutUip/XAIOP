@@ -3,13 +3,13 @@
 [English](API.md) · [简体中文](API.zh-CN.md)
 
 **协议版本**: v0.7.0 Frozen  
-**SDK 版本**: **0.17.0**  
+**SDK 版本**: **0.18.0**  
 **运行时**: **Python ≥ 3.10**  
 **包名**: `xaiop`  
 **代码**: [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/)（`src/xaiop/`）  
 **对等矩阵**: [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · **Node 产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（可选对照；非跨语言强制） · **封存索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
 
-> 稳定版，在可观察语义层面与 Node **0.17.0** 对齐（无 browser）。见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)。
+> 稳定版，在可观察语义层面与 Node **0.18.0** 对齐（无 browser）。见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)。
 
 ---
 
@@ -131,7 +131,7 @@ hub.close()
 
 ## 2. 核心概念
 
-**XAIOP 线文**是流式、面向行的**游标构造协议**。旧称 “eXtensible AI Output Protocol” **不是**定义本身。本 SDK 文档描述的是**协议包 0.7.0 Frozen**（SDK **0.17.0**）的 Python 实现。
+**XAIOP 线文**是流式、面向行的**游标构造协议**。旧称 “eXtensible AI Output Protocol” **不是**定义本身。本 SDK 文档描述的是**协议包 0.7.0 Frozen**（SDK **0.18.0**）的 Python 实现。
 
 - 完整语法：[../../protocol/syntax.zh-CN.md](../../protocol/syntax.zh-CN.md)（若无则见 [syntax.md](../../protocol/syntax.md)）
 - 封存与发布索引：[../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
@@ -308,17 +308,23 @@ live.value()                 # → {"a": {"x": 1}, "b": {"y": 2}}
 消费端字节扫描。事件序列与 Node [§3.4](../nodejs/API.zh-CN.md#34-xaiopbyteparser--xaiopsink) 相同。线、`parse_sync`、`LiveParser.feed_line`、相位 checkpoint 都不变。
 
 ```python
-XaiopByteParser(*, mode="walk", symbol_keys=False, demux_control=False)
+XaiopByteParser(*, mode="walk", symbol_keys=False, demux_control=False, retain_events=False)
 push(chunk: str | bytes) -> list[dict]
 finish() -> list[dict]
 value() -> Any          # 仅 addressable；walk 抛 code "no-tree"
-events: list[dict]
+events: list[dict]      # 每次调用后清空，除非 retain_events
+retain_events_log()
+watch(path) / watch_all()
 
 XaiopSink(*, mode="walk", symbol_keys=False, demux_control=False)
 on(path, mode, *, on_text=None, on_commit=None, on_cancel=None, on_recover=None)
 on_event(fn)            # 原样转发每一条解析事件
 push(chunk) / finish() / value()
 ```
+
+`push` 和 `finish` 返回这一次的事件，然后从 `events` 丢掉，除非打开 `retain_events`。`on` 订阅自己的路径。`on_event` 保留整份文档。没有订阅时，返回的这一批和 `value()` 与全量解析相同。
+
+checkpoint 的 `budget(n)` / `on_budget(fn)` 在接收缓冲长度越过 `n` 时通知一次。要丢掉已提交前缀，在钩子里调用 `compact_committed()`。Stream 和 WebSocket 转发同一对方法。
 
 `mode` 为 `"walk"` 或 `"addressable"`。`recover` 为 `"off"`（默认）、`"structure"` 或 `"guess"`，语义同 Node §3.4。`append` 只收文本，`replace` / `clone` 只收提交。路径必须整段相等。`clone` 使用 `deepcopy`。
 
@@ -987,8 +993,8 @@ engine.set_compat_forced_root(False)  # 模式关闭时返回 False
 | 导出 | 值 / 说明 |
 | --- | --- |
 | `PROTOCOL_VERSION` | `"0.7.0"` |
-| `SDK_VERSION` | `"0.17.0"` |
-| `__version__` | `"0.17.0"` |
+| `SDK_VERSION` | `"0.18.0"` |
+| `__version__` | `"0.18.0"` |
 | `DOT_POLICY` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` |
 | `MERGE_CONFLICT` | `OVERWRITE` · `KEEP` |
 | `STREAM_MODES` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -1050,6 +1056,32 @@ try:
 except XaiopEncodeError as e:
     print(e.path, e)
 ```
+
+---
+
+## 座席
+
+`XaiopSession`，SDK **0.18.0**。协议保持 **0.7.0** Frozen。默认 `seats` 为 false，`capabilities()` 不含 `xaiop/slice/v1`。可观察结果与 [Node §12](../nodejs/API.zh-CN.md#12-座席) 相同。叙述见 [../nodejs/notes/seats.zh-CN.md](../nodejs/notes/seats.zh-CN.md)。
+
+```python
+session = XaiopSession(seats=True, session_id="sess", mode="cross", on_seat_error=lambda err: err.code)
+session.open_slice(path=["a"], id="a", role="producer")
+session.ingest(session.hello_frame())
+```
+
+| Python | Node |
+| --- | --- |
+| `open_slice(...)` | `openSlice` |
+| `seat(path, parent=None)` | `seat` |
+| `join(paths, log_seq=1, require_present=False)` | `join` |
+| `take_outbound()` | `takeOutbound` |
+| `set_resume_log` / `get_resume_state` / `resume_wire` | `setResumeLog` / `getResumeState` / `resumeWire` |
+| `socket_budget` / `transport_down` | `socketBudget` / `transportDown` |
+| `watch` / `budget` / `on_budget` / `tree_limit` / `on_limit` / `compact` | 同一职责 |
+| `retain_events` / `events` | `retainEvents` / `events` |
+| `write` / `write_phase` | `write` / `writePhase` |
+
+`SeatError.code` 是那个字符串。软结果，包括 `SEAT_ROOT_MISMATCH`，进 `on_seat_error`，不抛。Java 用 Node 的驼峰名。Go 是 `seat.NewSession`，`OpenSlice`、`Write`、`Join`、`Ingest` 返回 `error`。
 
 ---
 

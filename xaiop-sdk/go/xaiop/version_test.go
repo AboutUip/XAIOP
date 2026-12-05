@@ -9,7 +9,7 @@ func TestProtocolVersion(t *testing.T) {
 }
 
 func TestSDKVersion(t *testing.T) {
-	if SDKVersion != "0.17.0" {
-		t.Fatalf("SDKVersion = %q, want 0.17.0", SDKVersion)
+	if SDKVersion != "0.18.0" {
+		t.Fatalf("SDKVersion = %q, want 0.18.0", SDKVersion)
 	}
 }

@@ -63,6 +63,7 @@
 | `XaiopWs` connect | ✅ | ✅ | JDK `HttpClient` WebSocket |
 | 相位编码（`phaseEncode`） | ✅ | ✅ | `PhaseEncode` · 强制 `dotPolicy: none` |
 | `symbolKeys`（U+001F 标签转义） | ✅ | ✅ | Encode + parse / checkpoint / stream |
+| 席位（`XaiopSession`，`xaiop/slice/v1`） | ✅ | ✅ | 无。状态、reason、logSeq、join 闩和错误码字符串与 Node 相同 |
 
 图例：✅ = 已提供，且在可观测语义层面对齐。
 

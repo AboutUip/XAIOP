@@ -50,6 +50,7 @@
 | Control Root (`#!`) | ✅ | ✅ | `xaiop/control` demux / ingest / resume log |
 | Phase encode | ✅ | ✅ | `PhaseEncodeJSON` / KeyValue |
 | `symbolKeys` | ✅ | ✅ | U+001F encode + decode on parse |
+| Seats (`xaiop/seat`, `xaiop/slice/v1`) | ✅ | ✅ | 无. Same state, reason, logSeq, join latch, and error strings as Node |
 | `XaiopWs` listen / connect | ✅ | ✅ | stdlib RFC6455 subset · `xaiop/ws` |
 | Browser entry | ✅ | ❌ | Out of scope |
 

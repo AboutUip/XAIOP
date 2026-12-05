@@ -13,9 +13,18 @@ public final class ControlDemux {
   private ControlFrame pendingHeader;
   private String skipBodyAfterBadHeader;
   private boolean skipNextEmptyWireLine;
+  private final List<Step> steps = new ArrayList<>();
+
+  /** One demux event in the order it appeared: a frame or a document line. */
+  public record Step(String text, ControlFrame frame) {}
 
   /** Result of {@link #push(String)} / {@link #flush()}. */
   public record PushResult(String wireText, List<ControlFrame> frames, List<XaiopControlError> errors) {}
+
+  /** Steps from the most recent {@link #push(String)} or {@link #flush()}, in appearance order. */
+  public List<Step> steps() {
+    return steps;
+  }
 
   public PushResult push(String text) {
     return push(text, false);
@@ -28,9 +37,15 @@ public final class ControlDemux {
     List<ControlFrame> frames = new ArrayList<>();
     List<XaiopControlError> errors = new ArrayList<>();
     List<String> wireParts = new ArrayList<>();
+    steps.clear();
 
     if (text != null && !text.isEmpty()) {
       carry += text;
+    }
+    if (pendingHeader == null && peelFrameSplit()) {
+      errors.add(
+          new XaiopControlError(
+              "slice frame split a document line", "SLICE_FRAME_SPLIT"));
     }
 
     int start = 0;
@@ -76,6 +91,24 @@ public final class ControlDemux {
     return !carry.isEmpty() || pendingHeader != null || skipBodyAfterBadHeader != null;
   }
 
+  private boolean peelFrameSplit() {
+    int i = 0;
+    while (i < carry.length()) {
+      int nl = carry.indexOf('\n', i);
+      int end = nl < 0 ? carry.length() : nl;
+      String line = carry.substring(i, end);
+      if (line.endsWith("\r")) line = line.substring(0, line.length() - 1);
+      int bang = line.indexOf("#!");
+      if (bang > 0 && ControlFrames.parseControlHeader(line.substring(bang)) != null) {
+        carry = carry.substring(i + bang);
+        return true;
+      }
+      if (nl < 0) return false;
+      i = nl + 1;
+    }
+    return false;
+  }
+
   private void handleCompleteLine(
       String line,
       String rawLineWithNl,
@@ -113,6 +146,7 @@ public final class ControlDemux {
     skipNextEmptyWireLine = false;
 
     wireParts.add(rawLineWithNl);
+    steps.add(new Step(rawLineWithNl, null));
   }
 
   private void finalizePending(
@@ -143,6 +177,7 @@ public final class ControlDemux {
         return;
       }
       wireParts.add(rem);
+      steps.add(new Step(rem, null));
       return;
     }
 
@@ -161,7 +196,7 @@ public final class ControlDemux {
     ControlFrame h = pendingHeader;
     if (h == null) return;
     String bodyText = body == null ? "" : body;
-    frames.add(
+    ControlFrame frame =
         new ControlFrame(
             h.ns(),
             h.name(),
@@ -169,7 +204,9 @@ public final class ControlDemux {
             h.id(),
             h.header(),
             bodyText,
-            h.header() + "\n" + bodyText));
+            h.header() + "\n" + bodyText);
+    frames.add(frame);
+    steps.add(new Step(null, frame));
   }
 
   private static boolean looksCompleteJson(String text) {

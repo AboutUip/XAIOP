@@ -57,6 +57,7 @@ export {
 } from "./states.js";
 export { HISTORY_NODE_KIND, ParseHistory } from "./history.js";
 export { DotCheckpointEngine } from "./checkpoint.js";
+export { SeatError, XaiopSession, SEAT_CAPABILITY } from "./seat.js";
 export {
   CONTROL_CAPABILITY,
   CONTROL_NAME,
@@ -72,6 +73,7 @@ export {
   encodeResumeFrame,
   encodeSeqFrame,
   encodeSessionFrame,
+  encodeSliceFrame,
   encodeSnapshotFrame,
   isSdkControlLine,
   parseControlBodyJson,
@@ -88,10 +90,13 @@ export {
 } from "./line-intercept.js";
 export {
   BYTE_MODE,
+  DecideGate,
   SINK_MODE,
   XaiopByteError,
   XaiopByteParser,
   XaiopSink,
+  decideGuess,
+  decideStructure,
 } from "./byte-parse.js";
 export {
   applyAnnotationSpans,

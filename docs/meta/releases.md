@@ -42,6 +42,8 @@ From **0.17.0** the npm name is [`@xuan0104/xaiop`](https://www.npmjs.com/packag
 
 | SDK | Implements protocol | Git tag (recommended) | Notes |
 | --- | --- | --- | --- |
+| `0.18.0` | `0.7.0` Frozen | `sdk-nodejs-v0.18.0` | Opt-in seats: `XaiopSession`, `#!xaiop/slice/v1`, cross yield, named join, `#` projection kept out of JSON. `seats: false` matches 0.17.1. npm `@xuan0104/xaiop@0.18.0` · Maven `io.github.aboutuip:xaiop:0.18.0` · PyPI `xaiop` 0.18.0 · Go `xaiop-sdk/go/v0.18.0`. [release-notes-2026-12-06-sdk-0.18.0.md](release-notes-2026-12-06-sdk-0.18.0.md) |
+| `0.17.1` | `0.7.0` Frozen | `sdk-nodejs-v0.17.1` | Decide hook `onDecide`. Event log is dropped after each call unless retained. A path watch skips sibling subtrees. A receive-buffer `budget` notifies once per crossing. Wire unchanged. Registries still serve **0.17.0**; this tree is not published yet. [release-notes-2026-12-05-sdk-0.17.1.md](release-notes-2026-12-05-sdk-0.17.1.md) |
 | `0.17.0` | `0.7.0` Frozen | `sdk-nodejs-v0.17.0` | Published [`@xuan0104/xaiop@0.17.0`](https://www.npmjs.com/package/@xuan0104/xaiop) — byte scan `XaiopByteParser` / `XaiopSink` on the Frozen 0.7.0 wire. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
 | `0.16.0` | `0.7.0` Draft | `sdk-nodejs-v0.16.0` | 2026-08-27 tree (`?` / bare `&` / Content escapes / `LINE_KIND.SELECT`). Superseded by **0.17.0** before registry publish. [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) |
 | `0.15.1` | `0.6.0` | `sdk-nodejs-v0.15.1` | **npm published** as `@bylan280/xaiop@0.15.1` — [release-notes-2026-08-09-nodejs-npm.md](release-notes-2026-08-09-nodejs-npm.md); Perf tip **2026-08-09** extreme hot-path — [release-notes-2026-08-09-sdk-extreme-perf-internal.md](release-notes-2026-08-09-sdk-extreme-perf-internal.md); prior: single Diff materialize + faster `cloneJson`; still protocol **0.6.0** |
@@ -97,6 +99,8 @@ Other languages: declare their own sealed mapping in language READMEs.
 
 | Date | Notes |
 | --- | --- |
+| 2026-12-06 | [release-notes-2026-12-06-sdk-0.18.0.md](release-notes-2026-12-06-sdk-0.18.0.md) — SDK **0.18.0** opt-in seats; protocol **0.7.0** Frozen; npm `@xuan0104/xaiop@0.18.0` · Maven Central `io.github.aboutuip:xaiop:0.18.0` · PyPI `xaiop` 0.18.0 · Go `xaiop-sdk/go/v0.18.0` |
+| 2026-12-05 | [release-notes-2026-12-05-sdk-0.17.1.md](release-notes-2026-12-05-sdk-0.17.1.md) — SDK **0.17.1** decide hook, memory switches, buffer watermark; protocol **0.7.0** Frozen; not published to registries yet |
 | 2026-12-02 | [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) — SDK **0.17.0** (byte scan); protocol **0.7.0** Frozen; npm `@xuan0104/xaiop` · Maven Central `io.github.aboutuip:xaiop` · PyPI `xaiop` · Go `xaiop-sdk/go/v0.17.0` |
 | 2026-08-27 | [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) — SDK **0.16.0** tree (protocol **0.7.0** was still Draft). Superseded before publish |
 | 2026-08-09 | [release-notes-2026-08-09-nodejs-npm.md](release-notes-2026-08-09-nodejs-npm.md) — first npm publish **`@bylan280/xaiop@0.15.1`** |

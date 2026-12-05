@@ -59,6 +59,7 @@ This document is the **definitive parity matrix** for the Python official port a
 | Control Root (`#!` session / ack / resume / snapshot / seq) | ✅ | ✅ | `xaiop.control` · `ResumeWireLog` |
 | Phase encode | ✅ | ✅ | `encode_phase_json` / `encode_phase_object` |
 | `symbolKeys` (U+001F label escape) | ✅ | ✅ | Encode + parse / checkpoint / stream |
+| Seats (`XaiopSession`, `xaiop/slice/v1`) | ✅ | ✅ | 无. Same state, reason, logSeq, join latch, and error strings as Node |
 | `XaiopWs` listen / connect | ✅ | ✅ | optional `websockets` extra |
 | Browser entry | ✅ | ❌ | Out of scope |
 

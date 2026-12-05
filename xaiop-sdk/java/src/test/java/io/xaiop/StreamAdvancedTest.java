@@ -86,6 +86,25 @@ class StreamAdvancedTest {
   }
 
   @Test
+  void decideHookSeesSplitContentBeforeControlReassembly() throws Exception {
+    XaiopStream stream =
+        new XaiopStream(
+            "raw://decide",
+            XaiopStream.Options.defaults()
+                .mergeChunkWindow(false)
+                .decide(
+                    ctx ->
+                        "text".equals(ctx.get("when")) && "hel".equals(ctx.get("text"))
+                            ? "HEL"
+                            : null));
+    stream.onChunk(diff -> {});
+    stream.onDone(j -> {});
+    stream.sendRaw(Transport.chunksOf(">\nk:hel", "lo\n.\n"));
+    waitStatus(stream, StreamStatus.COMPLETED);
+    assertEquals(Map.of("k", "HELlo"), stream.getSnapshot());
+  }
+
+  @Test
   void lineInterceptCanSkipAndRewrite() throws Exception {
     XaiopStream stream =
         new XaiopStream(

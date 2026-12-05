@@ -50,7 +50,18 @@ import { applyAnnotationSpans } from "./annotation-span.js";
  * @property {LineInterceptHandler|LineInterceptHandler[]} [lineIntercept] Initial line interceptors
  * @property {AnnotationSpanHandler|AnnotationSpanHandler[]} [annotationSpan] Initial # span handlers
  * @property {boolean} [phaseSeq] Allocate monotonic phase seq in onChunk meta (default true)
+ * @property {number} [budget] Receive-buffer length that notifies `onBudget` once per crossing
+ * @property {((stats: { length: number, committedAt: number, pendingBytes: number, openPhase: boolean }) => void)|((stats: { length: number, committedAt: number, pendingBytes: number, openPhase: boolean }) => void)[]} [onBudget]
  */
+
+/**
+ * @param {unknown} value
+ * @returns {number}
+ */
+function budgetLimitOf(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return 0;
+  return value;
+}
 
 export class DotCheckpointEngine {
   /** @param {CheckpointHooks} hooks */
@@ -87,6 +98,15 @@ export class DotCheckpointEngine {
     this._closed = false;
     /** @type {LiveXaiopParser|null} */
     this._live = null;
+    /** @type {string[][]|null} */
+    this._watches = null;
+    /** @type {string[]|null} */
+    this._watchStack = null;
+    this._watchOmit = 0;
+    /** @type {boolean} */
+    this._retainEvents = false;
+    /** @type {string[]|null} */
+    this._events = null;
     /** Lines of the current open phase (avoid re-split of raw on commit). */
     /** @type {string[]} */
     this._phaseLines = [];
@@ -152,6 +172,40 @@ export class DotCheckpointEngine {
     this._phaseSeqEnabled = hooks.phaseSeq !== false;
     /** @type {number} */
     this._phaseSeq = 0;
+    /** @type {number} */
+    this._budgetLimit = budgetLimitOf(hooks.budget);
+    /** @type {Array<(stats: { length: number, committedAt: number, pendingBytes: number, openPhase: boolean }) => void>} */
+    this._budgetHooks = [];
+    /** @type {boolean} */
+    this._budgetArmed = true;
+    /** @type {boolean} */
+    this._inBudget = false;
+    this._openLineLen = 0;
+    this._openStarted = false;
+    this._openStructural = false;
+    this._openValue = false;
+    this._treeLen = 0;
+    this._lineLimit = budgetLimitOf(hooks.lineLimit);
+    this._treeLimit = budgetLimitOf(hooks.treeLimit);
+    /** @type {Function[]} */
+    this._limitHooks = [];
+    this._lineArmed = true;
+    this._treeArmed = true;
+    this._inLimit = false;
+    /** @type {any[][]} */
+    this._noticePaths = [];
+    if (hooks.onLimit) {
+      const init = Array.isArray(hooks.onLimit) ? hooks.onLimit : [hooks.onLimit];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._limitHooks.push(init[i]);
+      }
+    }
+    if (hooks.onBudget) {
+      const init = Array.isArray(hooks.onBudget) ? hooks.onBudget : [hooks.onBudget];
+      for (let i = 0; i < init.length; i++) {
+        if (typeof init[i] === "function") this._budgetHooks.push(init[i]);
+      }
+    }
     /**
      * Seqs allocated for the next `_emitChunk` (window may batch several).
      * @type {number[]}
@@ -371,6 +425,187 @@ export class DotCheckpointEngine {
   }
 
   /**
+   * Receive-buffer length that notifies {@link onBudget} once each time it is crossed.
+   * `0` or a non-positive value turns the notice off. The return value of a hook is ignored.
+   * @param {number} limit
+   */
+  budget(limit) {
+    this._budgetLimit = budgetLimitOf(limit);
+    this._noteBudget();
+    return this;
+  }
+
+  /**
+   * @param {(stats: { length: number, committedAt: number, pendingBytes: number, openPhase: boolean }) => void} fn
+   */
+  onBudget(fn) {
+    if (typeof fn !== "function") throw new TypeError("onBudget requires a function");
+    this._budgetHooks.push(fn);
+    this._noteBudget();
+    return this;
+  }
+
+  /** Turn the watermark off and drop registered hooks. */
+  clearBudget() {
+    this._budgetLimit = 0;
+    this._budgetHooks = [];
+    this._budgetArmed = true;
+    return this;
+  }
+
+  /** Current open line length that notifies `onLimit` once per crossing. */
+  lineLimit(limit) {
+    this._lineLimit = budgetLimitOf(limit);
+    this._noteLimit("line");
+    return this;
+  }
+
+  /** Characters fed into the live tree that notify `onLimit` once per crossing. */
+  treeLimit(limit) {
+    this._treeLimit = budgetLimitOf(limit);
+    this._noteLimit("tree");
+    return this;
+  }
+
+  /**
+   * @param {(notice: { kind: "line"|"tree", length: number, limit: number, paths: any[][] }) => void} fn
+   */
+  onLimit(fn) {
+    if (typeof fn !== "function") throw new TypeError("onLimit requires a function");
+    this._limitHooks.push(fn);
+    this._noteLimit("line");
+    this._noteLimit("tree");
+    return this;
+  }
+
+  clearLimit() {
+    this._lineLimit = 0;
+    this._treeLimit = 0;
+    this._limitHooks = [];
+    this._lineArmed = true;
+    this._treeArmed = true;
+    return this;
+  }
+
+  /** @param {"line"|"tree"} kind */
+  _noteLimit(kind) {
+    if (this._inLimit) return;
+    const limit = kind === "line" ? this._lineLimit : this._treeLimit;
+    const length = kind === "line" ? this._openLineLen : this._treeLen;
+    if (limit <= 0 || this._limitHooks.length === 0) return;
+    if (length < limit) {
+      if (kind === "line") this._lineArmed = true;
+      else this._treeArmed = true;
+      return;
+    }
+    const armed = kind === "line" ? this._lineArmed : this._treeArmed;
+    if (!armed) return;
+    if (kind === "line") this._lineArmed = false;
+    else this._treeArmed = false;
+    const notice = {
+      kind,
+      length,
+      limit,
+      paths: this._noticePaths.map((p) => p.slice()),
+    };
+    this._inLimit = true;
+    try {
+      const hooks = this._limitHooks.slice();
+      for (let i = 0; i < hooks.length; i++) hooks[i](notice);
+    } finally {
+      this._inLimit = false;
+      const now = kind === "line" ? this._openLineLen : this._treeLen;
+      const lim = kind === "line" ? this._lineLimit : this._treeLimit;
+      if (now < lim) {
+        if (kind === "line") this._lineArmed = true;
+        else this._treeArmed = true;
+      }
+    }
+  }
+
+  /** @param {string} chunk */
+  _observeOpenLine(chunk) {
+    let i = 0;
+    while (i < chunk.length) {
+      const n = chunk.indexOf("\n", i);
+      const r = chunk.indexOf("\r", i);
+      let cut = -1;
+      if (n >= 0 && r >= 0) cut = Math.min(n, r);
+      else cut = n >= 0 ? n : r;
+      const end = cut < 0 ? chunk.length : cut;
+      this._absorbOpenPiece(chunk.slice(i, end));
+      if (cut < 0) return;
+      this._openStarted = false;
+      this._openStructural = false;
+      this._openValue = false;
+      this._openLineLen = 0;
+      this._lineArmed = true;
+      i = cut + 1;
+      if (chunk[cut] === "\r" && chunk[i] === "\n") i++;
+    }
+  }
+
+  /** @param {string} piece */
+  _absorbOpenPiece(piece) {
+    if (!piece) return;
+    let i = 0;
+    if (!this._openStarted) {
+      this._openStarted = true;
+      const head = piece[0];
+      this._openStructural = "><=!&@?#-".includes(head);
+      if (this._openStructural) return;
+    } else if (this._openStructural) {
+      return;
+    }
+    if (!this._openValue) {
+      const colon = piece.indexOf(":", i);
+      if (colon < 0) return;
+      this._openValue = true;
+      i = colon + 1;
+    }
+    const add = piece.length - i;
+    if (add <= 0) return;
+    this._openLineLen += add;
+    this._noteLimit("line");
+  }
+
+  /** @param {string} line */
+  _accountTreeLine(line) {
+    if (!line || line === ".") return;
+    const head = line[0];
+    const structural = "><=!&@?#-".includes(head);
+    const colon = line.indexOf(":");
+    const size =
+      !structural && colon >= 0
+        ? line.slice(0, colon).length + line.length - colon - 1
+        : line.length;
+    this._treeLen += size;
+    if (this._live) {
+      this._noticePaths = this._live.cursorInfos().map((info) => info.path.slice());
+    }
+    this._noteLimit("tree");
+  }
+
+  _noteBudget() {
+    if (this._inBudget || this._budgetLimit <= 0 || this._budgetHooks.length === 0) return;
+    const stats = this.bufferStats();
+    if (stats.length < this._budgetLimit) {
+      this._budgetArmed = true;
+      return;
+    }
+    if (!this._budgetArmed) return;
+    this._budgetArmed = false;
+    this._inBudget = true;
+    try {
+      const hooks = this._budgetHooks.slice();
+      for (let i = 0; i < hooks.length; i++) hooks[i](stats);
+    } finally {
+      this._inBudget = false;
+      if (this.bufferStats().length < this._budgetLimit) this._budgetArmed = true;
+    }
+  }
+
+  /**
    * Discard committed wire `buffer[0 .. committedAt)` while keeping the live
    * Commit tree and any uncommitted tail. Does **not** re-parse.
    *
@@ -410,7 +645,7 @@ export class DotCheckpointEngine {
 
     const cut = this._committedAt | 0;
     if (cut <= 0) {
-      return { discardedBytes: 0, length: this._buffer.length };
+      return this._afterCompact({ discardedBytes: 0, length: this._buffer.length });
     }
     if (cut > this._buffer.length) {
       // Defensive: treat as full compact of available wire.
@@ -420,7 +655,7 @@ export class DotCheckpointEngine {
       this._segmentStart = 0;
       this._scanAt = 0;
       this._phaseLines = [];
-      return { discardedBytes, length: 0 };
+      return this._afterCompact({ discardedBytes, length: 0 });
     }
 
     this._buffer = this._buffer.slice(cut);
@@ -428,7 +663,17 @@ export class DotCheckpointEngine {
     this._segmentStart = Math.max(0, this._segmentStart - cut);
     this._scanAt = Math.max(0, this._scanAt - cut);
     // Live tree + committedSnapshot / _commitFromLive unchanged.
-    return { discardedBytes: cut, length: this._buffer.length };
+    return this._afterCompact({ discardedBytes: cut, length: this._buffer.length });
+  }
+
+  /**
+   * A compact that happens outside the hook must re-arm the watermark when the
+   * buffer is back under the limit. Inside the hook `_noteBudget` no-ops.
+   * @param {{ discardedBytes: number, length: number }} result
+   */
+  _afterCompact(result) {
+    this._noteBudget();
+    return result;
   }
 
   /** Whether mid-stream `.` phase scanning is on (default true). */
@@ -549,8 +794,11 @@ export class DotCheckpointEngine {
     }
     if (!chunk) return;
     this._buffer += chunk;
+    this._observeOpenLine(chunk);
     this._resolveAsyncDrainEarly();
     if (this._streamProcessing) this._scanDots(false);
+    this._noteBudget();
+    if (this._events && !this._retainEvents && this._events.length) this._events.length = 0;
   }
 
   /**
@@ -569,7 +817,11 @@ export class DotCheckpointEngine {
     }
     if (!chunk) return Promise.resolve();
     this._buffer += chunk;
-    if (!this._streamProcessing) return Promise.resolve();
+    this._observeOpenLine(chunk);
+    if (!this._streamProcessing) {
+      this._noteBudget();
+      return Promise.resolve();
+    }
     return this._scheduleAsyncDrain();
   }
 
@@ -615,6 +867,7 @@ export class DotCheckpointEngine {
       this._segmentStart = this._buffer.length;
       this._scanAt = this._buffer.length;
       this._phaseLines = [];
+      this._noteBudget();
       return;
     }
 
@@ -626,6 +879,7 @@ export class DotCheckpointEngine {
       this._latestSnapshot = this._parseOwned(this._buffer);
       this._storeCommit(this._buffer.length, this._latestSnapshot, false);
     }
+    this._noteBudget();
   }
 
   /** @returns {Promise<void>} */
@@ -649,6 +903,7 @@ export class DotCheckpointEngine {
           if (!this._closed && this._streamProcessing) {
             this._scanDots(false);
           }
+          this._noteBudget();
           resolve();
         } catch (e) {
           reject(e instanceof Error ? e : new Error(String(e)));
@@ -1098,6 +1353,117 @@ export class DotCheckpointEngine {
     return this._committedSnapshot;
   }
 
+  /** @param {string[]} path */
+  retainEvents() {
+    this._retainEvents = true;
+    if (!this._events) this._events = [];
+    return this;
+  }
+
+  events() {
+    return this._events ? this._events.slice() : [];
+  }
+
+  /** @param {string} line */
+  _noteEvent(line) {
+    const colon = line.indexOf(":");
+    if (
+      colon > 0 &&
+      !line.startsWith(">") &&
+      !line.startsWith("<") &&
+      !line.startsWith("!") &&
+      !line.startsWith("@") &&
+      !line.startsWith("=") &&
+      !line.startsWith("&")
+    ) {
+      this._events.push(line);
+    }
+  }
+
+  watch(path) {
+    if (!Array.isArray(path)) return this;
+    if (!this._watches) this._watches = [];
+    if (!this._watchStack) this._watchStack = [];
+    this._watches.push(path.slice());
+    return this;
+  }
+
+  /** @param {string[]} path @param {string[]} sub */
+  _watchPrefix(path, sub) {
+    if (path.length > sub.length) return false;
+    for (let i = 0; i < path.length; i++) if (path[i] !== sub[i]) return false;
+    return true;
+  }
+
+  /** @param {string[]} path */
+  _watchKeeps(path) {
+    return this._watches.some((sub) => this._watchPrefix(path, sub) || this._watchPrefix(sub, path));
+  }
+
+  /** @param {string} line */
+  _watchEnter(line) {
+    if (line === ">" || line === "-") return null;
+    if (line.startsWith(">") && line.endsWith("-") && line.length > 2) {
+      return this._watchStack.concat(line.slice(1, -1));
+    }
+    if (line.startsWith(">") && line.length > 1) return this._watchStack.concat(line.slice(1));
+    return null;
+  }
+
+  /** @param {string} line */
+  _watchMove(line) {
+    if (line === ">" || line === "-") return;
+    else if (line.startsWith(">") && line.endsWith("-") && line.length > 2) this._watchStack.push(line.slice(1, -1));
+    else if (line.startsWith(">") && line.length > 1) this._watchStack.push(line.slice(1));
+    else if (line === "<" || (line.startsWith("<") && line.length > 1)) this._watchStack.pop();
+  }
+
+  /** @param {string} line */
+  _bumpWatchOmit(line) {
+    if (line === ".") {
+      this._watchOmit = 0;
+      return;
+    }
+    if (line === ">" || line === "-" || (line.startsWith(">") && line.length > 1)) this._watchOmit += 1;
+    else if (line === "<" || (line.startsWith("<") && line.length > 1)) {
+      this._watchOmit = Math.max(0, this._watchOmit - 1);
+    }
+  }
+
+  /** @param {string[]} lines */
+  _visibleLines(lines) {
+    if (!this._watches || !this._watches.length) return lines;
+    const out = [];
+    for (const line of lines) {
+      if (this._watchOmit > 0) {
+        this._bumpWatchOmit(line);
+        continue;
+      }
+      const enter = this._watchEnter(line);
+      if (enter && enter[enter.length - 1] !== "" && !this._watchKeeps(enter)) {
+        this._watchOmit = 1;
+        continue;
+      }
+      const colon = line.indexOf(":");
+      if (
+        colon > 0 &&
+        !line.startsWith(">") &&
+        !line.startsWith("<") &&
+        !line.startsWith("!") &&
+        !line.startsWith("@") &&
+        !line.startsWith("=") &&
+        !line.startsWith("&")
+      ) {
+        if (!this._watchKeeps(this._watchStack.concat(line.slice(0, colon)))) continue;
+        out.push(line);
+        continue;
+      }
+      out.push(line);
+      this._watchMove(line);
+    }
+    return out;
+  }
+
   /** @param {string[]} lines */
   _feedLiveLines(lines) {
     if (!this._live) {
@@ -1111,7 +1477,18 @@ export class DotCheckpointEngine {
     // between feed and store (false + undefined would look like "no commit").
     this._committedSnapshot = undefined;
     this._commitFromLive = true;
-    this._live.feedLines(lines);
+    const visible = this._watches && this._watches.length ? this._visibleLines(lines) : lines;
+    this._live.feedLines(visible);
+    for (let i = 0; i < visible.length; i++) this._accountTreeLine(visible[i]);
+    if (this._retainEvents) {
+      for (let i = 0; i < visible.length; i++) this._noteEvent(visible[i]);
+    }
+  }
+
+  /** Live tree object, without a clone. Seat graft uses this as a pointer. */
+  liveValue() {
+    if (!this._live) return undefined;
+    return this._live.value();
   }
 
   /**

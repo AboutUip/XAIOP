@@ -9,6 +9,7 @@ type Handlers struct {
 	OnAck          func(body any, frame *Frame)
 	OnSnapshot     func(body any, frame *Frame)
 	OnSeq          func(body any, frame *Frame)
+	OnSlice        func(body any, frame *Frame)
 }
 
 func (h *Handlers) report(err *ControlError) {
@@ -163,6 +164,30 @@ func DispatchControlFrame(frame *Frame, h *Handlers) {
 		if h.OnSeq != nil {
 			h.OnSeq(m, frame)
 		}
+	case NameSlice:
+		if frame.Version != 1 {
+			h.report(&ControlError{
+				Message: "unsupported slice version",
+				Code:    "CONTROL_UNKNOWN_CAPABILITY",
+				Header:  frame.Header,
+				Frame:   frame,
+			})
+			return
+		}
+		body, err := ParseControlBodyJSON(frame)
+		if err != nil {
+			h.report(asControlErr(err, frame))
+			return
+		}
+		m, _ := body.(map[string]any)
+		if m == nil {
+			m = map[string]any{}
+		}
+		if h.OnSlice != nil {
+			h.OnSlice(m, frame)
+			return
+		}
+		h.report(unknownCap(frame))
 	default:
 		h.report(unknownCap(frame))
 	}
@@ -203,6 +228,25 @@ func (c *ControlIngest) Push(text string) string {
 	res := c.demux.Push(text, false)
 	c.emit(res)
 	return res.WireText
+}
+
+// PushInterleaved dispatches each frame where it appears and passes document bytes between frames to onWire.
+func (c *ControlIngest) PushInterleaved(text string, onWire func(string)) {
+	res := c.demux.Push(text, false)
+	h := c.handlers
+	if h == nil {
+		h = &Handlers{}
+	}
+	for _, err := range res.Errors {
+		h.report(err)
+	}
+	for _, step := range res.Steps {
+		if step.Frame != nil {
+			DispatchControlFrame(step.Frame, h)
+		} else if step.Text != "" && onWire != nil {
+			onWire(step.Text)
+		}
+	}
 }
 
 // Flush completes pending control bodies and returns remaining wire.

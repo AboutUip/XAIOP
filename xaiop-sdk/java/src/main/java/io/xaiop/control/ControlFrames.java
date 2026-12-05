@@ -24,6 +24,7 @@ public final class ControlFrames {
     public static final String ACK = "ack";
     public static final String SNAPSHOT = "snapshot";
     public static final String SEQ = "seq";
+    public static final String SLICE = "slice";
 
     private CONTROL_NAME() {}
   }
@@ -36,6 +37,7 @@ public final class ControlFrames {
     public static final String ACK_V1 = "xaiop/ack/v1";
     public static final String SNAPSHOT_V1 = "xaiop/snapshot/v1";
     public static final String SEQ_V1 = "xaiop/seq/v1";
+    public static final String SLICE_V1 = "xaiop/slice/v1";
 
     private CONTROL_CAPABILITY() {}
   }
@@ -139,6 +141,10 @@ public final class ControlFrames {
     Map<String, Object> payload = new LinkedHashMap<>();
     payload.put("seq", n);
     return encodeControlFrame(CONTROL_NS, CONTROL_NAME.SEQ, 1, payload);
+  }
+
+  public static String encodeSliceFrame(Object body) {
+    return encodeControlFrame(CONTROL_NS, CONTROL_NAME.SLICE, 1, body);
   }
 
   /**

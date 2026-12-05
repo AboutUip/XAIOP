@@ -5,4 +5,4 @@ package xaiop
 const ProtocolVersion = "0.7.0"
 
 // SDKVersion is the Go module product version.
-const SDKVersion = "0.17.0"
+const SDKVersion = "0.18.0"

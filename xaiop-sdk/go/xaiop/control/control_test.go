@@ -52,6 +52,34 @@ func TestDemuxSeq(t *testing.T) {
 	}
 }
 
+func TestChildLaneReplayIsSliceStamped(t *testing.T) {
+	log := control.NewResumeWireLog()
+	if err := log.Record(control.ResumeEntry{Seq: 1, Wire: ">\na:1\n.\n"}); err != nil {
+		t.Fatal(err)
+	}
+	child := control.ResumeEntry{
+		Seq: 1, Wire: ">\nk:1\n.\n", SessionID: "sess", Path: []string{"a"}, ID: "a",
+	}
+	if err := log.Record(child); err != nil {
+		t.Fatal(err)
+	}
+	if log.HighestSeq() != 1 {
+		t.Fatalf("spine highest %d", log.HighestSeq())
+	}
+	spine, err := log.WiresAfter(0)
+	if err != nil || !strings.Contains(spine, "#!xaiop/seq/v1") {
+		t.Fatal(err, spine)
+	}
+	sliced, err := log.WiresAfterIdentity(0, child)
+	if err != nil || !strings.Contains(sliced, "#!xaiop/slice/v1") || strings.Contains(sliced, "#!xaiop/seq/v1") {
+		t.Fatal(err, sliced)
+	}
+	spineAgain, err := log.WiresAfterIdentity(0, control.ResumeEntry{SessionID: "sess"})
+	if err != nil || !strings.Contains(spineAgain, "#!xaiop/seq/v1") || !strings.Contains(spineAgain, "a:1") || strings.Contains(spineAgain, "k:1") {
+		t.Fatal(err, spineAgain)
+	}
+}
+
 func TestResumeWireLog(t *testing.T) {
 	log := control.NewResumeWireLog()
 	if err := log.Record(control.ResumeEntry{Seq: 1, Wire: "a:1\n.\n"}); err != nil {

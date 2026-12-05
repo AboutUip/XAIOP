@@ -53,6 +53,7 @@
 | Line intercept / Annotation Span | ✅ | ✅ | `AnnotationSpan.KEEP` |
 | Control Root / ResumeWireLog | ✅ | ✅ | `xaiop.control` |
 | Phase encode / `symbolKeys` | ✅ | ✅ | |
+| 席位（`XaiopSession`，`xaiop/slice/v1`） | ✅ | ✅ | 无。状态、reason、logSeq、join 闩和错误码字符串与 Node 相同 |
 | `XaiopWs` listen / connect | ✅ | ✅ | 可选 `websockets` |
 | Browser 入口 | ✅ | ❌ | 不在范围 |
 

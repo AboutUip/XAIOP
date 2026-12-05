@@ -15,6 +15,14 @@ from .parse import LiveParser, parse_sync
 from .schedule import schedule_immediate
 
 
+def _budget_limit_of(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    if value <= 0:
+        return 0
+    return int(value)
+
+
 class DotCheckpointEngine:
     def __init__(self, hooks: dict[str, Any]) -> None:
         self._hooks = hooks
@@ -32,6 +40,11 @@ class DotCheckpointEngine:
         self._commit_from_live = False
         self._closed = False
         self._live: LiveParser | None = None
+        self._watches: list[list[Any]] | None = None
+        self._watch_stack: list[str] | None = None
+        self._watch_omit = 0
+        self._retain_events = False
+        self._events: list[str] | None = None
         self._phase_lines: list[str] = []
         self._async_drain_scheduled = False
         self._async_drain_promise: threading.Event | None = None
@@ -68,6 +81,30 @@ class DotCheckpointEngine:
         self._pending_seqs: list[int] = []
         self._log_seq_queue: list[int] = []
         self._pending_log_seqs: list[int] = []
+        self._budget_limit = _budget_limit_of(hooks.get("budget"))
+        self._budget_hooks: list[Callable[..., Any]] = []
+        self._budget_armed = True
+        self._in_budget = False
+        raw_budget = hooks.get("onBudget", hooks.get("on_budget"))
+        if raw_budget:
+            init = raw_budget if isinstance(raw_budget, list) else [raw_budget]
+            self._budget_hooks = [fn for fn in init if callable(fn)]
+        self._open_line_len = 0
+        self._open_started = False
+        self._open_structural = False
+        self._open_value = False
+        self._tree_len = 0
+        self._line_limit = _budget_limit_of(hooks.get("lineLimit", hooks.get("line_limit")))
+        self._tree_limit = _budget_limit_of(hooks.get("treeLimit", hooks.get("tree_limit")))
+        self._limit_hooks: list[Callable[..., Any]] = []
+        self._line_armed = True
+        self._tree_armed = True
+        self._in_limit = False
+        self._notice_paths: list[list[Any]] = []
+        raw_limit = hooks.get("onLimit", hooks.get("on_limit"))
+        if raw_limit:
+            init = raw_limit if isinstance(raw_limit, list) else [raw_limit]
+            self._limit_hooks = [fn for fn in init if callable(fn)]
 
     @property
     def buffer(self) -> str:
@@ -151,6 +188,167 @@ class DotCheckpointEngine:
             "openPhase": self._segment_start < length,
         }
 
+    def budget(self, limit: int) -> DotCheckpointEngine:
+        self._budget_limit = _budget_limit_of(limit)
+        self._note_budget()
+        return self
+
+    def on_budget(self, fn: Callable[..., Any]) -> DotCheckpointEngine:
+        if not callable(fn):
+            raise TypeError("on_budget requires a function")
+        self._budget_hooks.append(fn)
+        self._note_budget()
+        return self
+
+    def clear_budget(self) -> DotCheckpointEngine:
+        self._budget_limit = 0
+        self._budget_hooks = []
+        self._budget_armed = True
+        return self
+
+    def line_limit(self, limit: int) -> DotCheckpointEngine:
+        self._line_limit = _budget_limit_of(limit)
+        self._note_limit("line")
+        return self
+
+    def tree_limit(self, limit: int) -> DotCheckpointEngine:
+        self._tree_limit = _budget_limit_of(limit)
+        self._note_limit("tree")
+        return self
+
+    def on_limit(self, fn: Callable[..., Any]) -> DotCheckpointEngine:
+        if not callable(fn):
+            raise TypeError("on_limit requires a function")
+        self._limit_hooks.append(fn)
+        self._note_limit("line")
+        self._note_limit("tree")
+        return self
+
+    def clear_limit(self) -> DotCheckpointEngine:
+        self._line_limit = 0
+        self._tree_limit = 0
+        self._limit_hooks = []
+        self._line_armed = True
+        self._tree_armed = True
+        return self
+
+    def _note_limit(self, kind: str) -> None:
+        if self._in_limit:
+            return
+        limit = self._line_limit if kind == "line" else self._tree_limit
+        length = self._open_line_len if kind == "line" else self._tree_len
+        if limit <= 0 or not self._limit_hooks:
+            return
+        if length < limit:
+            if kind == "line":
+                self._line_armed = True
+            else:
+                self._tree_armed = True
+            return
+        armed = self._line_armed if kind == "line" else self._tree_armed
+        if not armed:
+            return
+        if kind == "line":
+            self._line_armed = False
+        else:
+            self._tree_armed = False
+        notice = {
+            "kind": kind,
+            "length": length,
+            "limit": limit,
+            "paths": [list(p) for p in self._notice_paths],
+        }
+        self._in_limit = True
+        try:
+            hooks = list(self._limit_hooks)
+            for fn in hooks:
+                fn(notice)
+        finally:
+            self._in_limit = False
+            now = self._open_line_len if kind == "line" else self._tree_len
+            lim = self._line_limit if kind == "line" else self._tree_limit
+            if now < lim:
+                if kind == "line":
+                    self._line_armed = True
+                else:
+                    self._tree_armed = True
+
+    def _observe_open_line(self, chunk: str) -> None:
+        i = 0
+        while i < len(chunk):
+            n = chunk.find("\n", i)
+            r = chunk.find("\r", i)
+            cut = n if r < 0 else r if n < 0 else min(n, r)
+            end = len(chunk) if cut < 0 else cut
+            self._absorb_open_piece(chunk[i:end])
+            if cut < 0:
+                return
+            self._open_started = False
+            self._open_structural = False
+            self._open_value = False
+            self._open_line_len = 0
+            self._line_armed = True
+            i = cut + 1
+            if chunk[cut] == "\r" and i < len(chunk) and chunk[i] == "\n":
+                i += 1
+
+    def _absorb_open_piece(self, piece: str) -> None:
+        if not piece:
+            return
+        i = 0
+        if not self._open_started:
+            self._open_started = True
+            self._open_structural = piece[0] in "><=!&@?#-"
+            if self._open_structural:
+                return
+        elif self._open_structural:
+            return
+        if not self._open_value:
+            colon = piece.find(":", i)
+            if colon < 0:
+                return
+            self._open_value = True
+            i = colon + 1
+        add = len(piece) - i
+        if add <= 0:
+            return
+        self._open_line_len += add
+        self._note_limit("line")
+
+    def _account_tree_line(self, line: str) -> None:
+        if not line or line == ".":
+            return
+        structural = line[0] in "><=!&@?#-"
+        colon = line.find(":")
+        if not structural and colon >= 0:
+            size = len(line[:colon]) + len(line) - colon - 1
+        else:
+            size = len(line)
+        self._tree_len += size
+        if self._live is not None:
+            self._notice_paths = [list(info["path"]) for info in self._live.cursor_infos()]
+        self._note_limit("tree")
+
+    def _note_budget(self) -> None:
+        if self._in_budget or self._budget_limit <= 0 or not self._budget_hooks:
+            return
+        stats = self.buffer_stats()
+        if stats["length"] < self._budget_limit:
+            self._budget_armed = True
+            return
+        if not self._budget_armed:
+            return
+        self._budget_armed = False
+        self._in_budget = True
+        try:
+            hooks = list(self._budget_hooks)
+            for fn in hooks:
+                fn(stats)
+        finally:
+            self._in_budget = False
+            if self.buffer_stats()["length"] < self._budget_limit:
+                self._budget_armed = True
+
     def compact_committed(self, *, drop_history: bool = False) -> dict[str, int]:
         if self._closed:
             raise RuntimeError("compact_committed: checkpoint engine is closed")
@@ -174,7 +372,7 @@ class DotCheckpointEngine:
                 self._history.clear()
         cut = self._committed_at
         if cut <= 0:
-            return {"discardedBytes": 0, "length": len(self._buffer)}
+            return self._after_compact({"discardedBytes": 0, "length": len(self._buffer)})
         if cut > len(self._buffer):
             discarded = len(self._buffer)
             self._buffer = ""
@@ -182,13 +380,16 @@ class DotCheckpointEngine:
             self._segment_start = 0
             self._scan_at = 0
             self._phase_lines = []
-            return {"discardedBytes": discarded, "length": 0}
+            return self._after_compact({"discardedBytes": discarded, "length": 0})
         self._buffer = self._buffer[cut:]
         self._committed_at = 0
         self._segment_start = max(0, self._segment_start - cut)
         self._scan_at = max(0, self._scan_at - cut)
-        self._phase_lines = []
-        return {"discardedBytes": cut, "length": len(self._buffer)}
+        return self._after_compact({"discardedBytes": cut, "length": len(self._buffer)})
+
+    def _after_compact(self, result: dict[str, int]) -> dict[str, int]:
+        self._note_budget()
+        return result
 
     def history_info(self) -> dict[str, Any]:
         if self._history:
@@ -219,9 +420,13 @@ class DotCheckpointEngine:
         if not chunk:
             return
         self._buffer += chunk
+        self._observe_open_line(chunk)
         self._resolve_async_drain_early()
         if self._stream_processing:
             self._scan_dots(False)
+        self._note_budget()
+        if self._events and not self._retain_events:
+            self._events.clear()
 
     def push_async(self, chunk: str) -> threading.Event:
         if self._closed:
@@ -233,7 +438,9 @@ class DotCheckpointEngine:
             done.set()
             return done
         self._buffer += chunk
+        self._observe_open_line(chunk)
         if not self._stream_processing:
+            self._note_budget()
             done.set()
             return done
         return self._schedule_async_drain(done)
@@ -275,6 +482,7 @@ class DotCheckpointEngine:
             self._segment_start = len(self._buffer)
             self._scan_at = len(self._buffer)
             self._phase_lines = []
+            self._note_budget()
             return
         self._scan_dots(True)
         self._flush_tail()
@@ -283,6 +491,7 @@ class DotCheckpointEngine:
         else:
             self._latest_snapshot = self._parse_owned(self._buffer)
             self._store_commit(len(self._buffer), self._latest_snapshot, False)
+        self._note_budget()
 
     def _schedule_async_drain(self, done: threading.Event) -> threading.Event:
         if self._async_drain_promise:
@@ -308,6 +517,7 @@ class DotCheckpointEngine:
             try:
                 if not self._closed and self._stream_processing:
                     self._scan_dots(False)
+                self._note_budget()
             finally:
                 evt.set()
                 done.set()
@@ -781,12 +991,106 @@ class DotCheckpointEngine:
             return None
         return self._committed_snapshot
 
+    def retain_events(self) -> DotCheckpointEngine:
+        self._retain_events = True
+        if self._events is None:
+            self._events = []
+        return self
+
+    def events(self) -> list[str]:
+        return list(self._events or [])
+
+    def _note_event(self, line: str) -> None:
+        colon = line.find(":")
+        if colon > 0 and not line.startswith((">", "<", "!", "@", "=", "&")):
+            self._events.append(line)
+
+    def watch(self, path: list[Any]) -> DotCheckpointEngine:
+        if not isinstance(path, list):
+            return self
+        if self._watches is None:
+            self._watches = []
+        if self._watch_stack is None:
+            self._watch_stack = []
+        self._watches.append(list(path))
+        return self
+
+    def _watch_prefix(self, path: list[Any], sub: list[Any]) -> bool:
+        if len(path) > len(sub):
+            return False
+        return all(path[i] == sub[i] for i in range(len(path)))
+
+    def _watch_keeps(self, path: list[Any]) -> bool:
+        return any(self._watch_prefix(path, sub) or self._watch_prefix(sub, path) for sub in self._watches or [])
+
+    def _watch_enter(self, line: str) -> list[str] | None:
+        if line in (">", "-"):
+            return None
+        if line.startswith(">") and line.endswith("-") and len(line) > 2:
+            return self._watch_stack + [line[1:-1]]
+        if line.startswith(">") and len(line) > 1:
+            return self._watch_stack + [line[1:]]
+        return None
+
+    def _watch_move(self, line: str) -> None:
+        if line in (">", "-"):
+            return
+        elif line.startswith(">") and line.endswith("-") and len(line) > 2:
+            self._watch_stack.append(line[1:-1])
+        elif line.startswith(">") and len(line) > 1:
+            self._watch_stack.append(line[1:])
+        elif line == "<" or (line.startswith("<") and len(line) > 1):
+            if self._watch_stack:
+                self._watch_stack.pop()
+
+    def _bump_watch_omit(self, line: str) -> None:
+        if line == ".":
+            self._watch_omit = 0
+            return
+        if line in (">", "-") or (line.startswith(">") and len(line) > 1):
+            self._watch_omit += 1
+        elif line == "<" or (line.startswith("<") and len(line) > 1):
+            self._watch_omit = max(0, self._watch_omit - 1)
+
+    def _visible_lines(self, lines: list[str]) -> list[str]:
+        if not self._watches:
+            return lines
+        out: list[str] = []
+        for line in lines:
+            if self._watch_omit > 0:
+                self._bump_watch_omit(line)
+                continue
+            enter = self._watch_enter(line)
+            if enter is not None and enter[-1] != "" and not self._watch_keeps(enter):
+                self._watch_omit = 1
+                continue
+            colon = line.find(":")
+            if colon > 0 and not line.startswith((">", "<", "!", "@", "=", "&")):
+                if not self._watch_keeps(self._watch_stack + [line[:colon]]):
+                    continue
+                out.append(line)
+                continue
+            out.append(line)
+            self._watch_move(line)
+        return out
+
     def _feed_live_lines(self, lines: list[str]) -> None:
         if not self._live:
             self._live = LiveParser(self._live_opts())
         self._committed_snapshot = None
         self._commit_from_live = True
-        self._live.feed_lines(lines)
+        visible = self._visible_lines(lines) if self._watches else lines
+        self._live.feed_lines(visible)
+        for line in visible:
+            self._account_tree_line(line)
+        if self._retain_events:
+            for line in visible:
+                self._note_event(line)
+
+    def live_value(self) -> Any:
+        if self._live is None:
+            return None
+        return self._live.value()
 
     def _build_diff(self, raw: str) -> tuple[Any, Any, bool]:
         if not self._emit_diff:

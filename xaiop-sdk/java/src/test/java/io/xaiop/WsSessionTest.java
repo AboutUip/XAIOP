@@ -214,6 +214,30 @@ class WsSessionTest {
   }
 
   @Test
+  void decideSeesSplitMessages() throws Exception {
+    XaiopWsHub hub =
+        XaiopWs.listen(new XaiopWsHub.ListenOptions().port(0).host("127.0.0.1"))
+            .get(10, TimeUnit.SECONDS);
+    try {
+      CompletableFuture<XaiopWsConnection> serverReady = new CompletableFuture<>();
+      hub.onConnection(serverReady::complete);
+      XaiopWs.ConnectOptions opts = new XaiopWs.ConnectOptions().mergeChunkWindow(false);
+      opts.decide =
+          List.of(
+              ctx ->
+                  "text".equals(ctx.get("when")) && "hel".equals(ctx.get("text")) ? "HEL" : null);
+      XaiopWsConnection client = XaiopWs.connect(hub.url(), opts).get(10, TimeUnit.SECONDS);
+      XaiopWsConnection server = serverReady.get(10, TimeUnit.SECONDS);
+      assertTrue(server.pushWire(">\nk:hel"));
+      assertTrue(server.pushWire("lo\n.\n"));
+      server.end().get(5, TimeUnit.SECONDS);
+      assertEquals(Map.of("k", "HELlo"), client.done().get(10, TimeUnit.SECONDS));
+    } finally {
+      hub.close().get(10, TimeUnit.SECONDS);
+    }
+  }
+
+  @Test
   void clientAbortClosesPeer() throws Exception {
     XaiopWsHub hub =
         XaiopWs.listen(new XaiopWsHub.ListenOptions().port(0).host("127.0.0.1"))

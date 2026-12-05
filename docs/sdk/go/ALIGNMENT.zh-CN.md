@@ -50,6 +50,7 @@
 | 控制根（`#!`） | ✅ | ✅ | `xaiop/control` |
 | Phase encode | ✅ | ✅ | `PhaseEncodeJSON` / KeyValue |
 | `symbolKeys` | ✅ | ✅ | U+001F 编码 + 解析解码 |
+| 席位（`xaiop/seat`，`xaiop/slice/v1`） | ✅ | ✅ | 无。状态、reason、logSeq、join 闩和错误码字符串与 Node 相同 |
 | `XaiopWs` listen / connect | ✅ | ✅ | 标准库 RFC6455 子集 · `xaiop/ws` |
 | Browser 入口 | ✅ | ❌ | 范围外 |
 

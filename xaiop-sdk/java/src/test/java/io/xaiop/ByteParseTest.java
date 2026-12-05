@@ -101,7 +101,7 @@ class ByteParseTest {
       List<String> modes = (List<String>) entry.get("modes");
       List<Map<String, Object>> steps = (List<Map<String, Object>>) entry.get("steps");
       for (String mode : modes) {
-        XaiopByteParser parser = new XaiopByteParser(mode, symbolKeys, demux, recover);
+        XaiopByteParser parser = new XaiopByteParser(mode, symbolKeys, demux, recover).retainEvents();
         for (Map<String, Object> step : steps) {
           int start = parser.events().size();
           XaiopByteError error = null;
@@ -164,8 +164,8 @@ class ByteParseTest {
         byte[] raw = HexFormat.of().parseHex(hexAll(steps));
         boolean finish = Boolean.TRUE.equals(steps.get(steps.size() - 1).get("finish"));
         for (String mode : modes) {
-          XaiopByteParser whole = new XaiopByteParser(mode, symbolKeys, demux, recover);
-          XaiopByteParser split = new XaiopByteParser(mode, symbolKeys, demux, recover);
+          XaiopByteParser whole = new XaiopByteParser(mode, symbolKeys, demux, recover).retainEvents();
+          XaiopByteParser split = new XaiopByteParser(mode, symbolKeys, demux, recover).retainEvents();
           for (Map<String, Object> step : steps) {
             for (String hex : (List<String>) step.get("chunksHex")) {
               whole.push(HexFormat.of().parseHex(hex));
@@ -333,7 +333,7 @@ class ByteParseTest {
     assertEquals("no-tree", noTree.code);
 
     String wire = ">\nk:ab\\q\nm:2\n";
-    XaiopByteParser direct = new XaiopByteParser("addressable", false, false, "structure");
+    XaiopByteParser direct = new XaiopByteParser("addressable", false, false, "structure").retainEvents();
     direct.push(wire);
     direct.finish();
     List<String> seen = new ArrayList<>();

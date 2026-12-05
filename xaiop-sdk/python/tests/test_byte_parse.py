@@ -46,6 +46,7 @@ def options(entry, mode):
         "symbol_keys": entry.get("symbolKeys") is True,
         "demux_control": entry.get("demuxControl") is True,
         "recover": entry.get("recover") or "off",
+        "retain_events": True,
     }
 
 
@@ -266,7 +267,7 @@ def test_acceptance_locks_recovery_trees_and_sink_edges():
     assert no_tree.value.code == "no-tree"
 
     wire = ">\nk:ab\\q\nm:2\n"
-    direct = XaiopByteParser(mode="addressable", recover="structure")
+    direct = XaiopByteParser(mode="addressable", recover="structure", retain_events=True)
     direct.push(wire)
     direct.finish()
     seen = []

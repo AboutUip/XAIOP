@@ -143,7 +143,7 @@ eng.compactCommitted({ dropHistory: true });
 
 **Surfaces:** same methods on `XaiopStream` and WS client connections (delegate to the engine). **Out of scope:** `ResumeWireLog` / Control Root session log — compacting the receive buffer **MUST NOT** imply truncating the resume log.
 
-**Not yet:** `autoCompact` watermarks (deferred).
+**Watermark:** `budget(n)` plus `onBudget(fn)` notifies once when `bufferStats().length` crosses `n`. The hook receives that `bufferStats()` object. Its return value is ignored. Call `compactCommitted()` inside the hook when you want the committed prefix dropped. With no positive limit, or with no hook, ingest matches a session that has no watermark. Stream and WebSocket forward `budget` / `onBudget`.
 
 Tests: `test/checkpoint.buffer-compact.test.js`.
 

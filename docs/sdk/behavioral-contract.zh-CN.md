@@ -13,6 +13,7 @@
 | Python 官方移植 | `xaiop` **0.17.0** 已上 PyPI — 已对齐（[python/ALIGNMENT.zh-CN.md](python/ALIGNMENT.zh-CN.md)） |
 | Go 官方移植 | `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.17.0**（标签 [v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0)）— 已对齐（[go/ALIGNMENT.zh-CN.md](go/ALIGNMENT.zh-CN.md) · [安装](go/README.zh-CN.md#安装)） |
 | 协议线文 | **0.7.0** Frozen |
+| 工作树 | SDK **0.18.0**。登记处仍是 **0.17.0**。座席：[nodejs/notes/seats.zh-CN.md](nodejs/notes/seats.zh-CN.md) |
 
 **隔离：** 协议 = **游标 IR** 线格式 · 实践 = 写者与传输 · 本文 = **第三方要对齐官方水平时必须匹配的行为** — [../SEPARATION.zh-CN.md](../SEPARATION.zh-CN.md)。  
 **立场：** 协议 IR ≠ 产品营销面 — [../overview/introduction.zh-CN.md](../overview/introduction.zh-CN.md)。  
@@ -74,7 +75,7 @@
 | 空源 | `{}` |
 | 空行 | 语法错误（含 `feedLine("")`）。encode 线文以 `\n` 结尾；`parseSync` / `feedText` 丢掉末尾空段。不要把 encode 结果 `split("\n")` 再 `feedLine` |
 | 行首 BOM（`U+FEFF`） | 剥离 |
-| 字节扫描 | 消费端 `XaiopByteParser`。结构在换行提交；冒号后的正文可在换行前交付。`recover` 默认关时，`addressable` 终树与本语言 `parseSync` 一致。`structure` 丢行或配平子树，`guess` 按错误改写该行，这两种终树不必等于严格 `parseSync`。`walk` 没有树。不改变 `parseSync`、checkpoint、相位 Diff。Sink 的 `onCancel` / `onRecover` 只通知被作废的路径；`onEvent` 原样转发事件 |
+| 字节扫描 | 消费端 `XaiopByteParser`。结构在换行提交；冒号后的正文可在换行前交付。`recover` 默认关时，`addressable` 终树与本语言 `parseSync` 一致。`structure` 丢行或配平子树，`guess` 按错误改写该行，这两种终树不必等于严格 `parseSync`。`walk` 没有树。不改变 `parseSync`、checkpoint、相位 Diff。`push` / `finish` 返回这一批后从日志丢掉，除非打开留存。checkpoint 的 `budget` 在接收缓冲越过该长度时通知一次；compact 仍由调用方执行。路径订阅会跳过没订的兄弟子树；`onEvent` 保留整份文档。Sink 的 `onCancel` / `onRecover` 只通知被作废的路径；`onEvent` 原样转发事件 |
 
 **面向 JSON 的流式表面** 将 fragment 物化为普通对象（`entries` 的克隆）。一次性 engine/static parse **可以**保留 fragment 类型。只暴露 JSON 的移植 **必须**说明走哪条路径。
 
@@ -221,16 +222,36 @@ API：[nodejs/API.zh-CN.md](nodejs/API.zh-CN.md) §6 · [nodejs/notes/streaming-
 - [ ] 解析历史可选（`historySnapshot` / `historyRealtime`）— 按 `.`；快照只读；实时向前 `jumpTo`
 - [ ] 最终 Snapshot ≡ 同兼容策略下全缓冲一次性 parse  
 - [ ] 若提供骨架会话：WS 相位 `.\n` / `final` / 关闭码  
+- [ ] 席位若提供，必须 opt-in。默认关闭不广告 `xaiop/slice/v1`。join 闩住已提交的值，不发明全局顺序
 
-**Java 官方移植（`io.github.aboutuip:xaiop` 0.17.0）：** 已满足本清单 — 见 [java/ALIGNMENT.zh-CN.md §8](java/ALIGNMENT.zh-CN.md#8-行为契约8-检查清单java-官方移植)。阶段计时：[`../../xaiop-sdk/timing/java/`](../../xaiop-sdk/timing/java/)（`StageTimingMain` / `npm run bench:java`）。Parse↔JSON 门槛：[java/ALIGNMENT.zh-CN.md §5](java/ALIGNMENT.zh-CN.md)。
+**Java 官方移植（`io.github.aboutuip:xaiop` 0.18.0 工作树，登记处 0.17.0）：** 已满足本清单 — 见 [java/ALIGNMENT.zh-CN.md §8](java/ALIGNMENT.zh-CN.md#8-行为契约8-检查清单java-官方移植)。阶段计时：[`../../xaiop-sdk/timing/java/`](../../xaiop-sdk/timing/java/)（`StageTimingMain` / `npm run bench:java`）。Parse↔JSON 门槛：[java/ALIGNMENT.zh-CN.md §5](java/ALIGNMENT.zh-CN.md)。
 
-**Python 官方端口（`xaiop` 0.17.0）：** 已满足本清单 — 见 [python/ALIGNMENT.zh-CN.md §8](python/ALIGNMENT.zh-CN.md)。验证：pytest + `golden-python`（**60** NDJSON）+ `core-wire`（**152**）+ Python fuzz。计时：[`../../xaiop-sdk/timing/python/`](../../xaiop-sdk/timing/python/)（`bench.py`）。
+**Python 官方端口（`xaiop` 0.18.0 工作树）：** 已满足本清单 — 见 [python/ALIGNMENT.zh-CN.md §8](python/ALIGNMENT.zh-CN.md)。验证：pytest + `golden-python`（**60** NDJSON）+ `core-wire`（**152**）+ Python fuzz。计时：[`../../xaiop-sdk/timing/python/`](../../xaiop-sdk/timing/python/)（`bench.py`）。
 
-**Go 官方端口（`github.com/AboutUip/XAIOP/xaiop-sdk/go` 0.17.0）：** 已满足本清单 — 见 [go/ALIGNMENT.zh-CN.md](go/ALIGNMENT.zh-CN.md)。验证：`go test ./...` + `golden-go`（**60** NDJSON）+ `core-wire`（**152**）+ Go fuzz。交叉验证细节：[go/ALIGNMENT.zh-CN.md §5](go/ALIGNMENT.zh-CN.md#5-验证与交叉验证)。阶段计时：[`../../xaiop-sdk/timing/go/`](../../xaiop-sdk/timing/go/)（`npm run bench:go`）。
+**Go 官方端口（`github.com/AboutUip/XAIOP/xaiop-sdk/go` 0.18.0 工作树）：** 已满足本清单 — 见 [go/ALIGNMENT.zh-CN.md](go/ALIGNMENT.zh-CN.md)。验证：`go test ./...` + `golden-go`（**60** NDJSON）+ `core-wire`（**152**）+ Go fuzz。交叉验证细节：[go/ALIGNMENT.zh-CN.md §5](go/ALIGNMENT.zh-CN.md#5-验证与交叉验证)。阶段计时：[`../../xaiop-sdk/timing/go/`](../../xaiop-sdk/timing/go/)（`npm run bench:go`）。
 
-**Node 参考实现（[`@xuan0104/xaiop` 0.17.0](https://www.npmjs.com/package/@xuan0104/xaiop)）：** 单测 **901**；阶段计时 + Parse↔JSON：[nodejs/notes/performance.zh-CN.md](nodejs/notes/performance.zh-CN.md) · 枢纽 [../performance.zh-CN.md](../performance.zh-CN.md)。极限性能 tip（2026-08-09，不升版本）：[../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md)。npm 上架：[../meta/release-notes-2026-08-09-nodejs-npm.zh-CN.md](../meta/release-notes-2026-08-09-nodejs-npm.zh-CN.md)。
+**Node 参考实现（[`@xuan0104/xaiop` 0.18.0 工作树](https://www.npmjs.com/package/@xuan0104/xaiop)）：** 登记处仍是 0.17.0。座席：[nodejs/notes/seats.zh-CN.md](nodejs/notes/seats.zh-CN.md)。阶段计时 + Parse↔JSON：[nodejs/notes/performance.zh-CN.md](nodejs/notes/performance.zh-CN.md) · 枢纽 [../performance.zh-CN.md](../performance.zh-CN.md)。
 
 **黄金套件（Node）：** `engine.test.js` · `encode.stability.test.js` · `merge.test.js` · `checkpoint.window.test.js` · `stream.consistency.test.js` · `ws.session.test.js` · `ws.phase-encode.test.js`。
+
+---
+
+## 9. 座席可观察结果
+
+席位是 opt-in。`seats: false` 不广告 `xaiop/slice/v1`，也不改变 0.17.1 的默认值。协议保持 **0.7.0**。
+
+席位打开时，Java、Python、Go 与 Node 参照在这些可观察结果上一致。状态机差异是 **无**。
+
+| 可观察结果 | 四端相同 |
+| --- | --- |
+| 席位状态 | `absent`、`partial`、`steady` |
+| `reason` | `hello`、`orphan`、`parent-absent`、`attached`、`phase-open`、`phase-closed`、`path-lost`、`root-mismatch`、`projected`、`left`、`aborted` |
+| `logSeq` | 这条切片最后一次已关闭的相。还没有关闭过则为 `0` |
+| 连接局部 `seq` | 新 socket 从 1 再计。它不是 `logSeq` |
+| join | `pending`，然后 `satisfied` 或 `failed`。已经满足的结果保持闩住 |
+| 错误 | 字符串见 [nodejs/notes/seats.zh-CN.md](nodejs/notes/seats.zh-CN.md)。`SEAT_ROOT_MISMATCH` 是席位 reason 加上 `onSeatError`，不是抛出的类型名 |
+
+细节：[nodejs/notes/seats.zh-CN.md](nodejs/notes/seats.zh-CN.md)。
 
 ---
 

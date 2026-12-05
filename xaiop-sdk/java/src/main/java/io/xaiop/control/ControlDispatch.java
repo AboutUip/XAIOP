@@ -21,6 +21,7 @@ public final class ControlDispatch {
     public BiConsumer<Object, ControlFrame> onAck;
     public BiConsumer<Object, ControlFrame> onSnapshot;
     public BiConsumer<Object, ControlFrame> onSeq;
+    public BiConsumer<Object, ControlFrame> onSlice;
     public Consumer<XaiopControlError> onControlError;
 
     public Handlers() {}
@@ -52,6 +53,11 @@ public final class ControlDispatch {
 
     public Handlers onSeq(BiConsumer<Object, ControlFrame> fn) {
       this.onSeq = fn;
+      return this;
+    }
+
+    public Handlers onSlice(BiConsumer<Object, ControlFrame> fn) {
+      this.onSlice = fn;
       return this;
     }
 
@@ -149,6 +155,24 @@ public final class ControlDispatch {
                 frame);
           }
           if (h.onSeq != null) h.onSeq.accept(body, frame);
+        }
+        case ControlFrames.CONTROL_NAME.SLICE -> {
+          if (frame.version() != 1) {
+            report.accept(unsupported(frame, "slice"));
+            return;
+          }
+          Object body = ControlFrames.parseControlBodyJson(frame);
+          if (body == null) body = Map.of();
+          if (h.onSlice != null) {
+            h.onSlice.accept(body, frame);
+          } else {
+            report.accept(
+                new XaiopControlError(
+                    "unknown control capability: " + frame.id(),
+                    "CONTROL_UNKNOWN_CAPABILITY",
+                    frame.header(),
+                    frame));
+          }
         }
         default ->
             report.accept(

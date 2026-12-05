@@ -63,6 +63,7 @@ Pin the Maven artifact version; read `Xaiop.PROTOCOL_VERSION` for the wire packa
 | `XaiopWs` connect | ✅ | ✅ | JDK `HttpClient` WebSocket |
 | Phase encode (`phaseEncode`) | ✅ | ✅ | `PhaseEncode` · force `dotPolicy: none` |
 | `symbolKeys` (U+001F label escape) | ✅ | ✅ | Encode + parse / checkpoint / stream |
+| Seats (`XaiopSession`, `xaiop/slice/v1`) | ✅ | ✅ | 无. Same state, reason, logSeq, join latch, and error strings as Node |
 
 Legend: ✅ = present and aligned at observable-semantics level.
 

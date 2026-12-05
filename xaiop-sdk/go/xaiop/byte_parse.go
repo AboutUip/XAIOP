@@ -65,6 +65,28 @@ type XaiopByteParser struct {
 	bomDone       bool
 	walk          *walkCursor
 	live          *LiveParser
+	deciders      []func(map[string]any) any
+	textPieces    []any
+	textTouched   bool
+	wireOut       []string
+	retainWire    bool
+	skipRest      bool
+	inDecide      bool
+	keepEvents    bool
+	watches       [][]any
+	forceAll      bool
+	omitDepth     int
+	openSilent    bool
+	lineLen       int
+	treeLen       int
+	lineLimit     int
+	treeLimit     int
+	limitHooks    []func(map[string]any)
+	treeAt        map[string]int
+	lineArmed     bool
+	treeArmed     bool
+	inLimit       bool
+	noticePaths   [][]any
 }
 
 // NewXaiopByteParser creates a parser. mode is "walk" or "addressable".
@@ -80,6 +102,9 @@ func NewXaiopByteParser(mode string, symbolKeys, demuxControl bool) *XaiopBytePa
 		state:        "line",
 		partial:      make([]byte, 0, 16),
 		walk:         newWalkCursor(symbolKeys),
+		lineArmed:    true,
+		treeArmed:    true,
+		treeAt:       map[string]int{},
 	}
 	if chosen == byteModeAddressable {
 		p.live = NewLiveParserWithOptions(ParseOptions{SymbolKeys: symbolKeys})
@@ -161,7 +186,198 @@ func (p *XaiopByteParser) Value() (any, error) {
 func (p *XaiopByteParser) batch(start int) []map[string]any {
 	out := make([]map[string]any, len(p.events)-start)
 	copy(out, p.events[start:])
+	if !p.keepEvents {
+		p.events = p.events[:start]
+	}
 	return out
+}
+
+// RetainEvents keeps the event log after each push. The default drops the batch once it is returned.
+func (p *XaiopByteParser) RetainEvents() { p.keepEvents = true }
+
+// Watch asks the parser to materialize this path and its ancestors, and to skip sibling subtrees.
+func (p *XaiopByteParser) Watch(path []any) {
+	if p.forceAll {
+		return
+	}
+	p.watches = append(p.watches, append([]any{}, path...))
+}
+
+// LineLimit sets the decoded open-content length that notifies OnLimit once per crossing.
+func (p *XaiopByteParser) LineLimit(limit int) {
+	if limit > 0 {
+		p.lineLimit = limit
+	} else {
+		p.lineLimit = 0
+	}
+	p.noteLimit("line")
+}
+
+// TreeLimit sets the materialized-tree length that notifies OnLimit once per crossing.
+func (p *XaiopByteParser) TreeLimit(limit int) {
+	if limit > 0 {
+		p.treeLimit = limit
+	} else {
+		p.treeLimit = 0
+	}
+	p.noteLimit("tree")
+}
+
+// OnLimit registers a line or tree ceiling notice. The return value is ignored.
+func (p *XaiopByteParser) OnLimit(fn func(map[string]any)) {
+	if fn == nil {
+		return
+	}
+	p.limitHooks = append(p.limitHooks, fn)
+	p.noteLimit("line")
+	p.noteLimit("tree")
+}
+
+// ClearLimit turns both ceilings off.
+func (p *XaiopByteParser) ClearLimit() {
+	p.lineLimit = 0
+	p.treeLimit = 0
+	p.limitHooks = nil
+	p.lineArmed = true
+	p.treeArmed = true
+}
+
+func (p *XaiopByteParser) growLine(n int) {
+	if n <= 0 {
+		return
+	}
+	p.lineLen += n
+	p.noteLimit("line")
+}
+
+func pathID(path []any) string {
+	var b strings.Builder
+	for i, part := range path {
+		if i > 0 {
+			b.WriteByte(0)
+		}
+		switch v := part.(type) {
+		case string:
+			b.WriteString(v)
+		case int:
+			b.WriteString(strconv.Itoa(v))
+		case int64:
+			b.WriteString(strconv.FormatInt(v, 10))
+		default:
+			b.WriteByte('?')
+		}
+	}
+	return b.String()
+}
+
+func contentCharsGo(value any, raw string) int {
+	if s, ok := value.(string); ok {
+		return len(s)
+	}
+	return len(raw)
+}
+
+func (p *XaiopByteParser) accountTree(path []any, size int) {
+	if p.live == nil {
+		return
+	}
+	if path != nil {
+		id := pathID(path)
+		prev := p.treeAt[id]
+		p.treeAt[id] = size
+		p.treeLen += size - prev
+		p.noticePaths = [][]any{append([]any{}, path...)}
+	} else {
+		p.treeLen += size
+		p.noticePaths = p.cursorPaths()
+	}
+	p.noteLimit("tree")
+}
+
+func (p *XaiopByteParser) cursorPaths() [][]any {
+	if p.live != nil {
+		infos, err := p.cursorInfos()
+		if err == nil {
+			out := make([][]any, 0, len(infos))
+			for _, info := range infos {
+				out = append(out, append([]any{}, info.Path...))
+			}
+			return out
+		}
+	}
+	return [][]any{p.walk.path()}
+}
+
+func (p *XaiopByteParser) noteLimit(kind string) {
+	if p.inLimit {
+		return
+	}
+	limit := p.treeLimit
+	length := p.treeLen
+	if kind == "line" {
+		limit = p.lineLimit
+		length = p.lineLen
+	}
+	if limit <= 0 || len(p.limitHooks) == 0 {
+		return
+	}
+	if length < limit {
+		if kind == "line" {
+			p.lineArmed = true
+		} else {
+			p.treeArmed = true
+		}
+		return
+	}
+	armed := p.treeArmed
+	if kind == "line" {
+		armed = p.lineArmed
+	}
+	if !armed {
+		return
+	}
+	if kind == "line" {
+		p.lineArmed = false
+	} else {
+		p.treeArmed = false
+	}
+	var paths [][]any
+	if kind == "line" && p.openPaths != nil {
+		paths = clonePaths(p.openPaths)
+	} else if kind == "line" {
+		paths = p.cursorPaths()
+	} else {
+		paths = clonePaths(p.noticePaths)
+	}
+	notice := map[string]any{"kind": kind, "length": length, "limit": limit, "paths": paths}
+	p.inLimit = true
+	defer func() {
+		p.inLimit = false
+		now := p.treeLen
+		lim := p.treeLimit
+		if kind == "line" {
+			now = p.lineLen
+			lim = p.lineLimit
+		}
+		if now < lim {
+			if kind == "line" {
+				p.lineArmed = true
+			} else {
+				p.treeArmed = true
+			}
+		}
+	}()
+	hooks := append([]func(map[string]any){}, p.limitHooks...)
+	for _, fn := range hooks {
+		fn(notice)
+	}
+}
+
+// WatchAll turns path pruning off and keeps every subtree.
+func (p *XaiopByteParser) WatchAll() {
+	p.forceAll = true
+	p.watches = nil
+	p.omitDepth = 0
 }
 
 func (p *XaiopByteParser) guard() error {
@@ -262,6 +478,10 @@ func (p *XaiopByteParser) scan(text string) error {
 			}
 		}
 		var err error
+		if p.skipRest {
+			i = p.burnLine(text, i)
+			continue
+		}
 		if p.holdSlash || p.state == "line" {
 			i, err = p.one(text, i)
 		} else if p.state == "gap" {
@@ -307,6 +527,7 @@ func (p *XaiopByteParser) scanRun(text string, i int, isValue, stopColon bool) (
 		p.lineBuf.WriteString(slice)
 		if isValue {
 			p.pending.WriteString(slice)
+			p.growLine(len(slice))
 		}
 	}
 	if i < n {
@@ -383,7 +604,10 @@ func (p *XaiopByteParser) character(cp rune) error {
 			if p.skipDepth > 0 {
 				p.pendingEmpty = false
 			} else if p.recover == "off" {
-				return p.fail("syntax", "empty line is a Content syntax error")
+				p.pendingEmpty = false
+				if err := p.fail("syntax", "empty line is a Content syntax error"); err != nil {
+					return err
+				}
 			} else {
 				p.pendingEmpty = false
 				p.note("drop")
@@ -464,6 +688,112 @@ func isContentLine(line string) bool {
 		return false
 	}
 	return strings.Contains(line, ":")
+}
+
+func (p *XaiopByteParser) watching() bool {
+	return p.watches != nil && !p.forceAll
+}
+
+func pathPrefix(path, sub []any) bool {
+	if len(path) > len(sub) {
+		return false
+	}
+	for i := range path {
+		if path[i] != sub[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func (p *XaiopByteParser) keeps(path []any) bool {
+	for _, sub := range p.watches {
+		if pathPrefix(path, sub) || pathPrefix(sub, path) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *XaiopByteParser) keepsAny(paths [][]any) bool {
+	for _, path := range paths {
+		if p.keeps(path) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *XaiopByteParser) contentWatched(paths [][]any, line string) (bool, error) {
+	if p.omitDepth > 0 {
+		p.bumpOmit(line)
+		return false, nil
+	}
+	return p.keepsAny(paths), nil
+}
+
+func (p *XaiopByteParser) structureWatched(line string, lineNo int) (bool, error) {
+	if p.omitDepth > 0 {
+		p.bumpOmit(line)
+		if err := p.walk.applyStructure(line, lineNo); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	shape := lineShape(line)
+	if shape == "phase" || shape == "exit" || shape == "popEnter" {
+		return true, nil
+	}
+	next := p.predictEnter(line)
+	if next != nil && !p.keeps(next) {
+		p.omitDepth = 1
+		if err := p.walk.applyStructure(line, lineNo); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	return true, nil
+}
+
+func (p *XaiopByteParser) bumpOmit(line string) {
+	shape := lineShape(line)
+	switch shape {
+	case "phase":
+		p.omitDepth = 0
+		return
+	case "enter":
+		p.omitDepth++
+	case "exit", "popEnter":
+		p.omitDepth--
+	}
+	if p.omitDepth < 0 {
+		p.omitDepth = 0
+	}
+}
+
+func (p *XaiopByteParser) predictEnter(line string) []any {
+	infos := p.walk.infos()
+	info := infos[0]
+	path := append([]any{}, info.Path...)
+	if line == ">" || line == "-" {
+		if info.Kind == "array" {
+			path = append(path, info.Length)
+		}
+		return path
+	}
+	if strings.HasPrefix(line, ">") {
+		name := line[1:]
+		if strings.HasSuffix(name, "-") {
+			name = name[:len(name)-1]
+		}
+		for _, part := range strings.Split(name, ">") {
+			if part != "" {
+				path = append(path, part)
+			}
+		}
+		return path
+	}
+	return path
 }
 
 func sanitizeName(name string) string {
@@ -771,8 +1101,12 @@ func (p *XaiopByteParser) openContent() error {
 	}
 	p.openKey = &key
 	p.openPaths = paths
+	p.openSilent = p.watching() && (p.omitDepth > 0 || !p.keepsAny(paths))
 	p.pending.Reset()
 	p.holdSlash = false
+	if p.openSilent {
+		return nil
+	}
 	p.emit(map[string]any{
 		"type":  "content-open",
 		"key":   key,
@@ -788,16 +1122,20 @@ func (p *XaiopByteParser) valueChar(cp rune) error {
 		switch cp {
 		case 'n':
 			p.pending.WriteByte('\n')
+			p.growLine(1)
 		case 'r':
 			p.pending.WriteByte('\r')
+			p.growLine(1)
 		case '\\':
 			p.pending.WriteByte('\\')
+			p.growLine(1)
 		default:
 			if p.recover == "off" {
 				p.flushText()
-				return p.fail("syntax", "unknown Content escape \\"+string(cp))
+				return p.failAt("syntax", "unknown Content escape \\"+string(cp), true)
 			}
 			p.pending.WriteRune(cp)
+			p.growLine(utf8.RuneLen(cp))
 		}
 		return nil
 	}
@@ -808,6 +1146,7 @@ func (p *XaiopByteParser) valueChar(cp rune) error {
 	}
 	p.lineBuf.WriteRune(cp)
 	p.pending.WriteRune(cp)
+	p.growLine(utf8.RuneLen(cp))
 	return nil
 }
 
@@ -815,14 +1154,38 @@ func (p *XaiopByteParser) flushText() {
 	if p.openKey == nil || p.pending.Len() == 0 {
 		return
 	}
+	if p.openSilent {
+		p.pending.Reset()
+		return
+	}
 	text := p.pending.String()
 	p.pending.Reset()
-	p.emit(map[string]any{
-		"type":  "content-text",
-		"key":   *p.openKey,
-		"paths": p.openPaths,
-		"text":  text,
-	})
+	if len(p.deciders) > 0 {
+		verdict := p.callDecide(map[string]any{
+			"when":  "text",
+			"key":   *p.openKey,
+			"paths": clonePaths(p.openPaths),
+			"text":  text,
+		})
+		if verdict == DecideDrop {
+			p.textTouched = true
+			p.textPieces = append(p.textPieces, nil)
+			return
+		}
+		if s, ok := verdict.(string); ok && s != text {
+			text = s
+			p.textTouched = true
+		}
+		p.textPieces = append(p.textPieces, text)
+	}
+	if text != "" {
+		p.emit(map[string]any{
+			"type":  "content-text",
+			"key":   *p.openKey,
+			"paths": p.openPaths,
+			"text":  text,
+		})
+	}
 }
 
 func (p *XaiopByteParser) endLine() error {
@@ -834,6 +1197,8 @@ func (p *XaiopByteParser) endLine() error {
 		p.holdSlash = false
 	}
 	p.flushText()
+	p.lineLen = 0
+	p.lineArmed = true
 	line := p.lineBuf.String()
 	p.lineBuf.Reset()
 	var key *string
@@ -843,9 +1208,32 @@ func (p *XaiopByteParser) endLine() error {
 		key = &k
 	}
 	p.openKey = nil
+	p.openSilent = false
 	p.openPaths = nil
 	p.pending.Reset()
 	p.state = "line"
+	if len(p.deciders) > 0 && p.skipDepth == 0 && !p.poison {
+		verdict := p.callDecide(map[string]any{
+			"when": "line",
+			"raw":  line,
+			"view": classifyByteLine(line),
+		})
+		if verdict == DecideDrop {
+			p.cancel(key, paths)
+			p.clearText()
+			p.completed++
+			return nil
+		}
+		if s, ok := verdict.(string); ok {
+			line = s
+			p.clearText()
+			if !(key != nil && isContentLine(line)) {
+				p.cancel(key, paths)
+				key = nil
+				paths = nil
+			}
+		}
+	}
 	if p.skipDepth > 0 {
 		return p.skipLine(line, key, paths)
 	}
@@ -857,6 +1245,12 @@ func (p *XaiopByteParser) endLine() error {
 		return nil
 	}
 	if err := p.drive(line, key, paths); err != nil {
+		p.clearText()
+		if len(p.deciders) > 0 {
+			if handled, herr := p.offer("syntax", err.Error(), line, key, paths, false); handled || herr != nil {
+				return herr
+			}
+		}
 		if p.recover != "off" {
 			return p.onLineError(line, key, paths, err)
 		}
@@ -869,6 +1263,9 @@ func (p *XaiopByteParser) drive(line string, key *string, paths [][]any) error {
 	lineNo := p.completed + 1
 	if p.expectBody {
 		p.emit(controlEvent(p.controlHeader, line))
+		if p.retainWire {
+			p.wireOut = append(p.wireOut, line)
+		}
 		p.expectBody = false
 		p.controlHeader = ""
 		p.completed++
@@ -883,6 +1280,9 @@ func (p *XaiopByteParser) drive(line string, key *string, paths [][]any) error {
 		return nil
 	}
 	if p.demuxControl && len(line) >= 2 && line[0] == '#' && line[1] == '!' {
+		if p.retainWire {
+			p.wireOut = append(p.wireOut, line)
+		}
 		p.expectBody = true
 		p.controlHeader = line
 		p.completed++
@@ -904,12 +1304,59 @@ func (p *XaiopByteParser) drive(line string, key *string, paths [][]any) error {
 		if err != nil {
 			return err
 		}
+		feedLine := line
+		if p.textTouched {
+			var decoded strings.Builder
+			for _, part := range p.textPieces {
+				if s, ok := part.(string); ok {
+					decoded.WriteString(s)
+				}
+			}
+			escaped := escapeContentGo(decoded.String())
+			value, err = parseValue(escaped, lineNo)
+			if err != nil {
+				return err
+			}
+			head := useKey + ":"
+			if colon >= 0 {
+				head = line[:colon+1]
+			} else if useKey == "" {
+				head = ":"
+			}
+			feedLine = head + escaped
+		}
+		p.clearText()
 		usePaths := paths
 		if key == nil {
 			usePaths = p.pathsFor(useKey)
 		}
-		if err := p.feed(line, useKey, lineNo, true); err != nil {
+		if p.watching() {
+			keep, err := p.contentWatched(usePaths, line)
+			if err != nil {
+				return err
+			}
+			if !keep {
+				if err := p.walk.applyContent(useKey, lineNo); err != nil {
+					return err
+				}
+				p.completed++
+				return nil
+			}
+			if p.live != nil {
+				if err := p.walk.applyContent(useKey, lineNo); err != nil {
+					return err
+				}
+			}
+		}
+		if err := p.feed(feedLine, useKey, lineNo, true); err != nil {
 			return err
+		}
+		if p.live != nil {
+			var path []any
+			if len(usePaths) > 0 {
+				path = usePaths[0]
+			}
+			p.accountTree(path, contentCharsGo(value, rawValue)+len(useKey))
 		}
 		if key == nil {
 			p.emit(map[string]any{"type": "content-open", "key": useKey, "paths": usePaths})
@@ -918,13 +1365,34 @@ func (p *XaiopByteParser) drive(line string, key *string, paths [][]any) error {
 			}
 		}
 		p.emit(map[string]any{"type": "content-commit", "key": useKey, "paths": usePaths, "value": value})
+		p.remember(feedLine)
 		p.completed++
 		return nil
+	}
+	p.clearText()
+	if p.watching() {
+		keep, err := p.structureWatched(line, lineNo)
+		if err != nil {
+			return err
+		}
+		if !keep {
+			p.completed++
+			return nil
+		}
+		if p.live != nil {
+			if err := p.walk.applyStructure(line, lineNo); err != nil {
+				return err
+			}
+		}
 	}
 	if err := p.feed(line, "", lineNo, false); err != nil {
 		return err
 	}
+	if p.live != nil && line != "." {
+		p.accountTree(nil, len(line))
+	}
 	p.emitStructure(line)
+	p.remember(line)
 	p.completed++
 	return nil
 }
@@ -1128,6 +1596,13 @@ func controlEvent(header, body string) map[string]any {
 }
 
 func (p *XaiopByteParser) fail(code, message string) error {
+	return p.failAt(code, message, false)
+}
+
+func (p *XaiopByteParser) failAt(code, message string, midLine bool) error {
+	if handled, err := p.offer(code, message, p.lineBuf.String(), p.openKey, p.openPaths, midLine); handled || err != nil {
+		return err
+	}
 	line := p.completed + 1
 	p.failed = true
 	p.events = append(p.events, map[string]any{
@@ -1243,6 +1718,7 @@ func (s *XaiopSink) On(path []any, mode string, onText func(string, map[string]a
 // OnHooks subscribes with cancel and recover notices for that path.
 func (s *XaiopSink) OnHooks(path []any, mode string, onText func(string, map[string]any), onCommit func(any, map[string]any), onCancel func(map[string]any), onRecover func(map[string]any)) *XaiopSink {
 	cp := append([]any{}, path...)
+	s.parser.Watch(cp)
 	s.subs = append(s.subs, sinkSub{path: cp, mode: mode, onText: onText, onCommit: onCommit, onCancel: onCancel, onRecover: onRecover})
 	return s
 }
@@ -1250,6 +1726,7 @@ func (s *XaiopSink) OnHooks(path []any, mode string, onText func(string, map[str
 // OnEvent forwards each parser event unchanged.
 func (s *XaiopSink) OnEvent(fn func(map[string]any)) *XaiopSink {
 	if fn != nil {
+		s.parser.WatchAll()
 		s.onEvents = append(s.onEvents, fn)
 	}
 	return s

@@ -2,6 +2,7 @@ package io.xaiop.stream;
 
 import io.xaiop.Json;
 import io.xaiop.Parse;
+import io.xaiop.internal.Parser;
 import io.xaiop.ParseOptions;
 import io.xaiop.compat.Compat;
 import io.xaiop.compat.CompatFixId;
@@ -120,6 +121,11 @@ public final class DotCheckpointEngine implements AutoCloseable {
   private final StringBuilder buffer = new StringBuilder();
   /** Swapped out (not copied) when a phase closes; always non-null. */
   private List<String> phaseLines = new ArrayList<>();
+  private List<List<String>> watches;
+  private List<String> watchStack;
+  private int watchOmit;
+  private boolean retainEvents;
+  private List<String> events;
   private int segmentStart;
   private int scanAt;
   private boolean sawDot;
@@ -141,6 +147,22 @@ public final class DotCheckpointEngine implements AutoCloseable {
   private final List<Integer> pendingSeqs = new ArrayList<>();
   private final List<Integer> logSeqQueue = new ArrayList<>();
   private final List<Integer> pendingLogSeqs = new ArrayList<>();
+  private int budgetLimit;
+  private final List<Consumer<BufferStats>> budgetHooks = new ArrayList<>();
+  private boolean budgetArmed = true;
+  private boolean inBudget;
+  private int openLineLen;
+  private boolean openStarted;
+  private boolean openStructural;
+  private boolean openValue;
+  private int treeLen;
+  private int lineLimit;
+  private int treeLimit;
+  private final List<Consumer<Map<String, Object>>> limitHooks = new ArrayList<>();
+  private boolean lineArmed = true;
+  private boolean treeArmed = true;
+  private boolean inLimit;
+  private List<List<Object>> noticePaths = List.of();
 
   private final CheckpointAsync async = new CheckpointAsync();
 
@@ -170,6 +192,19 @@ public final class DotCheckpointEngine implements AutoCloseable {
         if (h != null) annotationSpanHandlers.add(h);
       }
     }
+    this.budgetLimit = options.budget > 0 ? options.budget : 0;
+    this.lineLimit = options.lineLimit > 0 ? options.lineLimit : 0;
+    this.treeLimit = options.treeLimit > 0 ? options.treeLimit : 0;
+    if (options.onLimit != null) {
+      for (Consumer<Map<String, Object>> fn : options.onLimit) {
+        if (fn != null) limitHooks.add(fn);
+      }
+    }
+    if (options.onBudget != null) {
+      for (Consumer<BufferStats> fn : options.onBudget) {
+        if (fn != null) budgetHooks.add(fn);
+      }
+    }
   }
 
   /** Everything ingested so far. */
@@ -183,6 +218,11 @@ public final class DotCheckpointEngine implements AutoCloseable {
    */
   public synchronized Object snapshot() {
     return hasLatestSnapshot ? latestSnapshot : null;
+  }
+
+  /** Live tree, without cloning. Seat grafts share this object. */
+  public synchronized Object liveValue() {
+    return live == null ? null : live.value();
   }
 
   /** Whether {@link #snapshot()} was set by the last {@code finish} (not cleared by jump). */
@@ -203,6 +243,75 @@ public final class DotCheckpointEngine implements AutoCloseable {
     int length = buffer.length();
     return new BufferStats(
         length, committedAt, Math.max(0, length - committedAt), segmentStart < length);
+  }
+
+  /** Receive-buffer length that notifies {@link #onBudget} once per crossing. {@code <= 0} turns it off. */
+  public synchronized DotCheckpointEngine budget(int limit) {
+    budgetLimit = limit > 0 ? limit : 0;
+    noteBudget();
+    return this;
+  }
+
+  public synchronized DotCheckpointEngine onBudget(Consumer<BufferStats> fn) {
+    if (fn == null) throw new IllegalArgumentException("onBudget requires a function");
+    budgetHooks.add(fn);
+    noteBudget();
+    return this;
+  }
+
+  public synchronized DotCheckpointEngine clearBudget() {
+    budgetLimit = 0;
+    budgetHooks.clear();
+    budgetArmed = true;
+    return this;
+  }
+
+  public synchronized DotCheckpointEngine lineLimit(int limit) {
+    lineLimit = limit > 0 ? limit : 0;
+    noteLimit("line");
+    return this;
+  }
+
+  public synchronized DotCheckpointEngine treeLimit(int limit) {
+    treeLimit = limit > 0 ? limit : 0;
+    noteLimit("tree");
+    return this;
+  }
+
+  public synchronized DotCheckpointEngine onLimit(Consumer<Map<String, Object>> fn) {
+    if (fn == null) throw new IllegalArgumentException("onLimit requires a function");
+    limitHooks.add(fn);
+    noteLimit("line");
+    noteLimit("tree");
+    return this;
+  }
+
+  public synchronized DotCheckpointEngine clearLimit() {
+    lineLimit = 0;
+    treeLimit = 0;
+    limitHooks.clear();
+    lineArmed = true;
+    treeArmed = true;
+    return this;
+  }
+
+  private void noteBudget() {
+    if (inBudget || budgetLimit <= 0 || budgetHooks.isEmpty()) return;
+    BufferStats stats = bufferStats();
+    if (stats.length < budgetLimit) {
+      budgetArmed = true;
+      return;
+    }
+    if (!budgetArmed) return;
+    budgetArmed = false;
+    inBudget = true;
+    try {
+      List<Consumer<BufferStats>> hooks = new ArrayList<>(budgetHooks);
+      for (Consumer<BufferStats> fn : hooks) fn.accept(stats);
+    } finally {
+      inBudget = false;
+      if (bufferStats().length < budgetLimit) budgetArmed = true;
+    }
   }
 
   /**
@@ -239,7 +348,7 @@ public final class DotCheckpointEngine implements AutoCloseable {
 
     int cut = committedAt;
     if (cut <= 0) {
-      return new CompactResult(0, buffer.length());
+      return afterCompact(new CompactResult(0, buffer.length()));
     }
     if (cut > buffer.length()) {
       int discardedBytes = buffer.length();
@@ -248,14 +357,19 @@ public final class DotCheckpointEngine implements AutoCloseable {
       segmentStart = 0;
       scanAt = 0;
       phaseLines.clear();
-      return new CompactResult(discardedBytes, 0);
+      return afterCompact(new CompactResult(discardedBytes, 0));
     }
 
     buffer.delete(0, cut);
     committedAt = 0;
     segmentStart = Math.max(0, segmentStart - cut);
     scanAt = Math.max(0, scanAt - cut);
-    return new CompactResult(cut, buffer.length());
+    return afterCompact(new CompactResult(cut, buffer.length()));
+  }
+
+  private CompactResult afterCompact(CompactResult result) {
+    noteBudget();
+    return result;
   }
 
   /** Opt-in parse history ({@code null} when both history modes are off). */
@@ -354,8 +468,11 @@ public final class DotCheckpointEngine implements AutoCloseable {
     if (chunk == null) throw new NullPointerException("stream chunk must be a string");
     if (chunk.isEmpty()) return;
     buffer.append(chunk);
+    observeOpenLine(chunk);
     cancelPendingAsyncDrain();
     if (streamProcessing) scanDots(false);
+    noteBudget();
+    if (events != null && !retainEvents && !events.isEmpty()) events.clear();
   }
 
   /**
@@ -372,7 +489,11 @@ public final class DotCheckpointEngine implements AutoCloseable {
       }
       if (chunk.isEmpty()) return CompletableFuture.completedFuture(null);
       buffer.append(chunk);
-      if (!streamProcessing) return CompletableFuture.completedFuture(null);
+      observeOpenLine(chunk);
+      if (!streamProcessing) {
+        noteBudget();
+        return CompletableFuture.completedFuture(null);
+      }
       return scheduleAsyncDrain();
     }
   }
@@ -438,6 +559,7 @@ public final class DotCheckpointEngine implements AutoCloseable {
       segmentStart = buffer.length();
       scanAt = buffer.length();
       phaseLines.clear();
+      noteBudget();
       return;
     }
 
@@ -451,6 +573,7 @@ public final class DotCheckpointEngine implements AutoCloseable {
       storeCommit(buffer.length(), latestSnapshot, false);
       hasLatestSnapshot = true;
     }
+    noteBudget();
   }
 
   private void scanDots(boolean atEof) {
@@ -841,13 +964,206 @@ public final class DotCheckpointEngine implements AutoCloseable {
     return committedSnapshot;
   }
 
+  private void noteLimit(String kind) {
+    if (inLimit) return;
+    int limit = "line".equals(kind) ? lineLimit : treeLimit;
+    int length = "line".equals(kind) ? openLineLen : treeLen;
+    if (limit <= 0 || limitHooks.isEmpty()) return;
+    if (length < limit) {
+      if ("line".equals(kind)) lineArmed = true;
+      else treeArmed = true;
+      return;
+    }
+    boolean armed = "line".equals(kind) ? lineArmed : treeArmed;
+    if (!armed) return;
+    if ("line".equals(kind)) lineArmed = false;
+    else treeArmed = false;
+    Map<String, Object> notice = new java.util.LinkedHashMap<>();
+    notice.put("kind", kind);
+    notice.put("length", length);
+    notice.put("limit", limit);
+    notice.put("paths", noticePaths);
+    inLimit = true;
+    try {
+      for (Consumer<Map<String, Object>> fn : new ArrayList<>(limitHooks)) fn.accept(notice);
+    } finally {
+      inLimit = false;
+      int now = "line".equals(kind) ? openLineLen : treeLen;
+      int lim = "line".equals(kind) ? lineLimit : treeLimit;
+      if (now < lim) {
+        if ("line".equals(kind)) lineArmed = true;
+        else treeArmed = true;
+      }
+    }
+  }
+
+  private void observeOpenLine(String chunk) {
+    int i = 0;
+    while (i < chunk.length()) {
+      int n = chunk.indexOf('\n', i);
+      int r = chunk.indexOf('\r', i);
+      int cut = n < 0 ? r : r < 0 ? n : Math.min(n, r);
+      int end = cut < 0 ? chunk.length() : cut;
+      absorbOpenPiece(chunk.substring(i, end));
+      if (cut < 0) return;
+      openStarted = false;
+      openStructural = false;
+      openValue = false;
+      openLineLen = 0;
+      lineArmed = true;
+      i = cut + 1;
+      if (chunk.charAt(cut) == '\r' && i < chunk.length() && chunk.charAt(i) == '\n') i++;
+    }
+  }
+
+  private void absorbOpenPiece(String piece) {
+    if (piece.isEmpty()) return;
+    int i = 0;
+    if (!openStarted) {
+      openStarted = true;
+      char head = piece.charAt(0);
+      openStructural = "><=!&@?#-".indexOf(head) >= 0;
+      if (openStructural) return;
+    } else if (openStructural) {
+      return;
+    }
+    if (!openValue) {
+      int colon = piece.indexOf(':', i);
+      if (colon < 0) return;
+      openValue = true;
+      i = colon + 1;
+    }
+    int add = piece.length() - i;
+    if (add <= 0) return;
+    openLineLen += add;
+    noteLimit("line");
+  }
+
+  private void accountTreeLine(String line) {
+    if (line == null || line.isEmpty() || ".".equals(line)) return;
+    boolean structural = "><=!&@?#-".indexOf(line.charAt(0)) >= 0;
+    int colon = line.indexOf(':');
+    int size = !structural && colon >= 0 ? colon + (line.length() - colon - 1) : line.length();
+    treeLen += size;
+    if (live != null) {
+      noticePaths = new ArrayList<>();
+      for (Parser.CursorInfo info : live.cursorInfos()) noticePaths.add(new ArrayList<>(info.path));
+    }
+    noteLimit("tree");
+  }
+
+  public DotCheckpointEngine retainEvents() {
+    retainEvents = true;
+    if (events == null) events = new ArrayList<>();
+    return this;
+  }
+
+  public List<String> events() {
+    return events == null ? List.of() : List.copyOf(events);
+  }
+
+  private void noteEvent(String line) {
+    int colon = line.indexOf(':');
+    if (colon > 0 && !line.startsWith(">") && !line.startsWith("<") && !line.startsWith("!")
+        && !line.startsWith("@") && !line.startsWith("=") && !line.startsWith("&")) {
+      events.add(line);
+    }
+  }
+
+  public DotCheckpointEngine watch(List<String> path) {
+    if (path == null) return this;
+    if (watches == null) watches = new ArrayList<>();
+    if (watchStack == null) watchStack = new ArrayList<>();
+    watches.add(new ArrayList<>(path));
+    return this;
+  }
+
   private void feedLiveLines(List<String> lines) {
     ensureLive();
     committedSnapshot = null;
     commitFromLive = true;
-    for (String line : lines) {
+    List<String> visible = watches == null || watches.isEmpty() ? lines : visibleLines(lines);
+    for (String line : visible) {
       live.feedLine(line);
+      accountTreeLine(line);
     }
+    if (retainEvents) {
+      for (String line : visible) noteEvent(line);
+    }
+  }
+
+  private List<String> visibleLines(List<String> lines) {
+    if (watches == null || watches.isEmpty()) return lines;
+    List<String> out = new ArrayList<>();
+    for (String line : lines) {
+      if (watchOmit > 0) {
+        bumpWatchOmit(line);
+        continue;
+      }
+      List<String> enter = watchEnter(line);
+      if (enter != null && !enter.get(enter.size() - 1).isEmpty() && !watchKeeps(enter)) {
+        watchOmit = 1;
+        continue;
+      }
+      int colon = line.indexOf(':');
+      if (colon > 0 && !line.startsWith(">") && !line.startsWith("<") && !line.startsWith("!")
+          && !line.startsWith("@") && !line.startsWith("=") && !line.startsWith("&")) {
+        List<String> path = new ArrayList<>(watchStack);
+        path.add(line.substring(0, colon));
+        if (!watchKeeps(path)) continue;
+        out.add(line);
+        continue;
+      }
+      out.add(line);
+      watchMove(line);
+    }
+    return out;
+  }
+
+  private boolean watchPrefix(List<String> path, List<String> sub) {
+    if (path.size() > sub.size()) return false;
+    for (int i = 0; i < path.size(); i++) if (!path.get(i).equals(sub.get(i))) return false;
+    return true;
+  }
+
+  private boolean watchKeeps(List<String> path) {
+    for (List<String> sub : watches) {
+      if (watchPrefix(path, sub) || watchPrefix(sub, path)) return true;
+    }
+    return false;
+  }
+
+  private List<String> watchEnter(String line) {
+    if (">".equals(line) || "-".equals(line)) return null;
+    if (line.startsWith(">") && line.endsWith("-") && line.length() > 2) {
+      List<String> path = new ArrayList<>(watchStack);
+      path.add(line.substring(1, line.length() - 1));
+      return path;
+    }
+    if (line.startsWith(">") && line.length() > 1) {
+      List<String> path = new ArrayList<>(watchStack);
+      path.add(line.substring(1));
+      return path;
+    }
+    return null;
+  }
+
+  private void watchMove(String line) {
+    if (">".equals(line) || "-".equals(line)) return;
+    else if (line.startsWith(">") && line.endsWith("-") && line.length() > 2) watchStack.add(line.substring(1, line.length() - 1));
+    else if (line.startsWith(">") && line.length() > 1) watchStack.add(line.substring(1));
+    else if ("<".equals(line) || (line.startsWith("<") && line.length() > 1)) {
+      if (!watchStack.isEmpty()) watchStack.remove(watchStack.size() - 1);
+    }
+  }
+
+  private void bumpWatchOmit(String line) {
+    if (".".equals(line)) {
+      watchOmit = 0;
+      return;
+    }
+    if (">".equals(line) || "-".equals(line) || (line.startsWith(">") && line.length() > 1)) watchOmit += 1;
+    else if ("<".equals(line) || (line.startsWith("<") && line.length() > 1)) watchOmit = Math.max(0, watchOmit - 1);
   }
 
   private CheckpointDiffBuild.Diff buildDiff(String raw) {
@@ -974,6 +1290,7 @@ public final class DotCheckpointEngine implements AutoCloseable {
         this,
         () -> {
           if (!closed && streamProcessing) scanDots(false);
+          noteBudget();
         });
   }
 
@@ -1001,6 +1318,11 @@ public final class DotCheckpointEngine implements AutoCloseable {
     private boolean phaseSeq = true;
     private List<LineIntercept.Handler> lineIntercept;
     private List<AnnotationSpan.Handler> annotationSpan;
+    private int budget;
+    private List<Consumer<BufferStats>> onBudget;
+    private int lineLimit;
+    private int treeLimit;
+    private List<Consumer<Map<String, Object>>> onLimit;
 
     public static Options builder() {
       return new Options();
@@ -1125,6 +1447,42 @@ public final class DotCheckpointEngine implements AutoCloseable {
 
     public Options annotationSpan(List<AnnotationSpan.Handler> handlers) {
       this.annotationSpan = handlers;
+      return this;
+    }
+
+    /** Receive-buffer length that notifies {@code onBudget} once per crossing. */
+    public Options lineLimit(int limit) {
+      this.lineLimit = limit > 0 ? limit : 0;
+      return this;
+    }
+
+    public Options treeLimit(int limit) {
+      this.treeLimit = limit > 0 ? limit : 0;
+      return this;
+    }
+
+    public Options onLimit(Consumer<Map<String, Object>> fn) {
+      this.onLimit = fn == null ? null : List.of(fn);
+      return this;
+    }
+
+    public Options onLimit(List<Consumer<Map<String, Object>>> fns) {
+      this.onLimit = fns;
+      return this;
+    }
+
+    public Options budget(int limit) {
+      this.budget = limit > 0 ? limit : 0;
+      return this;
+    }
+
+    public Options onBudget(Consumer<BufferStats> fn) {
+      this.onBudget = fn == null ? null : List.of(fn);
+      return this;
+    }
+
+    public Options onBudget(List<Consumer<BufferStats>> fns) {
+      this.onBudget = fns;
       return this;
     }
 

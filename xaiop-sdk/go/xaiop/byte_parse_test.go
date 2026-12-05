@@ -190,6 +190,7 @@ func TestByteCorpus(t *testing.T) {
 		for _, modeV := range modes {
 			mode := modeV.(string)
 			parser := NewXaiopByteParserRecover(mode, symbolKeys, demux, recover)
+			parser.RetainEvents()
 			for _, stepV := range steps {
 				step := stepV.(map[string]any)
 				start := len(parser.Events())
@@ -312,7 +313,9 @@ func TestByteCorpus(t *testing.T) {
 			for _, modeV := range modes {
 				mode := modeV.(string)
 				whole := NewXaiopByteParserRecover(mode, symbolKeys, demux, recover)
+				whole.RetainEvents()
 				split := NewXaiopByteParserRecover(mode, symbolKeys, demux, recover)
+				split.RetainEvents()
 				for _, stepV := range steps {
 					step := stepV.(map[string]any)
 					for _, hexText := range step["chunksHex"].([]any) {
@@ -588,6 +591,7 @@ func TestAcceptanceLocksRecoveryTreesAndSinkEdges(t *testing.T) {
 
 	wire := ">\nk:ab\\q\nm:2\n"
 	direct := NewXaiopByteParserRecover(byteModeAddressable, false, false, "structure")
+	direct.RetainEvents()
 	if _, err := direct.PushString(wire); err != nil {
 		t.Fatal(err)
 	}

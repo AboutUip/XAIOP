@@ -38,6 +38,7 @@ function optionsOf(entry, mode) {
     symbolKeys: entry.symbolKeys === true,
     demuxControl: entry.demuxControl === true,
     recover: entry.recover || "off",
+    retainEvents: true,
   };
 }
 
@@ -287,7 +288,11 @@ test("acceptance locks recovery trees and sink edges", () => {
   assert.throws(() => walk.value(), (err) => err.code === "no-tree");
 
   const wire = ">\nk:ab\\q\nm:2\n";
-  const direct = new XaiopByteParser({ mode: "addressable", recover: "structure" });
+  const direct = new XaiopByteParser({
+    mode: "addressable",
+    recover: "structure",
+    retainEvents: true,
+  });
   direct.push(wire);
   direct.finish();
   const seen = [];

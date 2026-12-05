@@ -2,6 +2,7 @@ package stream
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/AboutUip/XAIOP/xaiop-sdk/go/xaiop"
 	"github.com/AboutUip/XAIOP/xaiop-sdk/go/xaiop/compat"
@@ -35,6 +36,17 @@ type Hooks struct {
 	LineIntercept []xaiop.LineInterceptor
 	// AnnotationSpan remounts # annotation captures before Diff.
 	AnnotationSpan []xaiop.AnnotationSpanHandler
+
+	// Budget is the receive-buffer length that notifies OnBudget once per crossing.
+	// Zero or negative turns the notice off.
+	Budget   int
+	OnBudget func(BufferStats)
+
+	// LineLimit is the open content length that notifies OnLimit once per crossing.
+	LineLimit int
+	// TreeLimit is the fed-tree length that notifies OnLimit once per crossing.
+	TreeLimit int
+	OnLimit   func(map[string]any)
 }
 
 func boolOr(p *bool, def bool) bool {
@@ -93,6 +105,11 @@ type DotCheckpointEngine struct {
 	closed           bool
 	live             *xaiop.LiveParser
 	phaseLines       []string
+	watches          [][]string
+	watchStack       []string
+	watchOmit        int
+	retainEvents     bool
+	events           []string
 
 	history *ParseHistory
 
@@ -104,6 +121,24 @@ type DotCheckpointEngine struct {
 	lineInterceptors       []xaiop.LineInterceptor
 	annotationSpanHandlers []xaiop.AnnotationSpanHandler
 	typeCheckEscapePaths   []string
+
+	budgetLimit int
+	budgetHooks []func(BufferStats)
+	budgetArmed bool
+	inBudget    bool
+
+	openLineLen    int
+	openStarted    bool
+	openStructural bool
+	openValue      bool
+	treeLen        int
+	lineLimit      int
+	treeLimit      int
+	limitHooks     []func(map[string]any)
+	lineArmed      bool
+	treeArmed      bool
+	inLimit        bool
+	noticePaths    [][]any
 }
 
 // NewDotCheckpointEngine creates a checkpoint engine from hooks.
@@ -130,6 +165,24 @@ func NewDotCheckpointEngine(hooks Hooks) *DotCheckpointEngine {
 		if fn != nil {
 			e.annotationSpanHandlers = append(e.annotationSpanHandlers, fn)
 		}
+	}
+	if hooks.Budget > 0 {
+		e.budgetLimit = hooks.Budget
+	}
+	e.budgetArmed = true
+	if hooks.OnBudget != nil {
+		e.budgetHooks = append(e.budgetHooks, hooks.OnBudget)
+	}
+	if hooks.LineLimit > 0 {
+		e.lineLimit = hooks.LineLimit
+	}
+	if hooks.TreeLimit > 0 {
+		e.treeLimit = hooks.TreeLimit
+	}
+	e.lineArmed = true
+	e.treeArmed = true
+	if hooks.OnLimit != nil {
+		e.limitHooks = append(e.limitHooks, hooks.OnLimit)
 	}
 	return e
 }
@@ -184,6 +237,18 @@ func (e *DotCheckpointEngine) Snapshot() any {
 	return e.latestSnapshot
 }
 
+// LiveValue returns the live tree without cloning. Seat grafts share this object.
+func (e *DotCheckpointEngine) LiveValue() any {
+	if e.live == nil {
+		return nil
+	}
+	v, err := e.live.Value()
+	if err != nil {
+		return nil
+	}
+	return v
+}
+
 // CommittedAt returns bytes of buffer covered by completed phases.
 func (e *DotCheckpointEngine) CommittedAt() int { return e.committedAt }
 
@@ -200,6 +265,97 @@ func (e *DotCheckpointEngine) StreamProcessing() bool { return e.streamProcessin
 func (e *DotCheckpointEngine) History() *ParseHistory { return e.history }
 
 // BufferStats returns receive-buffer sizes.
+// Budget sets the receive-buffer length that notifies OnBudget once per crossing.
+func (e *DotCheckpointEngine) Budget(limit int) {
+	if limit > 0 {
+		e.budgetLimit = limit
+	} else {
+		e.budgetLimit = 0
+	}
+	e.noteBudget()
+}
+
+// OnBudget registers a watermark notice. The return value is ignored.
+func (e *DotCheckpointEngine) OnBudget(fn func(BufferStats)) {
+	if fn == nil {
+		return
+	}
+	e.budgetHooks = append(e.budgetHooks, fn)
+	e.noteBudget()
+}
+
+// ClearBudget turns the watermark off and drops registered hooks.
+func (e *DotCheckpointEngine) ClearBudget() {
+	e.budgetLimit = 0
+	e.budgetHooks = nil
+	e.budgetArmed = true
+}
+
+// LineLimit sets the open content length that notifies OnLimit once per crossing.
+func (e *DotCheckpointEngine) LineLimit(limit int) {
+	if limit > 0 {
+		e.lineLimit = limit
+	} else {
+		e.lineLimit = 0
+	}
+	e.noteLimit("line")
+}
+
+// TreeLimit sets the fed-tree length that notifies OnLimit once per crossing.
+func (e *DotCheckpointEngine) TreeLimit(limit int) {
+	if limit > 0 {
+		e.treeLimit = limit
+	} else {
+		e.treeLimit = 0
+	}
+	e.noteLimit("tree")
+}
+
+// OnLimit registers a line or tree ceiling notice.
+func (e *DotCheckpointEngine) OnLimit(fn func(map[string]any)) {
+	if fn == nil {
+		return
+	}
+	e.limitHooks = append(e.limitHooks, fn)
+	e.noteLimit("line")
+	e.noteLimit("tree")
+}
+
+// ClearLimit turns both ceilings off.
+func (e *DotCheckpointEngine) ClearLimit() {
+	e.lineLimit = 0
+	e.treeLimit = 0
+	e.limitHooks = nil
+	e.lineArmed = true
+	e.treeArmed = true
+}
+
+func (e *DotCheckpointEngine) noteBudget() {
+	if e.inBudget || e.budgetLimit <= 0 || len(e.budgetHooks) == 0 {
+		return
+	}
+	stats := e.BufferStats()
+	if stats.Length < e.budgetLimit {
+		e.budgetArmed = true
+		return
+	}
+	if !e.budgetArmed {
+		return
+	}
+	e.budgetArmed = false
+	e.inBudget = true
+	defer func() {
+		e.inBudget = false
+		if e.BufferStats().Length < e.budgetLimit {
+			e.budgetArmed = true
+		}
+	}()
+	hooks := append([]func(BufferStats){}, e.budgetHooks...)
+	for _, fn := range hooks {
+		fn(stats)
+	}
+}
+
 func (e *DotCheckpointEngine) BufferStats() BufferStats {
 	length := len(e.buf)
 	return BufferStats{
@@ -247,7 +403,7 @@ func (e *DotCheckpointEngine) CompactCommitted(dropHistory bool) (CompactResult,
 	}
 	cut := e.committedAt
 	if cut <= 0 {
-		return CompactResult{DiscardedBytes: 0, Length: len(e.buf)}, nil
+		return e.afterCompact(CompactResult{DiscardedBytes: 0, Length: len(e.buf)}), nil
 	}
 	if cut > len(e.buf) {
 		discarded := len(e.buf)
@@ -256,15 +412,19 @@ func (e *DotCheckpointEngine) CompactCommitted(dropHistory bool) (CompactResult,
 		e.segmentStart = 0
 		e.scanAt = 0
 		e.phaseLines = nil
-		return CompactResult{DiscardedBytes: discarded, Length: 0}, nil
+		return e.afterCompact(CompactResult{DiscardedBytes: discarded, Length: 0}), nil
 	}
 	// Drop committed prefix without copying the tail (slice forward).
 	e.buf = e.buf[cut:]
 	e.committedAt = 0
 	e.segmentStart = maxInt(0, e.segmentStart-cut)
 	e.scanAt = maxInt(0, e.scanAt-cut)
-	e.phaseLines = nil
-	return CompactResult{DiscardedBytes: cut, Length: len(e.buf)}, nil
+	return e.afterCompact(CompactResult{DiscardedBytes: cut, Length: len(e.buf)}), nil
+}
+
+func (e *DotCheckpointEngine) afterCompact(result CompactResult) CompactResult {
+	e.noteBudget()
+	return result
 }
 
 // JumpTo realtime-jumps the live head forward to history index.
@@ -308,8 +468,13 @@ func (e *DotCheckpointEngine) Push(chunk string) error {
 		return nil
 	}
 	e.appendBuffer(chunk)
+	e.observeOpenLine(chunk)
 	if e.streamProcessing {
 		e.scanDots(false)
+	}
+	e.noteBudget()
+	if !e.retainEvents && len(e.events) > 0 {
+		e.events = nil
 	}
 	return nil
 }
@@ -334,6 +499,7 @@ func (e *DotCheckpointEngine) finishBody() {
 		e.segmentStart = len(e.buf)
 		e.scanAt = len(e.buf)
 		e.phaseLines = nil
+		e.noteBudget()
 		return
 	}
 	e.scanDots(true)
@@ -346,6 +512,7 @@ func (e *DotCheckpointEngine) finishBody() {
 		e.storeCommit(len(e.buf), e.latestSnapshot, false)
 		e.hasLatest = true
 	}
+	e.noteBudget()
 }
 
 func (e *DotCheckpointEngine) scanDots(atEOF bool) {
@@ -849,11 +1016,287 @@ func (e *DotCheckpointEngine) peekCommit() any {
 	return e.committedSnap
 }
 
+func (e *DotCheckpointEngine) noteLimit(kind string) {
+	if e.inLimit {
+		return
+	}
+	limit := e.treeLimit
+	length := e.treeLen
+	if kind == "line" {
+		limit = e.lineLimit
+		length = e.openLineLen
+	}
+	if limit <= 0 || len(e.limitHooks) == 0 {
+		return
+	}
+	if length < limit {
+		if kind == "line" {
+			e.lineArmed = true
+		} else {
+			e.treeArmed = true
+		}
+		return
+	}
+	armed := e.treeArmed
+	if kind == "line" {
+		armed = e.lineArmed
+	}
+	if !armed {
+		return
+	}
+	if kind == "line" {
+		e.lineArmed = false
+	} else {
+		e.treeArmed = false
+	}
+	notice := map[string]any{"kind": kind, "length": length, "limit": limit, "paths": e.noticePaths}
+	e.inLimit = true
+	defer func() {
+		e.inLimit = false
+		now := e.treeLen
+		lim := e.treeLimit
+		if kind == "line" {
+			now = e.openLineLen
+			lim = e.lineLimit
+		}
+		if now < lim {
+			if kind == "line" {
+				e.lineArmed = true
+			} else {
+				e.treeArmed = true
+			}
+		}
+	}()
+	hooks := append([]func(map[string]any){}, e.limitHooks...)
+	for _, fn := range hooks {
+		fn(notice)
+	}
+}
+
+func (e *DotCheckpointEngine) observeOpenLine(chunk string) {
+	i := 0
+	for i < len(chunk) {
+		n := strings.IndexByte(chunk[i:], '\n')
+		r := strings.IndexByte(chunk[i:], '\r')
+		cut := -1
+		switch {
+		case n >= 0 && r >= 0:
+			if n < r {
+				cut = i + n
+			} else {
+				cut = i + r
+			}
+		case n >= 0:
+			cut = i + n
+		case r >= 0:
+			cut = i + r
+		}
+		end := len(chunk)
+		if cut >= 0 {
+			end = cut
+		}
+		e.absorbOpenPiece(chunk[i:end])
+		if cut < 0 {
+			return
+		}
+		e.openStarted = false
+		e.openStructural = false
+		e.openValue = false
+		e.openLineLen = 0
+		e.lineArmed = true
+		i = cut + 1
+		if chunk[cut] == '\r' && i < len(chunk) && chunk[i] == '\n' {
+			i++
+		}
+	}
+}
+
+func (e *DotCheckpointEngine) absorbOpenPiece(piece string) {
+	if piece == "" {
+		return
+	}
+	i := 0
+	if !e.openStarted {
+		e.openStarted = true
+		e.openStructural = strings.ContainsRune("><=!&@?#-", rune(piece[0]))
+		if e.openStructural {
+			return
+		}
+	} else if e.openStructural {
+		return
+	}
+	if !e.openValue {
+		colon := strings.IndexByte(piece[i:], ':')
+		if colon < 0 {
+			return
+		}
+		e.openValue = true
+		i += colon + 1
+	}
+	add := len(piece) - i
+	if add <= 0 {
+		return
+	}
+	e.openLineLen += add
+	e.noteLimit("line")
+}
+
+func (e *DotCheckpointEngine) accountTreeLine(line string) {
+	if line == "" || line == "." {
+		return
+	}
+	structural := strings.ContainsRune("><=!&@?#-", rune(line[0]))
+	colon := strings.IndexByte(line, ':')
+	size := len(line)
+	if !structural && colon >= 0 {
+		size = colon + (len(line) - colon - 1)
+	}
+	e.treeLen += size
+	e.noteLimit("tree")
+}
+
+// RetainEvents keeps content lines after Push. The default drops that batch.
+func (e *DotCheckpointEngine) RetainEvents() {
+	e.retainEvents = true
+	if e.events == nil {
+		e.events = []string{}
+	}
+}
+
+// Events is the retained content-line log. Empty when retention is off.
+func (e *DotCheckpointEngine) Events() []string {
+	out := make([]string, len(e.events))
+	copy(out, e.events)
+	return out
+}
+
+func (e *DotCheckpointEngine) noteEvent(line string) {
+	colon := strings.IndexByte(line, ':')
+	if colon > 0 && !strings.HasPrefix(line, ">") && !strings.HasPrefix(line, "<") &&
+		!strings.HasPrefix(line, "!") && !strings.HasPrefix(line, "@") &&
+		!strings.HasPrefix(line, "=") && !strings.HasPrefix(line, "&") {
+		e.events = append(e.events, line)
+	}
+}
+
+// Watch records a path. Unwatched sibling keys are not fed into the live tree.
+func (e *DotCheckpointEngine) Watch(path []string) *DotCheckpointEngine {
+	if path == nil {
+		return e
+	}
+	e.watches = append(e.watches, append([]string(nil), path...))
+	return e
+}
+
 func (e *DotCheckpointEngine) feedLiveLines(lines []string) {
 	e.ensureLive()
 	e.committedSnap = nil
 	e.commitFromLive = true
-	e.live.FeedLines(lines)
+	visible := lines
+	if len(e.watches) > 0 {
+		visible = e.visibleLines(lines)
+	}
+	e.live.FeedLines(visible)
+	for _, line := range visible {
+		e.accountTreeLine(line)
+	}
+	if e.retainEvents {
+		for _, line := range visible {
+			e.noteEvent(line)
+		}
+	}
+}
+
+func (e *DotCheckpointEngine) visibleLines(lines []string) []string {
+	if len(e.watches) == 0 {
+		return lines
+	}
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if e.watchOmit > 0 {
+			e.bumpWatchOmit(line)
+			continue
+		}
+		if enter, ok := e.watchEnter(line); ok && enter[len(enter)-1] != "" && !e.watchKeeps(enter) {
+			e.watchOmit = 1
+			continue
+		}
+		if colon := strings.IndexByte(line, ':'); colon > 0 && !strings.HasPrefix(line, ">") &&
+			!strings.HasPrefix(line, "<") && !strings.HasPrefix(line, "!") &&
+			!strings.HasPrefix(line, "@") && !strings.HasPrefix(line, "=") && !strings.HasPrefix(line, "&") {
+			path := append(append([]string{}, e.watchStack...), line[:colon])
+			if !e.watchKeeps(path) {
+				continue
+			}
+			out = append(out, line)
+			continue
+		}
+		out = append(out, line)
+		e.watchMove(line)
+	}
+	return out
+}
+
+func (e *DotCheckpointEngine) watchPrefix(path, sub []string) bool {
+	if len(path) > len(sub) {
+		return false
+	}
+	for i := range path {
+		if path[i] != sub[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func (e *DotCheckpointEngine) watchKeeps(path []string) bool {
+	for _, sub := range e.watches {
+		if e.watchPrefix(path, sub) || e.watchPrefix(sub, path) {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *DotCheckpointEngine) watchEnter(line string) ([]string, bool) {
+	switch {
+	case line == ">" || line == "-":
+		return nil, false
+	case strings.HasPrefix(line, ">") && strings.HasSuffix(line, "-") && len(line) > 2:
+		return append(append([]string{}, e.watchStack...), line[1:len(line)-1]), true
+	case strings.HasPrefix(line, ">") && len(line) > 1:
+		return append(append([]string{}, e.watchStack...), line[1:]), true
+	default:
+		return nil, false
+	}
+}
+
+func (e *DotCheckpointEngine) watchMove(line string) {
+	switch {
+	case line == ">" || line == "-":
+		return
+	case strings.HasPrefix(line, ">") && strings.HasSuffix(line, "-") && len(line) > 2:
+		e.watchStack = append(e.watchStack, line[1:len(line)-1])
+	case strings.HasPrefix(line, ">") && len(line) > 1:
+		e.watchStack = append(e.watchStack, line[1:])
+	case line == "<" || (strings.HasPrefix(line, "<") && len(line) > 1):
+		if len(e.watchStack) > 0 {
+			e.watchStack = e.watchStack[:len(e.watchStack)-1]
+		}
+	}
+}
+
+func (e *DotCheckpointEngine) bumpWatchOmit(line string) {
+	switch {
+	case line == ".":
+		e.watchOmit = 0
+	case line == ">" || line == "-" || (strings.HasPrefix(line, ">") && len(line) > 1):
+		e.watchOmit++
+	case line == "<" || (strings.HasPrefix(line, "<") && len(line) > 1):
+		if e.watchOmit > 0 {
+			e.watchOmit--
+		}
+	}
 }
 
 func (e *DotCheckpointEngine) buildDiff(raw string) diffBuild {

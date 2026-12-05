@@ -3,7 +3,7 @@
 [English](API.md) · [简体中文](API.zh-CN.md)
 
 **协议版本**: v0.7.0 Frozen  
-**SDK 版本**: 0.17.0（Java）  
+**SDK 版本**: 0.18.0（Java）  
 **运行时**: **Java 17+** · 产物 **`io.github.aboutuip:xaiop`**（Maven Central；Java 包名 `io.xaiop.*`；单 JAR，零 runtime 依赖）  
 **代码**: [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/)（`src/main/java/io/xaiop/`）  
 **对等矩阵**: [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · **产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) · **发行索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)  
@@ -69,9 +69,9 @@ Java 仅交付 **一个 JAR**。**没有** `xaiop/browser` / `xaiop/core` 子路
 
 ```xml
 <dependency>
-  <groupId>io.xaiop</groupId>
+  <groupId>io.github.aboutuip</groupId>
   <artifactId>xaiop</artifactId>
-  <version>0.17.0</version>
+  <version>0.18.0</version>
 </dependency>
 ```
 
@@ -128,7 +128,7 @@ hub.close().join();
 
 ## 2. 核心概念
 
-**XAIOP 线格式**是面向流式的、按行组织的 **Cursor 构造协议**。本文档描述的是 **协议包 0.7.0 Frozen** 的 Java 实现（SDK **0.17.0**），在可观测语义上对齐 Node 参考实现（[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)）。
+**XAIOP 线格式**是面向流式的、按行组织的 **Cursor 构造协议**。本文档描述的是 **协议包 0.7.0 Frozen** 的 Java 实现（SDK **0.18.0**），在可观测语义上对齐 Node 参考实现（[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)）。
 
 - 完整文法：[../../protocol/syntax.zh-CN.md](../../protocol/syntax.zh-CN.md)
 - 封存与发行索引：[../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
@@ -321,7 +321,9 @@ new XaiopByteParser(String mode, boolean symbolKeys, boolean demuxControl)
 push(String chunk) / push(byte[] chunk)
 finish()
 value()                 // 仅 addressable；walk 抛 code "no-tree"
-events()
+events()                // 每次调用后清空，除非 retainEvents()
+retainEvents()
+watch(path) / watchAll()
 
 new XaiopByteParser.Sink(String mode, boolean symbolKeys, boolean demuxControl)
 on(path, mode, onText, onCommit)
@@ -329,6 +331,8 @@ on(path, mode, onText, onCommit, onCancel, onRecover)
 onEvent(listener)       // 原样转发每一条解析事件
 push(String) / push(byte[]) / finish() / value()
 ```
+
+`push` 和 `finish` 返回这一次的事件，然后从 `events()` 丢掉，除非调用过 `retainEvents()`。`on` 订阅自己的路径。`onEvent` 保留整份文档。没有订阅时，返回的这一批和 `value()` 与全量解析相同。
 
 `mode` 为 `"walk"` 或 `"addressable"`。第四个构造参数 `recover` 为 `"off"`（默认）、`"structure"` 或 `"guess"`，语义同 Node §3.4。`append` 只收文本，`replace` / `clone` 只收提交。路径必须整段相等。`clone` 使用 `Json.deepClone`。
 
@@ -576,6 +580,7 @@ stream.send(new XaiopStream.SendOptions().transport(TransportKind.HTTP));
 | `onChunk` / `onChunkWithMeta` / 迭代器 | 相 / 窗口边界 | Diff JSON；空相可为 `null`；**meta** 可含 `seq` / `seqs`（相位序号，§7.7）与 `typeCheckEscapePaths`。Diff 已相对 Commit 隔离 — **按引用投递**（与 Node 对齐）；多 listener 共享同一分片时请谨慎突变 |
 | `getCommittedSnapshot()` | 每次 commit 后 | 截至最近 `.` / EOF 的累积后写覆盖 |
 | `bufferStats()` / `compactCommitted(...)` | 中途 | 接收缓冲大小 / 丢弃已提交线文（保留活树） |
+| `budget(n)` / `onBudget(fn)` | 中途 | 接收缓冲长度越过 `n` 时通知一次。钩子自己调用 `compactCommitted` |
 | `getSnapshot()` / `onDone` | finish 后 | 全缓冲解析；空 → `{}` |
 | 中途 `getSnapshot()` | `streaming` | 通常 `null` / 未设置 |
 
@@ -980,7 +985,7 @@ engine.setCompatFix(CompatFixId.forcedRoot, false); // 模式关闭时返回 fal
 | 导出 | 值 / 说明 |
 | --- | --- |
 | `Xaiop.PROTOCOL_VERSION` | `"0.7.0"` |
-| `Xaiop.SDK_VERSION` | `"0.17.0"` |
+| `Xaiop.SDK_VERSION` | `"0.18.0"` |
 | `DotPolicy` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM`（字符串常量） |
 | `MergeConflict` | `OVERWRITE` · `KEEP` |
 | `StreamMode` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -1039,6 +1044,31 @@ try {
   System.err.println(e.getPath() + " " + e.getMessage());
 }
 ```
+
+---
+
+## 座席
+
+`io.xaiop.XaiopSession`，SDK **0.18.0**。协议保持 **0.7.0** Frozen。默认 `seats` 为 false，`capabilities()` 不含 `xaiop/slice/v1`。可观察结果与 [Node §12](../nodejs/API.zh-CN.md#12-座席) 相同。叙述见 [../nodejs/notes/seats.zh-CN.md](../nodejs/notes/seats.zh-CN.md)。
+
+用 `XaiopSession.Options` 构造。`onSeatError` 收到 `SeatError`，`code()` 是那个字符串。`onDecide` 在 demux 之前对 socket 文本跑一次。
+
+| Java | Node |
+| --- | --- |
+| `spine()` | `spine` |
+| `openSlice(Map)` | `openSlice` |
+| `seat(path)` / `seat(path, parent)` | `seat` |
+| `ingest` / `finish` / `value` | 同名 |
+| `join(Map)` | `join({ paths, logSeq, requirePresent })` |
+| `takeOutbound()` | `takeOutbound` |
+| `setResumeLog` / `getResumeState` / `resumeWire` | 同名 |
+| `socketBudget` / `transportDown` / `transportDown(id)` | `socketBudget` / `transportDown` |
+| `Seat.watch` / `budget` / `onBudget` / `treeLimit` / `onLimit` / `compact` | 同一职责 |
+| `retainEvents` / `events` | `retainEvents` / `events` |
+| `write` / `writePhase` | `write` / `writePhase` |
+| `leave` / `abort` | `leave` / `abort` |
+
+`openSlice` 失败，以及 consumer 或已关闭车道上的 `write`，抛 `SeatError`。软结果，包括 `SEAT_ROOT_MISMATCH`，留在 `onSeatError`。Go 对这些会抛的调用返回 `error`。Python 抛 `SeatError`，方法名是 `open_slice`、`take_outbound`、`set_resume_log`。
 
 ---
 

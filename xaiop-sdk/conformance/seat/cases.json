@@ -1,0 +1,6703 @@
+[
+  {
+    "name": "conf.classic-unchanged",
+    "seats": false,
+    "expectCapabilitiesOmits": "xaiop/slice/v1",
+    "steps": [
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "quiet": true
+      },
+      {
+        "spine": {
+          "logSeq": 1,
+          "state": "steady",
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "seat.phase-close-steady",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:ab\n.\n"
+      },
+      {
+        "spine": {
+          "state": "steady",
+          "logSeq": 1,
+          "value": {
+            "k": "ab"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.seq-gap",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 3
+        }
+      },
+      {
+        "text": ">\nk:ab\n.\n"
+      },
+      {
+        "error": "SLICE_SEQ_GAP"
+      },
+      {
+        "spine": {
+          "logSeq": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.dup-hello-other-path",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "p1"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "p2"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "error": "SLICE_HELLO_CONFLICT"
+      },
+      {
+        "seat": {
+          "path": [
+            "p1"
+          ],
+          "state": "partial"
+        }
+      },
+      {
+        "seatMissing": [
+          "p2"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "bound.prefix-path",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "a",
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "error": "SEAT_PATH_CONFLICT"
+      }
+    ]
+  },
+  {
+    "name": "chaos.hello-before-session",
+    "seats": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "p1"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "error": "SLICE_NO_SESSION"
+      }
+    ]
+  },
+  {
+    "name": "frame.unknown-op-keeps-binding",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "p1"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "nope",
+          "id": "a"
+        }
+      },
+      {
+        "error": "SLICE_UNKNOWN_OP"
+      },
+      {
+        "seat": {
+          "path": [
+            "p1"
+          ],
+          "state": "partial"
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.role-duplex-child",
+    "seats": true,
+    "open": {
+      "path": [
+        "a"
+      ],
+      "role": "duplex"
+    },
+    "error": "SLICE_ROLE_INVALID"
+  },
+  {
+    "name": "neg.join-cut-0",
+    "seats": true,
+    "join": {
+      "paths": [
+        [
+          "a"
+        ]
+      ],
+      "logSeq": 0
+    },
+    "error": "JOIN_CUT_INVALID"
+  },
+  {
+    "name": "bound.resume-future",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "resume",
+          "id": "a",
+          "fromSeq": 4,
+          "epoch": 0,
+          "path": [
+            "a"
+          ],
+          "parent": null
+        }
+      },
+      {
+        "error": "SLICE_RESUME_FUTURE"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial"
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.ack-ahead",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "ack",
+          "id": "a",
+          "seq": 3
+        }
+      },
+      {
+        "error": "SLICE_ACK_AHEAD"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.stale-epoch",
+    "seats": true,
+    "sessionHello": true,
+    "epoch": 2,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 1,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "error": "SLICE_EPOCH_STALE"
+      },
+      {
+        "seatMissing": [
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "chaos.dual-token",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "other"
+        }
+      },
+      {
+        "error": "SLICE_DUAL_WRITER"
+      }
+    ]
+  },
+  {
+    "name": "neg.require-present",
+    "seats": true,
+    "sessionHello": true,
+    "join": {
+      "paths": [
+        [
+          "missing"
+        ]
+      ],
+      "logSeq": 1,
+      "requirePresent": true
+    },
+    "joinStatus": "failed",
+    "joinCode": "JOIN_SEAT_ABSENT"
+  },
+  {
+    "name": "chaos.abort-one",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:2\n.\n"
+      },
+      {
+        "slice": {
+          "op": "abort",
+          "id": "a",
+          "code": "stop"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "absent"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 1,
+          "value": {
+            "m": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "join.latch-survives-reopen",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "p1"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "p2"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "join": {
+          "paths": [
+            [
+              "p1"
+            ],
+            [
+              "p2"
+            ]
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "joinStatus": "pending"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:2\n.\n"
+      },
+      {
+        "joinStatus": "satisfied"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:9\n.\n"
+      },
+      {
+        "joinStatus": "satisfied"
+      },
+      {
+        "joinValue": {
+          "index": 0,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "quantum.solo-no-idle",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "openWrite": {
+      "path": [
+        "a"
+      ],
+      "id": "a",
+      "text": "k:1\nk:2\n.\n"
+    },
+    "outboundOmits": "yield"
+  },
+  {
+    "name": "quantum.ring-two-ready",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 32,
+    "maxHoldLines": 32,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 32
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 32
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "a01:1\na02:1\na03:1\na04:1\na05:1\na06:1\na07:1\na08:1\na09:1\na10:1\na11:1\na12:1\na13:1\na14:1\na15:1\na16:1\na17:1\na18:1\na19:1\na20:1\na21:1\na22:1\na23:1\na24:1\na25:1\na26:1\na27:1\na28:1\na29:1\na30:1\na31:1\na32:1\na33:1\na34:1\na35:1\na36:1\na37:1\na38:1\na39:1\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": "b01:1\nb02:1\nb03:1\nb04:1\nb05:1\nb06:1\nb07:1\nb08:1\nb09:1\nb10:1\nb11:1\nb12:1\nb13:1\nb14:1\nb15:1\nb16:1\nb17:1\nb18:1\nb19:1\nb20:1\nb21:1\nb22:1\nb23:1\nb24:1\nb25:1\nb26:1\nb27:1\nb28:1\nb29:1\nb30:1\nb31:1\nb32:1\nb33:1\nb34:1\nb35:1\nb36:1\nb37:1\nb38:1\nb39:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "order": [
+            "a01",
+            "a32",
+            "yield",
+            "b01",
+            "b32",
+            "yield",
+            "a33",
+            "a39",
+            "b33",
+            "b39"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.hash-projection-not-in-json",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#p1\nk:aa\n.\n"
+      },
+      {
+        "valueOmits": "p1"
+      }
+    ]
+  },
+  {
+    "name": "neg.limit-does-not-change-state",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "treeLimit": 1
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:abcd\n.\n"
+      },
+      {
+        "spine": {
+          "state": "steady"
+        }
+      },
+      {
+        "limitNotified": true
+      }
+    ]
+  },
+  {
+    "name": "seat.absent-hello-partial",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "reason": "hello",
+          "logSeq": 0
+        }
+      },
+      {
+        "quiet": true
+      }
+    ]
+  },
+  {
+    "name": "chaos.dup-hello",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "reason": "hello",
+          "logSeq": 0
+        }
+      },
+      {
+        "quiet": true
+      }
+    ]
+  },
+  {
+    "name": "frame.ignore-unknown-field",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a",
+          "note": "extra"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "reason": "hello"
+        }
+      },
+      {
+        "quiet": true
+      }
+    ]
+  },
+  {
+    "name": "seat.null-phase-is-value",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ".\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "logSeq": 1,
+          "value": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.empty-phase-logSeq",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ".\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "seat.empty-no-phase",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "leave",
+          "id": "a",
+          "seq": 0
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "absent",
+          "reason": "left",
+          "logSeq": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "seat.leave-retains-value",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "leave",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "absent",
+          "reason": "left",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "seat.reopen-partial",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "logSeq": 1
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:2\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "reason": "phase-open",
+          "logSeq": 1
+        }
+      },
+      {
+        "text": ".\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "reason": "phase-closed",
+          "logSeq": 2,
+          "value": {
+            "k": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "join.snapshot-is-current-not-history",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:2\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 3
+        }
+      },
+      {
+        "text": ">\nk:3\n.\n"
+      },
+      {
+        "join": {
+          "paths": [
+            [
+              "a"
+            ]
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "joinStatus": "satisfied"
+      },
+      {
+        "joinValue": {
+          "index": 0,
+          "value": {
+            "k": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "join.late-seat-waits",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "join": {
+          "paths": [
+            [
+              "a"
+            ],
+            [
+              "b"
+            ]
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "joinStatus": "pending"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "joinStatus": "pending"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:2\n.\n"
+      },
+      {
+        "joinStatus": "satisfied"
+      }
+    ]
+  },
+  {
+    "name": "bound.unbound-line",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "error": "SLICE_UNBOUND_LINE"
+      },
+      {
+        "spine": {
+          "logSeq": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.root-mismatch",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b",
+          "root": "array"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": "-\n:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>b\n<\n.\n"
+      },
+      {
+        "error": "SEAT_ROOT_MISMATCH"
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "state": "partial",
+          "reason": "root-mismatch"
+        }
+      }
+    ]
+  },
+  {
+    "name": "graft.array-root",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b",
+          "root": "array"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": "-\n:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>b-\n<\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "state": "steady",
+          "value": [
+            1
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.empty-name-projection",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#\nk:1\n.\n"
+      },
+      {
+        "error": "PROJECTION_NAME_EMPTY"
+      },
+      {
+        "spine": {
+          "state": "steady",
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.duplicate-projection-name",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#p\n#p\nk:1\n.\n"
+      },
+      {
+        "error": "PROJECTION_NAME_DUP"
+      },
+      {
+        "seat": {
+          "path": [
+            "p"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "seatMissing": [
+          "p2"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "bound.provisional-not-in-join",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n"
+      },
+      {
+        "join": {
+          "paths": [
+            [
+              "b"
+            ]
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "joinStatus": "pending"
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.late-spine",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "reason": "orphan",
+          "logSeq": 1
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "reason": "attached",
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.path-lost-reattach",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "logSeq": 1
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\n&a\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "reason": "path-lost",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 3
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.note-hash-content",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nnote:#x\n.\n"
+      },
+      {
+        "spine": {
+          "value": {
+            "note": "#x"
+          }
+        }
+      },
+      {
+        "seatMissing": [
+          "#x"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "neg.bang-not-root",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "text": "#!xaiop/session/v1\n{\"sessionId\":\"sess\",\"role\":\"producer\",\"capabilities\":[],\"epoch\":0}\n"
+      },
+      {
+        "seatMissing": [
+          "xaiop"
+        ]
+      },
+      {
+        "quiet": true
+      }
+    ]
+  },
+  {
+    "name": "chaos.spine-never",
+    "seats": true,
+    "steps": [
+      {
+        "join": {
+          "paths": [
+            [
+              "missing"
+            ]
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "joinStatus": "pending"
+      },
+      {
+        "close": true
+      },
+      {
+        "joinStatus": "failed"
+      },
+      {
+        "joinCode": "JOIN_SESSION_CLOSED"
+      }
+    ]
+  },
+  {
+    "name": "chaos.leave-during-join",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "join": {
+          "paths": [
+            [
+              "a"
+            ]
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "joinStatus": "satisfied"
+      },
+      {
+        "slice": {
+          "op": "leave",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "joinStatus": "satisfied"
+      },
+      {
+        "joinValue": {
+          "index": 0,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "join": {
+          "paths": [
+            [
+              "b"
+            ]
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "joinStatus": "pending"
+      },
+      {
+        "slice": {
+          "op": "leave",
+          "id": "b",
+          "seq": 0
+        }
+      },
+      {
+        "joinStatus": "failed"
+      },
+      {
+        "joinCode": "JOIN_SEAT_LEFT"
+      }
+    ]
+  },
+  {
+    "name": "chaos.socket-down-not-abort",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "mode": "split",
+          "role": "producer"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "join": {
+          "paths": [
+            [
+              "a"
+            ]
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "joinStatus": "satisfied"
+      },
+      {
+        "transport": "down"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "transport": "down"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "transport": "up"
+        }
+      },
+      {
+        "joinStatus": "satisfied"
+      },
+      {
+        "transport": "up"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "transport": "up"
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.decide-before-demux",
+    "seats": true,
+    "sessionHello": true,
+    "decideDrop": "skip:1",
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:ab\nskip:1\n.\n"
+      },
+      {
+        "spine": {
+          "logSeq": 1,
+          "value": {
+            "k": "ab"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.decide-drop-dot",
+    "seats": true,
+    "sessionHello": true,
+    "decideDrop": ".",
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "spine": {
+          "logSeq": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.parent-cycle",
+    "seats": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "parent": [
+            "b"
+          ],
+          "role": "producer"
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "parent": [
+            "a"
+          ],
+          "role": "producer"
+        },
+        "error": "SLICE_PARENT_CYCLE"
+      },
+      {
+        "seatMissing": [
+          "b"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "bound.consumer-writes",
+    "seats": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "consumer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\n"
+        },
+        "error": "SLICE_WRITE_REJECTED"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "logSeq": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.closed-write",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "slice": {
+          "op": "abort",
+          "id": "a",
+          "code": "stop"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\n"
+        },
+        "error": "LANE_CLOSED"
+      }
+    ]
+  },
+  {
+    "name": "seat.finish-tail-allocates",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 0
+        }
+      },
+      {
+        "finish": true
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.quantum-0-capped",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 0,
+    "maxHoldLines": 2,
+    "openWrite": [
+      {
+        "path": [
+          "a"
+        ],
+        "id": "a",
+        "text": "k:1\nk:2\nk:3\n.\n"
+      },
+      {
+        "path": [
+          "b"
+        ],
+        "id": "b",
+        "text": "m:1\nm:2\nm:3\n.\n"
+      }
+    ],
+    "outboundHas": [
+      "yield"
+    ]
+  },
+  {
+    "name": "bound.epoch-without-abort",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 2,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "error": "SLICE_HELLO_CONFLICT"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "epoch": 0,
+          "logSeq": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "seat.reenter-same-epoch-continues-logSeq",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "leave",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:2\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 2,
+          "epoch": 0,
+          "value": {
+            "k": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "seat.epoch-bump-resets-logSeq",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "abort",
+          "id": "a",
+          "code": "stop"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 3,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:3\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "epoch": 3,
+          "value": {
+            "k": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.projection-drop-leave",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#p1\nk:aa\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "p1"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nz:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "p1"
+          ],
+          "state": "absent",
+          "reason": "left"
+        }
+      },
+      {
+        "spine": {
+          "state": "steady",
+          "logSeq": 2
+        }
+      }
+    ]
+  },
+  {
+    "name": "graft.adopt-empty-object",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "sessionValue": {
+          "a": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.intrusion-at",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\nkeep:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:2\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\n@a\nz:9\nkeep:2\n.\n"
+      },
+      {
+        "error": "SEAT_SPINE_INTRUSION"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "m": 2
+          }
+        }
+      },
+      {
+        "spine": {
+          "value": {
+            "a": {
+              "m": 2
+            },
+            "keep": 2,
+            "z": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.frame-split",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:2\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1"
+      },
+      {
+        "slice": {
+          "op": "yield",
+          "id": "a"
+        }
+      },
+      {
+        "error": "SLICE_FRAME_SPLIT"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "absent"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 1,
+          "value": {
+            "m": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.watch-omits-unwatched-seat",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "watch": {
+          "path": [
+            "keep"
+          ]
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nkeep:1\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:2\nn:3\n.\n"
+      },
+      {
+        "sessionValue": {
+          "keep": 1
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "m": 2,
+            "n": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.watch-relative-to-seat-root",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:2\nn:3\n.\n"
+      },
+      {
+        "watch": {
+          "seat": [
+            "a"
+          ],
+          "path": [
+            "m"
+          ]
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "m": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.socket-budget-separate",
+    "seats": true,
+    "sessionHello": true,
+    "socketBudget": 12,
+    "steps": [
+      {
+        "socketHits": 1,
+        "seatHits": 0
+      }
+    ]
+  },
+  {
+    "name": "bound.budget-return-ignored",
+    "seats": true,
+    "sessionHello": true,
+    "socketBudget": 1000000,
+    "steps": [
+      {
+        "socketHits": 0
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "budget": {
+          "n": 4
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "seatHitsMin": 1
+      },
+      {
+        "socketHits": 0
+      },
+      {
+        "spine": {
+          "state": "steady",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.compact-keeps-logSeq",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nkeep:1\n.\n"
+      },
+      {
+        "compact": {
+          "dropHistory": true
+        }
+      },
+      {
+        "spine": {
+          "logSeq": 1,
+          "state": "steady",
+          "value": {
+            "keep": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.amp-inside-child",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nkeep:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:1\nn:2\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": "&m\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 2,
+          "value": {
+            "n": 2
+          }
+        }
+      },
+      {
+        "spine": {
+          "value": {
+            "keep": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.broadcast-skip-inside",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>box\nk:1\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>keep\n>box\nk:1\n<\n<\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 2
+        }
+      },
+      {
+        "text": "!box\nk:9\n.\n"
+      },
+      {
+        "sessionValue": {
+          "keep": {
+            "box": {
+              "k": 9
+            }
+          },
+          "a": {
+            "box": {
+              "k": 1
+            }
+          }
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 3
+        }
+      },
+      {
+        "text": ">\n&keep\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 4
+        }
+      },
+      {
+        "text": "!box\nk:8\n.\n"
+      },
+      {
+        "sessionValue": {
+          "a": {
+            "box": {
+              "k": 1
+            }
+          }
+        }
+      },
+      {
+        "quiet": true
+      }
+    ]
+  },
+  {
+    "name": "chaos.bang-inside-child",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nkeep:1\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>box\nk:1\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": "!box\nk:9\n.\n"
+      },
+      {
+        "spine": {
+          "value": {
+            "keep": 1,
+            "a": {
+              "box": {
+                "k": 9
+              }
+            }
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "box": {
+              "k": 9
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.span-null-keeps-graft",
+    "seats": true,
+    "sessionHello": true,
+    "span": "null",
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\n#note\ngone:1\n>a\nzz:9\n<\n.\n"
+      },
+      {
+        "error": "SEAT_SPAN_COVERS_GRAFT"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "sessionValue": {
+          "a": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "spine": {
+          "state": "steady"
+        }
+      },
+      {
+        "escapeEmpty": true
+      }
+    ]
+  },
+  {
+    "name": "neg.span-undefined-still-escapes",
+    "seats": true,
+    "sessionHello": true,
+    "span": "keep",
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#p\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "p"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "spine": {
+          "value": {
+            "k": 1
+          },
+          "state": "steady"
+        }
+      },
+      {
+        "escapeHas": "k"
+      }
+    ]
+  },
+  {
+    "name": "neg.projection-does-not-escape-alone",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#p\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "p"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "spine": {
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "escapeEmpty": true
+      }
+    ]
+  },
+  {
+    "name": "bound.snapshot-seq-mismatch",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "resume",
+          "id": "a",
+          "fromSeq": 0,
+          "epoch": 0,
+          "path": [
+            "a"
+          ],
+          "parent": null
+        }
+      },
+      {
+        "slice": {
+          "op": "snapshot",
+          "id": "a",
+          "seq": 2,
+          "tree": {
+            "k": 9
+          }
+        }
+      },
+      {
+        "error": "SLICE_RESUME_MISMATCH"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 0,
+          "value": null
+        }
+      },
+      {
+        "slice": {
+          "op": "snapshot",
+          "id": "a",
+          "seq": 0,
+          "tree": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:2\n.\n"
+      },
+      {
+        "slice": {
+          "op": "resume",
+          "id": "a",
+          "fromSeq": 1,
+          "epoch": 0,
+          "path": [
+            "a"
+          ],
+          "parent": null
+        }
+      },
+      {
+        "slice": {
+          "op": "snapshot",
+          "id": "a",
+          "seq": 1,
+          "tree": {
+            "k": 8
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "projection.stack-nested",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#outer\nk:1\n>box\n#inner\nm:2\n<\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "outer"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "outer",
+            "inner"
+          ],
+          "parent": [
+            "outer"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "valueOmits": "outer"
+      },
+      {
+        "spine": {
+          "value": {
+            "k": 1,
+            "box": {
+              "m": 2
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.nested-hash",
+    "seats": true,
+    "sessionHello": true,
+    "span": "keep",
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\npre:1\n#outer\n>box\n#inner\nm:2\n<\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "outer"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "outer",
+            "inner"
+          ],
+          "parent": [
+            "outer"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "valueOmits": "outer"
+      },
+      {
+        "spine": {
+          "value": {
+            "pre": 1,
+            "box": {
+              "m": 2
+            }
+          }
+        }
+      },
+      {
+        "escapeHas": "box"
+      }
+    ]
+  },
+  {
+    "name": "chaos.peer-without-capability",
+    "seats": true,
+    "steps": [
+      {
+        "text": "#!xaiop/session/v1\n{\"sessionId\":\"peer\",\"role\":\"duplex\",\"capabilities\":[\"xaiop/types/v1\",\"xaiop/session/v1\",\"xaiop/resume/v1\",\"xaiop/ack/v1\",\"xaiop/snapshot/v1\",\"xaiop/seq/v1\"],\"epoch\":0}\n"
+      },
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        },
+        "error": "SLICE_PEER_CAPABILITY"
+      },
+      {
+        "take": {
+          "empty": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.hold-before-hello",
+    "seats": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "empty": true
+        }
+      },
+      {
+        "text": "#!xaiop/session/v1\n{\"sessionId\":\"sess\",\"role\":\"duplex\",\"capabilities\":[\"xaiop/types/v1\",\"xaiop/session/v1\",\"xaiop/resume/v1\",\"xaiop/ack/v1\",\"xaiop/snapshot/v1\",\"xaiop/seq/v1\",\"xaiop/slice/v1\"],\"epoch\":0}\n"
+      },
+      {
+        "take": {
+          "has": [
+            "k:1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.mode-locked",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "lanes": {
+          "mode": "split"
+        },
+        "error": "LANE_MODE_LOCKED"
+      }
+    ]
+  },
+  {
+    "name": "bound.stream-processing-off",
+    "seats": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "role": "producer",
+          "streamProcessing": false
+        },
+        "error": "SEAT_REQUIRES_STREAM"
+      }
+    ]
+  },
+  {
+    "name": "neg.slice-not-found",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "seq",
+          "id": "missing",
+          "seq": 1
+        }
+      },
+      {
+        "error": "SLICE_NOT_FOUND"
+      }
+    ]
+  },
+  {
+    "name": "bound.seq-double-stamp",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "text": "#!xaiop/seq/v1\n{\"seq\":1}\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "error": "SLICE_SEQ_DOUBLE"
+      },
+      {
+        "spine": {
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.crlf-split-lf",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\r"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": "m:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "omits": "k:1",
+          "has": [
+            "m:1"
+          ]
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:1\n.\n"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.escaped-newline-not-a-line",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:a\\nb\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:a\\nb\n"
+          ],
+          "omits": "yield"
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.quantum-yield-not-logSeq",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": ">\nk:1\nk:2\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": ">\nm:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "\"op\":\"yield\"",
+            "\"op\":\"open\""
+          ]
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.span-object-ignores-graft-keys",
+    "seats": true,
+    "sessionHello": true,
+    "span": "remount",
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\n#note\n>a\nzz:9\n<\ngone:1\n.\n"
+      },
+      {
+        "error": "SEAT_SPAN_COVERS_GRAFT"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "sessionValue": {
+          "a": {
+            "k": 1
+          },
+          "keep": 3
+        }
+      },
+      {
+        "escapeHas": "keep"
+      },
+      {
+        "seat": {
+          "path": [
+            "note"
+          ],
+          "reason": "projected"
+        }
+      }
+    ]
+  },
+  {
+    "name": "graft.shell-keys",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\nshell:1\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:2\n.\n"
+      },
+      {
+        "sessionValue": {
+          "a": {
+            "shell": 1,
+            "k": 2
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "k": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.hash-still-annotation",
+    "seats": true,
+    "symbolKeys": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#k\na:1\n.\n"
+      },
+      {
+        "spine": {
+          "value": {
+            "a": 1
+          }
+        }
+      },
+      {
+        "valueOmits": "k"
+      }
+    ]
+  },
+  {
+    "name": "neg.symbol-key-not-projection",
+    "seats": true,
+    "symbolKeys": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n\u001f#k:1\na:2\n.\n"
+      },
+      {
+        "spine": {
+          "value": {
+            "#k": 1,
+            "a": 2
+          }
+        }
+      },
+      {
+        "seatMissing": [
+          "#k"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "conf.join-cut-2",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:1\n.\n"
+      },
+      {
+        "join": {
+          "paths": [
+            [
+              "a"
+            ],
+            [
+              "b"
+            ]
+          ],
+          "logSeq": 2
+        }
+      },
+      {
+        "joinStatus": "pending"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:2\n.\n"
+      },
+      {
+        "joinStatus": "pending"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nm:2\n.\n"
+      },
+      {
+        "joinStatus": "satisfied"
+      }
+    ]
+  },
+  {
+    "name": "conf.spine-seq-frame",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "write": {
+          "path": [],
+          "text": ">\nk:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "#!xaiop/slice/v1"
+          ],
+          "omits": "#!xaiop/seq/v1"
+        }
+      },
+      {
+        "spine": {
+          "logSeq": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.two-seats-cross-order",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": "m:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "order": [
+            "\"id\":\"a\"",
+            "k:1",
+            "\"id\":\"b\"",
+            "m:1"
+          ]
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.hash-inside-slice",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#p\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a",
+            "p"
+          ],
+          "parent": [
+            "a"
+          ],
+          "reason": "projected",
+          "logSeq": 1
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "seatMissing": [
+          "p"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "conf.hash-mount",
+    "seats": true,
+    "sessionHello": true,
+    "span": "keep",
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "p1"
+          ],
+          "mount": true,
+          "role": "consumer"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n#p1\nk:aa\n.\n"
+      },
+      {
+        "sessionValue": {
+          "k": "aa",
+          "p1": {
+            "k": "aa"
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "p1"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "escapeHas": "k"
+      }
+    ]
+  },
+  {
+    "name": "chaos.hash-then-spine-same-name",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "p1"
+          ],
+          "mount": true,
+          "role": "consumer"
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "p1"
+          ],
+          "role": "producer"
+        },
+        "error": "SEAT_PATH_CONFLICT"
+      }
+    ]
+  },
+  {
+    "name": "conf.split-same-values",
+    "seats": true,
+    "mode": "split",
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 1,
+          "value": {
+            "m": 1
+          }
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "c"
+          ],
+          "id": "c",
+          "role": "producer"
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "d"
+          ],
+          "id": "d",
+          "role": "producer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "c"
+          ],
+          "text": "k:1\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "d"
+          ],
+          "text": "m:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "omits": "yield",
+          "has": [
+            "k:1",
+            "m:1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.crlf-preserved",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\r\nk:ab\r\n.\r\n"
+      },
+      {
+        "spine": {
+          "logSeq": 1,
+          "value": {
+            "k": "ab"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "quantum.partial-not-ready",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1"
+        }
+      },
+      {
+        "take": {
+          "empty": true
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "quantum.solo-then-peer",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 8,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 8
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:1"
+          ],
+          "omits": "yield"
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 8
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": "m:1\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:2\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "yield",
+            "m:1",
+            "k:2"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.resume-no-diff-replay",
+    "seats": true,
+    "resumeLog": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": ">\nk:1\n.\n>\nk:2\n.\n>\nk:3\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:1",
+            "k:3"
+          ]
+        }
+      },
+      {
+        "resumeAfter": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "fromSeq": 2,
+          "has": [
+            "k:3",
+            "#!xaiop/slice/v1"
+          ],
+          "omits": "k:1"
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.child-seq-v1-not-used",
+    "seats": true,
+    "resumeLog": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": ">\nk:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "#!xaiop/slice/v1"
+          ]
+        }
+      },
+      {
+        "resumeAfter": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "fromSeq": 0,
+          "has": [
+            "#!xaiop/slice/v1",
+            "k:1"
+          ],
+          "omits": "#!xaiop/seq/v1"
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.dual-writer-no-merge",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "p"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "p"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "error": "SLICE_DUAL_WRITER"
+      },
+      {
+        "seat": {
+          "path": [
+            "p"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "seatMissing": [
+          "other"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "bound.quantum-1",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\nk:2\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": "m:1\nm:2\n.\n"
+        }
+      },
+      {
+        "take": {
+          "order": [
+            "k:1",
+            "m:1",
+            "k:2",
+            "m:2"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.compat-does-not-change-encode",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "writePhase": {
+          "path": [],
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:1\n",
+            ".\n"
+          ],
+          "omits": "k:1 "
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.compact-during-partial",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:2\n"
+      },
+      {
+        "compact": {
+          "seat": [
+            "a"
+          ],
+          "dropHistory": true
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "text": ".\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 2,
+          "value": {
+            "k": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.ws-fragment-ok",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:ab"
+      },
+      {
+        "spine": {
+          "logSeq": 0
+        }
+      },
+      {
+        "text": "\n.\n"
+      },
+      {
+        "spine": {
+          "logSeq": 1,
+          "value": {
+            "k": "ab"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.decide-inject-seq",
+    "seats": true,
+    "sessionHello": true,
+    "decideInject": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "text": "INJECT\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 1,
+          "value": {
+            "m": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.one-huge-line",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "budget": {
+          "seat": [
+            "a"
+          ],
+          "n": 4
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n.\n"
+      },
+      {
+        "budgetHits": {
+          "seat": [
+            "a"
+          ],
+          "n": 1
+        }
+      },
+      {
+        "budgetHits": {
+          "seat": [
+            "b"
+          ],
+          "n": 0
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "k": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": "m:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "order": [
+            "k:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "m:1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.limit-dot-not-counted",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "treeLimit": 1
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ".\n"
+      },
+      {
+        "limitQuiet": true
+      },
+      {
+        "spine": {
+          "logSeq": 1,
+          "state": "steady"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:ab\n.\n"
+      },
+      {
+        "limitNotified": true
+      },
+      {
+        "spine": {
+          "state": "steady",
+          "value": {
+            "k": "ab"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.resume-with-meta-seq",
+    "seats": true,
+    "resumeLog": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": ">\nk:1\n.\n>\nk:2\n.\n>\nk:3\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:3"
+          ]
+        }
+      },
+      {
+        "resumeAfter": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "fromSeq": 2,
+          "has": [
+            "k:3"
+          ],
+          "omits": "k:1"
+        }
+      },
+      {
+        "resumeAfter": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "fromSeq": 9,
+          "omits": "k:3"
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.mid-line-yield",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:abcdefghij\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": "m:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "order": [
+            "k:abcdefghij",
+            "m:1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.watch-skip-sibling",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "watch": {
+          "path": [
+            "keep"
+          ]
+        }
+      },
+      {
+        "treeLimit": 8
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nkeep:1\nother:2\n.\n"
+      },
+      {
+        "limitQuiet": true
+      },
+      {
+        "sessionValue": {
+          "keep": 1
+        }
+      },
+      {
+        "spine": {
+          "value": {
+            "keep": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "quantum.crlf-one-line",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\r\n.\r\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:1\n"
+          ],
+          "omits": "yield"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.retain-off-default",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "eventsEmpty": true
+      },
+      {
+        "spine": {
+          "value": {
+            "k": 1
+          },
+          "logSeq": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.reenter-after-leave",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "leave",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "absent",
+          "reason": "left",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:2\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 2,
+          "epoch": 0,
+          "value": {
+            "k": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bound.limit-return-ignored",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "treeLimit": 1
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:abcd\n.\n"
+      },
+      {
+        "limitNotified": true
+      },
+      {
+        "spine": {
+          "state": "steady",
+          "logSeq": 1,
+          "value": {
+            "k": "abcd"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.budget-does-not-compact",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "budget": {
+          "n": 4
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "seatHitsMin": 1
+      },
+      {
+        "spine": {
+          "state": "steady",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "chaos.cross-socket-down-siblings",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer"
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "c"
+          ],
+          "id": "c",
+          "mode": "split",
+          "role": "producer"
+        }
+      },
+      {
+        "transport": "down"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "transport": "down"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "transport": "down"
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "c"
+          ],
+          "transport": "up"
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.orphan-then-spine",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "reason": "orphan",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "steady",
+          "reason": "attached",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.resume-wrong-cursor",
+    "seats": true,
+    "resumeLog": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": ">\nk:1\n.\n>\nk:2\n.\n>\nk:3\n.\n"
+        }
+      },
+      {
+        "take": {
+          "has": [
+            "k:1",
+            "k:3"
+          ]
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 3
+        }
+      },
+      {
+        "resumeAfter": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "fromSeq": 1,
+          "has": [
+            "k:3"
+          ],
+          "omits": "k:1"
+        }
+      },
+      {
+        "resumeAfter": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "fromSeq": 2,
+          "has": [
+            "k:3"
+          ],
+          "omits": "k:1"
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.symbol-keys",
+    "seats": true,
+    "symbolKeys": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n\u001f#k:1\na:2\n.\n"
+      },
+      {
+        "spine": {
+          "value": {
+            "#k": 1,
+            "a": 2
+          }
+        }
+      },
+      {
+        "seatMissing": [
+          "#k"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "conf.typecheck-escape-only-on-span",
+    "seats": true,
+    "sessionHello": true,
+    "span": "keep",
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nbefore:1\n#p\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "p"
+          ],
+          "reason": "projected"
+        }
+      },
+      {
+        "spine": {
+          "value": {
+            "before": 1,
+            "k": 1
+          }
+        }
+      },
+      {
+        "escapeHas": "k"
+      },
+      {
+        "escapeOmits": "before"
+      }
+    ]
+  },
+  {
+    "name": "graft.pointer-stable",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n>a\n<\n.\n"
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:2\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "k": 2
+          }
+        }
+      },
+      {
+        "sessionValue": {
+          "a": {
+            "k": 2
+          }
+        }
+      },
+      {
+        "sameRef": [
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "parity.error-code-strings",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 3
+        }
+      },
+      {
+        "error": "SLICE_SEQ_GAP"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "parity.transcript",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "state": "partial",
+          "reason": "orphan",
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "parity.browser-cross",
+    "seats": true,
+    "mode": "cross",
+    "quantumLines": 1,
+    "sessionHello": true,
+    "steps": [
+      {
+        "openSlice": {
+          "path": [
+            "a"
+          ],
+          "id": "a",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "openSlice": {
+          "path": [
+            "b"
+          ],
+          "id": "b",
+          "role": "producer",
+          "quantumLines": 1
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "a"
+          ],
+          "text": "k:1\n.\n"
+        }
+      },
+      {
+        "write": {
+          "path": [
+            "b"
+          ],
+          "text": "m:1\n.\n"
+        }
+      },
+      {
+        "take": {
+          "order": [
+            "\"id\":\"a\"",
+            "k:1",
+            "\"id\":\"b\"",
+            "m:1"
+          ]
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.global-order-not-asserted",
+    "seats": true,
+    "mode": "split",
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:1\n.\n"
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 1,
+          "value": {
+            "m": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "conf.budget-one-lane",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "hello",
+          "id": "b",
+          "path": [
+            "b"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-b"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "b",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nm:1\n.\n"
+      },
+      {
+        "bufferLength": {
+          "seat": [
+            "b"
+          ],
+          "n": 8
+        }
+      },
+      {
+        "budget": {
+          "seat": [
+            "b"
+          ],
+          "n": 1000000
+        }
+      },
+      {
+        "budget": {
+          "seat": [
+            "a"
+          ],
+          "n": 4
+        }
+      },
+      {
+        "budgetHits": {
+          "seat": [
+            "a"
+          ],
+          "n": 1
+        }
+      },
+      {
+        "budgetHits": {
+          "seat": [
+            "b"
+          ],
+          "n": 0
+        }
+      },
+      {
+        "compact": {
+          "seat": [
+            "a"
+          ],
+          "dropHistory": true
+        }
+      },
+      {
+        "bufferLength": {
+          "seat": [
+            "b"
+          ],
+          "n": 8
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 1,
+          "value": {
+            "k": 1
+          }
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "b"
+          ],
+          "logSeq": 1,
+          "value": {
+            "m": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.replay-diff",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "a",
+          "path": [
+            "a"
+          ],
+          "parent": null,
+          "role": "producer",
+          "epoch": 0,
+          "endpointToken": "tok-a"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\nk:1\n.\n"
+      },
+      {
+        "phaseCount": {
+          "seat": [
+            "a"
+          ],
+          "n": 1
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 2
+        }
+      },
+      {
+        "text": ">\nk:2\n.\n"
+      },
+      {
+        "phaseCount": {
+          "seat": [
+            "a"
+          ],
+          "n": 2
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "a",
+          "seq": 3
+        }
+      },
+      {
+        "text": ">\nk:3\n.\n"
+      },
+      {
+        "phaseCount": {
+          "seat": [
+            "a"
+          ],
+          "n": 3
+        }
+      },
+      {
+        "seat": {
+          "path": [
+            "a"
+          ],
+          "logSeq": 3,
+          "value": {
+            "k": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "neg.leading-space-hash",
+    "seats": true,
+    "sessionHello": true,
+    "steps": [
+      {
+        "slice": {
+          "op": "hello",
+          "id": "spine",
+          "path": [],
+          "parent": null,
+          "role": "duplex",
+          "epoch": 0,
+          "endpointToken": "tok-spine"
+        }
+      },
+      {
+        "slice": {
+          "op": "seq",
+          "id": "spine",
+          "seq": 1
+        }
+      },
+      {
+        "text": ">\n #k\nkeep:1\n.\n"
+      },
+      {
+        "seatMissing": [
+          "k"
+        ]
+      },
+      {
+        "quiet": true
+      },
+      {
+        "spine": {
+          "state": "steady",
+          "logSeq": 1,
+          "value": {
+            "keep": 1
+          }
+        }
+      }
+    ]
+  }
+]

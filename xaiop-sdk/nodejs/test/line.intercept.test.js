@@ -20,10 +20,10 @@ import {
   waitStatus,
 } from "./helpers/stream.js";
 
-describe("line intercept ?versions + classify", () => {
+describe("line intercept ï¿½?versions + classify", () => {
   test("SDK / protocol versions", () => {
     assert.equal(PROTOCOL_VERSION, "0.7.0");
-    assert.equal(SDK_VERSION, "0.17.0");
+    assert.equal(SDK_VERSION, "0.18.0");
   });
 
   test("LINE_KIND is frozen with stable ids", () => {
@@ -45,7 +45,7 @@ describe("line intercept ?versions + classify", () => {
     ]);
   });
 
-  test("classifyLine ?kind matrix", () => {
+  test("classifyLine ï¿½?kind matrix", () => {
     assert.equal(classifyLine(".").kind, LINE_KIND.PHASE);
     assert.equal(classifyLine("#note").annotationText, "note");
     assert.equal(classifyLine("k:null").valueText, "null");
@@ -56,7 +56,7 @@ describe("line intercept ?versions + classify", () => {
   });
 });
 
-describe("line intercept ?chain helpers", () => {
+describe("line intercept ï¿½?chain helpers", () => {
   test("order, rewrite, null short-circuit", () => {
     const out = runLineInterceptChain("a:1", [
       () => "a:2",
@@ -76,8 +76,8 @@ describe("line intercept ?chain helpers", () => {
   });
 });
 
-describe("line intercept ?DotCheckpointEngine", () => {
-  test("skip line with null (?Content key:null)", () => {
+describe("line intercept ï¿½?DotCheckpointEngine", () => {
+  test("skip line with null (ï¿½?Content key:null)", () => {
     /** @type {unknown[]} */
     const diffs = [];
     const eng = new DotCheckpointEngine({
@@ -138,7 +138,7 @@ a:1
     assert.ok(seen.includes("a:1"));
   });
 
-  test("streamProcessing defaults true ?intercept runs without explicit flag", () => {
+  test("streamProcessing defaults true ï¿½?intercept runs without explicit flag", () => {
     /** @type {string[]} */
     const seen = [];
     const eng = new DotCheckpointEngine({
@@ -161,7 +161,7 @@ a:1
     assert.deepEqual(eng.committedSnapshot, { a: 1 });
   });
 
-  test("streamProcessing false ?no intercept", () => {
+  test("streamProcessing false ï¿½?no intercept", () => {
     let calls = 0;
     const eng = new DotCheckpointEngine({
       streamProcessing: false,
@@ -181,7 +181,7 @@ a:1
   });
 });
 
-describe("line intercept ?Stream / WS", () => {
+describe("line intercept ï¿½?Stream / WS", () => {
   test("RAW stream rewrite", async () => {
     const source = `>
 x:1

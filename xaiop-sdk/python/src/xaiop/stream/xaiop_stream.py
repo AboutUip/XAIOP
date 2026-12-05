@@ -7,10 +7,12 @@ import threading
 from concurrent.futures import Future
 from typing import Any, Callable, Iterator
 
+from ..byte_parse import DecideGate
 from ..checkpoint import DotCheckpointEngine
 from ..clone import clone_json
 from ..compat import CompatPolicy
 from ..control import ControlPlaneHost, XaiopControlError
+from ..control.resume_log import merge_seats_resume_state
 from ..modes import ALL_STREAM_MODES, STREAM_MODES, normalize_modes
 from ..states import STREAM_STATUS, is_stream_busy
 from ..types import TypeFreezeSession
@@ -41,6 +43,7 @@ class XaiopStream:
     self._modes = normalize_modes(options.get("modes"))
     self._auto_ack = options.get("auto_ack", options.get("autoAck")) is True
 
+    self._seats_session: Any = None
     self._control = ControlPlaneHost(
       send=lambda _t: False,
       get_committed_snapshot=self.get_committed_snapshot,
@@ -70,6 +73,29 @@ class XaiopStream:
     if li:
       init = li if isinstance(li, list) else [li]
       self._line_interceptors = [fn for fn in init if callable(fn)]
+
+    self._deciders: list[Any] = []
+    self._decide_gate: DecideGate | None = None
+    self._decide_seen = False
+    decide = options.get("decide")
+    if decide:
+      init = decide if isinstance(decide, list) else [decide]
+      self._deciders = [fn for fn in init if callable(fn)]
+    self._budget_limit = options.get("budget") if isinstance(options.get("budget"), (int, float)) and not isinstance(options.get("budget"), bool) and options.get("budget") > 0 else 0
+    raw_budget = options.get("on_budget", options.get("onBudget"))
+    self._budget_hooks: list[Any] = []
+    if raw_budget:
+      init = raw_budget if isinstance(raw_budget, list) else [raw_budget]
+      self._budget_hooks = [fn for fn in init if callable(fn)]
+    raw_line = options.get("line_limit", options.get("lineLimit"))
+    raw_tree = options.get("tree_limit", options.get("treeLimit"))
+    self._line_limit = raw_line if isinstance(raw_line, (int, float)) and not isinstance(raw_line, bool) and raw_line > 0 else 0
+    self._tree_limit = raw_tree if isinstance(raw_tree, (int, float)) and not isinstance(raw_tree, bool) and raw_tree > 0 else 0
+    raw_limit = options.get("on_limit", options.get("onLimit"))
+    self._limit_hooks: list[Any] = []
+    if raw_limit:
+      init = raw_limit if isinstance(raw_limit, list) else [raw_limit]
+      self._limit_hooks = [fn for fn in init if callable(fn)]
 
     self._annotation_span_handlers: list[Any] = []
     asp = options.get("annotation_span", options.get("annotationSpan"))
@@ -155,6 +181,55 @@ class XaiopStream:
       raise RuntimeError("XaiopStream.compact_committed requires an active send/engine")
     return self._engine.compact_committed(options)
 
+  def budget(self, limit: int) -> XaiopStream:
+    self._budget_limit = limit if isinstance(limit, (int, float)) and not isinstance(limit, bool) and limit > 0 else 0
+    if self._engine is not None:
+      self._engine.budget(self._budget_limit)
+    return self
+
+  def on_budget(self, fn: Callable[..., Any]) -> XaiopStream:
+    if not callable(fn):
+      raise TypeError("on_budget requires a function")
+    self._budget_hooks.append(fn)
+    if self._engine is not None:
+      self._engine.on_budget(fn)
+    return self
+
+  def clear_budget(self) -> XaiopStream:
+    self._budget_limit = 0
+    self._budget_hooks = []
+    if self._engine is not None:
+      self._engine.clear_budget()
+    return self
+
+  def line_limit(self, limit: int) -> XaiopStream:
+    self._line_limit = limit if isinstance(limit, (int, float)) and not isinstance(limit, bool) and limit > 0 else 0
+    if self._engine is not None:
+      self._engine.line_limit(self._line_limit)
+    return self
+
+  def tree_limit(self, limit: int) -> XaiopStream:
+    self._tree_limit = limit if isinstance(limit, (int, float)) and not isinstance(limit, bool) and limit > 0 else 0
+    if self._engine is not None:
+      self._engine.tree_limit(self._tree_limit)
+    return self
+
+  def on_limit(self, fn: Callable[..., Any]) -> XaiopStream:
+    if not callable(fn):
+      raise TypeError("on_limit requires a function")
+    self._limit_hooks.append(fn)
+    if self._engine is not None:
+      self._engine.on_limit(fn)
+    return self
+
+  def clear_limit(self) -> XaiopStream:
+    self._line_limit = 0
+    self._tree_limit = 0
+    self._limit_hooks = []
+    if self._engine is not None:
+      self._engine.clear_limit()
+    return self
+
   @property
   def session_id(self) -> str | None:
     return self._control.session_id
@@ -171,11 +246,28 @@ class XaiopStream:
   def acked_seq(self) -> int:
     return self._control.acked_seq
 
-  def get_resume_state(self) -> dict[str, Any] | None:
+  def set_seats_session(self, session: Any) -> XaiopStream:
+    """Attach a caller-owned seat session. This stream does not construct one."""
+    self._seats_session = session
+    return self
+
+  def get_resume_state(self, identity: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """No seats session: control-host cursor, identity ignored, logSeq equals seq.
+
+    With a seats session, no identity is the spine and an identity is that slice.
+    seq and inboundSeq stay connection-local.
+    """
     base = self._control.get_resume_state(self.get_committed_snapshot())
-    if not base:
-      return None
-    return {**base, "logSeq": base.get("seq"), "inboundSeq": self.phase_seq}
+    if self._seats_session is None:
+      if not base:
+        return None
+      return {**base, "logSeq": base.get("seq"), "inboundSeq": self.phase_seq}
+    slice_state = (
+      self._seats_session.get_resume_state()
+      if identity is None
+      else self._seats_session.get_resume_state(identity)
+    )
+    return merge_seats_resume_state(base, slice_state, inbound_seq=self.phase_seq)
 
   def get_buffered_text(self) -> str:
     return self._buffer
@@ -312,6 +404,11 @@ class XaiopStream:
         "cover": self._cover,
         "lineIntercept": self._line_interceptors[:],
         "annotationSpan": self._annotation_span_handlers[:],
+        "budget": self._budget_limit,
+        "onBudget": self._budget_hooks[:],
+        "lineLimit": self._line_limit,
+        "treeLimit": self._tree_limit,
+        "onLimit": self._limit_hooks[:],
         "onChunk": self._deliver_chunk,
       }
       self._engine = DotCheckpointEngine(engine_hooks)
@@ -367,13 +464,47 @@ class XaiopStream:
     )
     self._transport_handle = open_transport(req, handlers)
 
+  def on_decide(self, fn: Callable[..., Any]) -> XaiopStream:
+    if not callable(fn):
+      raise TypeError("on_decide requires a function")
+    if self._decide_seen and self._decide_gate is None:
+      raise TypeError("on_decide must be registered before the first byte")
+    self._deciders.append(fn)
+    if self._decide_gate is not None:
+      self._decide_gate.on_decide(fn)
+    return self
+
+  def _decide_wire(self, wire: str) -> str:
+    if not self._deciders:
+      if wire:
+        self._decide_seen = True
+      return wire or ""
+    if wire:
+      self._decide_seen = True
+    if not wire:
+      return ""
+    return self._ensure_decide().push(wire)
+
+  def _finish_decide(self, wire: str) -> str:
+    if not self._deciders:
+      return wire or ""
+    gate = self._ensure_decide()
+    mid = gate.push(wire) if wire else ""
+    self._decide_seen = True
+    return mid + gate.finish()
+
+  def _ensure_decide(self) -> DecideGate:
+    if self._decide_gate is None:
+      self._decide_gate = DecideGate(self._symbol_keys, list(self._deciders))
+    return self._decide_gate
+
   def _ingest_text(self, text: str) -> None:
     with self._lock:
       if self._status == STREAM_STATUS["CONNECTING"]:
         self._status = STREAM_STATUS["STREAMING"]
         self._emit_status()
       try:
-        wire = self._control.push(text)
+        wire = self._control.push(self._decide_wire(text))
         if not wire or not self._engine:
           return
         if self._async_parse:
@@ -409,7 +540,8 @@ class XaiopStream:
         if not self._engine:
           return
         try:
-          wire = self._control.flush()
+          tail = self._finish_decide("")
+          wire = (self._control.push(tail) if tail else "") + (self._control.flush() or "")
           if wire:
             if self._async_parse:
               self._engine.push_async(wire).wait()
@@ -445,6 +577,7 @@ class XaiopStream:
     self._iter_error = None
     self._promise = None
     self._engine = None
+    self._decide_gate = None
     self._clear_transport()
 
   def _clear_transport(self) -> None:

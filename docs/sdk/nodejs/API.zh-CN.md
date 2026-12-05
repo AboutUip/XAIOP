@@ -3,7 +3,7 @@
 [English](API.md) · [简体中文](API.zh-CN.md)
 
 **协议版本**: v0.7.0 Frozen  
-**SDK 版本**: 0.17.0（TypeScript）· npm **`@xuan0104/xaiop`**  
+**SDK 版本**: 0.18.0（TypeScript）· npm **`@xuan0104/xaiop@0.18.0`**  
 **运行时**: 默认入口 **Node.js ≥ 18（ESM）**；浏览器用子路径（见 §0）  
 **代码**: [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/)（`src/` TS → `dist/`）· [npm](https://www.npmjs.com/package/@xuan0104/xaiop)  
 **Node 产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（可选对照；非跨语言强制） · **封存索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
@@ -106,7 +106,7 @@ await client.done;
 
 ## 2. 核心概念
 
-**XAIOP 线格式**是面向流式的、按行组织的 **Cursor 构造协议**。历史名 “eXtensible AI Output Protocol” **不是**定义。本文档描述的是 **协议包 0.7.0 Frozen** 的 Node.js 实现（SDK **0.17.0**）。
+**XAIOP 线格式**是面向流式的、按行组织的 **Cursor 构造协议**。历史名 “eXtensible AI Output Protocol” **不是**定义。本文档描述的是 **协议包 0.7.0 Frozen** 的 Node.js 实现（SDK **0.18.0**）。
 
 - 完整文法：[../../protocol/syntax.zh-CN.md](../../protocol/syntax.zh-CN.md)
 - 封存与发行索引：[../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
@@ -281,11 +281,14 @@ new XaiopByteParser({
   mode?: "walk" | "addressable",  // 默认 "walk"
   symbolKeys?: boolean,           // 默认 false
   demuxControl?: boolean,         // 默认 false
+  retainEvents?: boolean,         // 默认 false
 })
 push(chunk: string | Uint8Array): event[]
 finish(): event[]
 value(): unknown                 // 仅 addressable；walk 抛 code "no-tree"
-events: event[]
+events: event[]                  // 每次调用后清空，除非 retainEvents
+retainEventsLog()
+watch(path) / watchAll()
 
 new XaiopSink(options?)          // 同一组选项
 on(path, "append" | "replace" | "clone", { onText?, onCommit?, onCancel?, onRecover? })
@@ -299,6 +302,8 @@ push(chunk) / finish() / value()
 | `addressable` | 把写完的行交给 `LiveXaiopParser`。`value()` 与本语言 `parseSync` 一致，包括 Fragment |
 | `symbolKeys` | 与 `parseSync` 相同，默认关 |
 | `demuxControl` | 默认关，`#!` 仍是注释。打开后，帧头和下一行拆成一条 `control`，不进文档 |
+
+`push` 和 `finish` 返回这一次的事件，然后从 `events` 丢掉。要留下日志，传 `retainEvents: true`，或调用 `retainEventsLog()`。`watch(path)` 保留这条路径、它的祖先和后代，并在树和正文事件里跳过没订阅的兄弟子树。`watchAll()` 保留整份文档。`XaiopSink.on` 订阅自己的路径。`onEvent` 会调用 `watchAll`。回调仍是精确匹配。没有订阅时，返回的这一批和 `value()` 与全量解析相同。
 
 四语言对齐的是事件序列，不是类名。同一次 `push` 里，同一条还没结束的正文只发一条 `content-text`；跨 `push` 把 `text` 拼起来必须一致。提交和结构不随块边界改变。
 
@@ -584,6 +589,8 @@ const final = await stream.send({ transport: TRANSPORT_KIND.HTTP });
 | `onChunk` / 迭代器 | 相位 / 窗口边界 | Diff JSON；空相可为 `null`；**第二参 `meta`** 可含 `seq` / `seqs`（相位序号，§7.7）与 `typeCheckEscapePaths` |
 | `getCommittedSnapshot()` | 每次提交后 | 至最近 `.` / EOF 的累积 later-wins |
 | `bufferStats()` / `compactCommitted({ dropHistory? })` | 流中（**0.15.0+**） | 接收缓冲体量 / 丢弃已提交线文（保留 live 树） |
+| `budget(n)` / `onBudget(fn)` | 流中 | 接收缓冲 `length` 越过 `n` 时通知一次。钩子自己调用 `compactCommitted` |
+| `lineLimit(n)` / `treeLimit(n)` / `onLimit(fn)` | 流中 | 当前正文或已送进树的字符越过 `n` 时通知一次。返回值被忽略 |
 | `getSnapshot()` / `onDone` | finish 后 | 全缓冲 parse；空 → `{}` |
 | 流中途 `getSnapshot()` | `streaming` | 通常 `undefined` |
 
@@ -987,7 +994,7 @@ engine.setCompatForcedRoot(false); // 模式关时返回 false
 | 导出 | 值 / 说明 |
 | --- | --- |
 | `PROTOCOL_VERSION` | `"0.7.0"` |
-| `SDK_VERSION` | `"0.17.0"` |
+| `SDK_VERSION` | `"0.18.0"` |
 | `DOT_POLICY` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` |
 | `MERGE_CONFLICT` | `OVERWRITE` · `KEEP` |
 | `STREAM_MODES` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -1041,6 +1048,92 @@ try {
   if (e instanceof XaiopEncodeError) console.error(e.path, e.message);
 }
 ```
+
+---
+
+## 12. 座席
+
+SDK **0.18.0** 的可选项。协议保持 **0.7.0** Frozen。`XaiopSession` 从 `@xuan0104/xaiop` 导出。`SeatError` 从 `@xuan0104/xaiop/core` 和 `@xuan0104/xaiop/browser` 导出。行为细节见 [notes/seats.zh-CN.md](notes/seats.zh-CN.md)。可观察结果见 [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) 第 9 节。Java、Python、Go 使用相同的状态、reason、`logSeq` 和错误码字符串。名字以及它们没有的方法见 [§12.4](#124-其他语言)。
+
+`seats: false`（默认）不广告 `xaiop/slice/v1`。文档相仍在骨架上关闭：`logSeq` 随这一相增加，`value()` 是 checkpoint 的树。控制面的软错误留在控制面。
+
+### 12.1 会话
+
+```js
+import { XaiopSession } from "@xuan0104/xaiop";
+import { SeatError } from "@xuan0104/xaiop/core";
+
+const session = new XaiopSession({
+  seats: true,
+  sessionId: "sess",
+  mode: "cross",       // "split" 没有共享调度
+  quantumLines: 32,    // 0 时，两条切片都就绪仍在 maxHoldLines 处让出
+  maxHoldLines: 32,
+  epoch: 0,
+  symbolKeys: false,
+  onDecide(ctx) {},    // demux 之前。when 是 "line"、"text" 或 "error"。null 丢掉这一行，或丢掉这一段 text
+  onSeatError(err) {}, // err.code 是字符串。不关闭 socket
+  annotationSpan(ann, view) {},
+});
+```
+
+| 方法 | 作用 |
+| --- | --- |
+| `spine` | 父席位。path 为空。可以保持 `duplex` |
+| `capabilities()` | 只有 `seats` 为 true 时才加入 `xaiop/slice/v1` |
+| `openSlice({ path, id, role, mode, parent, quantumLines, mount, root })` | 开一条车道。`mount: true` 只占住 path 并返回 `null`。子 `role` 是 `producer` 或 `consumer`。失败抛 `SeatError` |
+| `seat(path, parent?)` | 席位，没有则是 `undefined` |
+| `ingest(text)` / `finish()` | 入站文本。控制帧只剥一次，然后进入恰好一个引擎 |
+| `value()` | 带已接上 graft 的骨架树。壳键只在这次读取时覆盖。空占位就是子对象 |
+| `join({ paths, logSeq, requirePresent })` | 每个点名席位的 `logSeq` 都不旧于 cut 时闩住。`logSeq < 1` 抛 `JOIN_CUT_INVALID`。闩住的是当时的已提交值，不是历史 |
+| `takeOutbound()` | cross socket 的出站线文。只有一条切片有数据时不插入 `yield`。两条都有数据时按 `quantumLines` 交替。未关闭相的下一截用切片 op `open` |
+| `helloFrame()` | 会话 hello。对端 hello 列出 `xaiop/slice/v1` 之前，线上没有切片帧 |
+| `setResumeLog(log)` / `getResumeState(identity?)` / `resumeWire(fromSeq, identity?)` | 不带身份是骨架。`{ path, parent }` 是那条切片。`yield` 不记日志。未关闭的相用已有的 `outSeq` 和切片 op `seq` 重发，序号不增加 |
+| `socketBudget(n)` / `onSocketBudget(fn)` | cross socket 的入站长度。和席位引擎的 `budget` 分开 |
+| `transportDown(id?)` / `transportUp(id?)` | cross 席位变为 `down`。split 席位保持 `up`。状态和已闩 join 不变 |
+| `lanes({ mode })` / `close()` | 会话 hello 已经被看见之后，再改成另一个 `mode` 会抛 `LANE_MODE_LOCKED`。`close()` 让仍 pending 的 join 以 `JOIN_SESSION_CLOSED` 失败 |
+| `subscribe(spec, handler)` / `parallel(spec)` | path 回调（`enter` / `write` / `leave`）。`parallel` 打开点名的 consumer 车道 |
+
+### 12.2 席位
+
+`state` 是 `absent`、`partial` 或 `steady`。`reason` 是字符串，例如 `hello`、`orphan`、`attached`、`phase-open`、`phase-closed`、`path-lost`、`root-mismatch`、`projected`、`left`、`aborted`。`transport` 是 `up` 或 `down`。`logSeq` 是这条切片已关闭相的游标，不是连接局部 `seq`。
+
+| 方法 | 作用 |
+| --- | --- |
+| `value()` / `read({ provisional })` | 已提交值。`provisional: true` 是未关闭的相。投影读自己的区域。`watch` 让未订阅的兄弟不进树，也不出现在这份快照里 |
+| `write(text)` / `writePhase(value)` | 把行排进出站队列。consumer 抛 `SLICE_WRITE_REJECTED`。编码结果没有点行时，`writePhase` 补上 `.\n`。`close()` 之后，或席位是 `absent` / `aborted` 时，`write` 抛 `LANE_CLOSED`。`leave()` 不会 |
+| `watch(path)` | 相对这一席位的 path 段，不带会话绝对前缀 |
+| `budget(n)` / `onBudget(fn)` / `bufferLength()` | 接收缓冲通知，每次越过一次。钩子返回值忽略。单行不被切开 |
+| `lineLimit(n)` / `treeLimit(n)` / `onLimit(fn)` | `.` 不计。未订阅的兄弟不喂进树，因此不计。返回值忽略。三态不变 |
+| `compact({ dropHistory })` | 丢掉已提交前缀。`logSeq` 和未关闭的相还在 |
+| `retainEvents()` / `events()` | 默认关：`push` 之后 `events()` 是空的。打开后保留内容行 |
+| `leave()` / `abort(code)` | `absent` / `left`，或 `absent` / `aborted`。点名了该席位且尚未满足的 join 失败 |
+| `trace()` | `{ sessionId, parent, path, logSeq, epoch }` |
+| `phaseEvents()` | 这一席位每关闭一相加一。后面的相只加一次。更早的相不会再发一次 |
+
+### 12.3 错误
+
+会抛出的调用使用 `SeatError`。约定是 `.code` 字符串，不是类名。软失败进 `onSeatError`，不抛。`SEAT_ROOT_MISMATCH` 是 `reason` 加上 `onSeatError`。
+
+共享夹具用到的码包括 `SLICE_SEQ_GAP`、`SLICE_UNKNOWN_OP`、`SLICE_NO_SESSION`、`SLICE_PEER_CAPABILITY`、`SLICE_HELLO_CONFLICT`、`SLICE_DUAL_WRITER`、`SLICE_PARENT_CYCLE`、`SLICE_ROLE_INVALID`、`SLICE_WRITE_REJECTED`、`SLICE_NOT_FOUND`、`SLICE_RESUME_FUTURE`、`SLICE_RESUME_MISMATCH`、`SLICE_ACK_AHEAD`、`SLICE_FRAME_SPLIT`、`SEAT_PATH_CONFLICT`、`SEAT_REQUIRES_STREAM`、`SEAT_SPAN_COVERS_GRAFT`、`JOIN_CUT_INVALID`、`JOIN_SEAT_ABSENT`、`JOIN_SEAT_LEFT`、`JOIN_SESSION_CLOSED`、`LANE_CLOSED`、`LANE_MODE_LOCKED`。完整集合在 [notes/seats.zh-CN.md](notes/seats.zh-CN.md)。
+
+### 12.4 其他语言
+
+| | Node | Java | Python | Go |
+| --- | --- | --- | --- | --- |
+| 会话 | `new XaiopSession(opts)` | `new XaiopSession(opts)` | `XaiopSession(...)` | `seat.NewSession(opts)` |
+| 打开 | `openSlice` | `openSlice` | `open_slice` | `OpenSlice` |
+| 查找 | `seat(path, parent?)` | `seat(path)` / `seat(path, parent)` | `seat(path, parent=None)` | `Seat` / `SeatAt` |
+| 汇合 | `join({ paths, logSeq, requirePresent })` | `join(map)` | `join(paths, log_seq=1, require_present=False)` | `Join(map)` |
+| 出站 | `takeOutbound` | `takeOutbound` | `take_outbound` | `TakeOutbound` |
+| 续传 | `setResumeLog` / `getResumeState` / `resumeWire` | `setResumeLog` / `getResumeState` / `resumeWire` | `set_resume_log` / `get_resume_state` / `resume_wire` | `SetResumeLog` / `ResumeState` / `ResumeWire` |
+| 订阅 | `watch` | `watch` | `watch` | `Watch` |
+| 事件 | `retainEvents` / `events` | `retainEvents` / `events` | `retain_events` / `events` | `RetainEvents` / `Events` |
+| 错误 | `SeatError.code` | `SeatError.code()` | `SeatError.code` | `*seat.Error` 的 `.Code` |
+
+Python 没有 `subscribe`。它的席位没有 `read`，也没有 `line_limit`。Go 没有 `Subscribe`、`Parallel`、`Read`、`LineLimit`。Go 的 `TransportDown` 和 `TransportUp` 不带 id。Go 的 `Lanes` 返回 `error`。Java 的 `transportUp()` 不带 id；`transportDown(String)` 带。Java 的 `read(true)` 直接返回活值，不是 `{ value, provisional }`。
+
+Go 的 `OpenSlice`、`Write`、`WritePhase`、`Join`、`Ingest`、`HelloFrame`、`Lanes`、`Compact`、`ResumeWire` 返回 error。`ResumeState()` 是骨架。`ResumeStateAt(path)` 是切片。`ResumeWire(fromSeq, path)` 只收 path，parent 为空。Java 和 Python 抛 `SeatError`。软的席位错误在每种语言里都是回调。
 
 ---
 

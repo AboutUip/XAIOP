@@ -7,6 +7,7 @@ import threading
 from concurrent.futures import Future
 from typing import Any, Callable
 
+from ..byte_parse import DecideGate
 from ..checkpoint import DotCheckpointEngine
 from ..clone import clone_json
 from ..compat import CompatPolicy
@@ -16,6 +17,7 @@ from ..control import (
     XaiopControlError,
     stamp_wire_with_log_seq,
 )
+from ..control.resume_log import merge_seats_resume_state
 from ..phase_encode import encode_phase_json, encode_phase_object
 from ..types import TypeFreezeSession, TypeRegistry, encode_type_schema_frame
 
@@ -33,6 +35,13 @@ class XaiopWsConnection:
         self._async_parse = options.get("async_parse", options.get("asyncParse")) is True
         self._cover = options.get("cover") is True
         self._symbol_keys = options.get("symbol_keys", options.get("symbolKeys")) is True
+        self._deciders: list[Any] = []
+        self._decide_gate: DecideGate | None = None
+        self._decide_seen = False
+        decide = options.get("decide")
+        if decide:
+            init = decide if isinstance(decide, list) else [decide]
+            self._deciders = [fn for fn in init if callable(fn)]
         self._type_check = bool(options.get("type_check", options.get("typeCheck"))) and not self._compatibility_mode
         self._compat = CompatPolicy()
         self._buffer = ""
@@ -74,6 +83,7 @@ class XaiopWsConnection:
         )
 
         self._outbound_seq = 0
+        self._seats_session: Any = None
         self._auto_record_outbound = bool(options.get("session")) or options.get(
             "retain_outbound", options.get("retainOutbound")
         ) is True
@@ -87,6 +97,8 @@ class XaiopWsConnection:
             "cover": self._cover,
             "lineIntercept": options.get("line_intercept", options.get("lineIntercept")),
             "annotationSpan": options.get("annotation_span", options.get("annotationSpan")),
+            "budget": options.get("budget") if isinstance(options.get("budget"), (int, float)) and not isinstance(options.get("budget"), bool) and options.get("budget") > 0 else 0,
+            "onBudget": options.get("on_budget", options.get("onBudget")),
             "onChunk": self._on_engine_chunk,
         }
         self._engine = DotCheckpointEngine(engine_hooks)
@@ -177,6 +189,18 @@ class XaiopWsConnection:
     def compact_committed(self, **options: Any) -> dict[str, int]:
         return self._engine.compact_committed(options)
 
+    def budget(self, limit: int) -> XaiopWsConnection:
+        self._engine.budget(limit)
+        return self
+
+    def on_budget(self, fn: Callable[..., Any]) -> XaiopWsConnection:
+        self._engine.on_budget(fn)
+        return self
+
+    def clear_budget(self) -> XaiopWsConnection:
+        self._engine.clear_budget()
+        return self
+
     def on_phase(self, fn: Callable[[Any, Any], None] | None) -> XaiopWsConnection:
         self._assert_handlers_mutable("on_phase")
         self._on_phase = fn if callable(fn) else None
@@ -265,16 +289,38 @@ class XaiopWsConnection:
     def send_snapshot(self, json_value: Any = None) -> bool:
         return self._control.send_snapshot(json_value)
 
-    def get_resume_state(self) -> dict[str, Any] | None:
+    def set_seats_session(self, session: Any) -> XaiopWsConnection:
+        """Attach a caller-owned seat session. This connection does not construct one."""
+        self._seats_session = session
+        return self
+
+    def get_resume_state(self, identity: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """No seats session: control-host cursor, identity ignored, logSeq equals seq.
+
+        With a seats session, no identity is the spine and an identity is that slice.
+        seq and inboundSeq stay connection-local.
+        """
         base = self._control.get_resume_state(self.get_committed_snapshot())
-        if not base:
-            return None
-        return {
-            **base,
-            "logSeq": base.get("seq"),
-            "inboundSeq": self.phase_seq,
-            "outboundSeq": self._outbound_seq,
-        }
+        if self._seats_session is None:
+            if not base:
+                return None
+            return {
+                **base,
+                "logSeq": base.get("seq"),
+                "inboundSeq": self.phase_seq,
+                "outboundSeq": self._outbound_seq,
+            }
+        slice_state = (
+            self._seats_session.get_resume_state()
+            if identity is None
+            else self._seats_session.get_resume_state(identity)
+        )
+        return merge_seats_resume_state(
+            base,
+            slice_state,
+            inbound_seq=self.phase_seq,
+            outbound_seq=self._outbound_seq,
+        )
 
     def end(self, *, code: int = 1000, reason: str = "") -> Future[None]:
         fut: Future[None] = Future()
@@ -336,6 +382,41 @@ class XaiopWsConnection:
         self._reader_thread = threading.Thread(target=reader, name="xaiop-ws-reader", daemon=True)
         self._reader_thread.start()
 
+    def on_decide(self, fn: Callable[..., Any]) -> XaiopWsConnection:
+        self._assert_handlers_mutable("on_decide")
+        if not callable(fn):
+            raise TypeError("on_decide requires a function")
+        if self._decide_seen and self._decide_gate is None:
+            raise TypeError("on_decide must be registered before the first byte")
+        self._deciders.append(fn)
+        if self._decide_gate is not None:
+            self._decide_gate.on_decide(fn)
+        return self
+
+    def _decide_wire(self, text: str) -> str:
+        if not self._deciders:
+            if text:
+                self._decide_seen = True
+            return text or ""
+        if text:
+            self._decide_seen = True
+        if not text:
+            return ""
+        return self._ensure_decide().push(text)
+
+    def _finish_decide(self, text: str) -> str:
+        if not self._deciders:
+            return text or ""
+        gate = self._ensure_decide()
+        mid = gate.push(text) if text else ""
+        self._decide_seen = True
+        return mid + gate.finish()
+
+    def _ensure_decide(self) -> DecideGate:
+        if self._decide_gate is None:
+            self._decide_gate = DecideGate(self._symbol_keys, list(self._deciders))
+        return self._decide_gate
+
     def _on_message(self, data: Any) -> None:
         if self._finished:
             return
@@ -348,7 +429,7 @@ class XaiopWsConnection:
                 text = str(data)
             if not text:
                 return
-            wire = self._control.push(text)
+            wire = self._control.push(self._decide_wire(text))
             if not wire:
                 return
             if self._async_parse:
@@ -382,9 +463,10 @@ class XaiopWsConnection:
             return
         try:
             tail = self._binary_decoder.decode(b"", final=True)
+            decided = self._finish_decide(tail or "")
             wire = ""
-            if tail:
-                wire += self._control.push(tail)
+            if decided:
+                wire += self._control.push(decided)
             wire += self._control.flush()
             if wire and not self._finished:
                 if self._async_parse:

@@ -57,6 +57,47 @@ func TestMockConnPhasePush(t *testing.T) {
 	}
 }
 
+func TestDecideOnSplitSocketMessages(t *testing.T) {
+	clientSock, serverSock := ws.NewMockPair()
+	var done any
+	consumer, err := ws.NewConnection(serverSock, &ws.ConnectionOptions{
+		MergeChunkWindow: boolPtr(false),
+		Decide: []func(map[string]any) any{
+			func(ctx map[string]any) any {
+				if ctx["when"] == "text" && ctx["text"] == "hel" {
+					return "HEL"
+				}
+				return nil
+			},
+		},
+		OnDone: func(snap any) { done = snap },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	producer, err := ws.NewConnection(clientSock, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := producer.PushWire(">\nk:hel"); err != nil {
+		t.Fatal(err)
+	}
+	if err := producer.PushWire("lo\n.\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := producer.End(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-consumer.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("timeout waiting for done")
+	}
+	if !reflect.DeepEqual(done, map[string]any{"k": "HELlo"}) {
+		t.Fatalf("done=%#v", done)
+	}
+}
+
 func TestPhaseEncodePath(t *testing.T) {
 	wire, err := xaiop.PhaseEncodeKeyValue("k", "v", xaiop.PhaseEncodeOptions{})
 	if err != nil {

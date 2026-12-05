@@ -13,6 +13,7 @@
 | Official Python port | `xaiop` **0.17.0** on PyPI — aligned ([python/ALIGNMENT.md](python/ALIGNMENT.md)) |
 | Official Go port | `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.17.0** (tag [v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0)) — aligned ([go/ALIGNMENT.md](go/ALIGNMENT.md) · [install](go/README.md#install)) |
 | Protocol wire | **0.7.0** Frozen |
+| Working tree | SDK **0.18.0**. Registries still serve **0.17.0**. Seats: [nodejs/notes/seats.md](nodejs/notes/seats.md) |
 
 **Isolation:** Protocol = **cursor IR** wire only · Practice = writers & transport · This page = **what an SDK must match for official parity** — [../SEPARATION.md](../SEPARATION.md).  
 **Stance:** protocol IR ≠ product marketing surface — [../overview/introduction.md](../overview/introduction.md).  
@@ -74,7 +75,7 @@ Stack detail: [nodejs/README.md](nodejs/README.md) (Compatibility mode · Compat
 | Empty source | `{}` |
 | Empty line | Syntax error (`feedLine("")` included). Encode wire ends with `\n`; `parseSync` / `feedText` drop the trailing empty segment. Do not `split("\n")` encode output into `feedLine` |
 | Per-line BOM (`U+FEFF`) | Stripped |
-| Byte scan | Consumer `XaiopByteParser`. Structure commits at newline; content after the colon can be delivered before newline. With `recover` off, `addressable` final tree matches that language's `parseSync`. `structure` drops a line or skips a balanced region. `guess` rewrites the line from the error. Those two trees need not match strict `parseSync`. `walk` has no tree. Does not change `parseSync`, checkpoint, or phase Diff. Sink `onCancel` / `onRecover` notify only the path that was retracted. `onEvent` forwards events unchanged |
+| Byte scan | Consumer `XaiopByteParser`. Structure commits at newline; content after the colon can be delivered before newline. With `recover` off, `addressable` final tree matches that language's `parseSync`. `structure` drops a line or skips a balanced region. `guess` rewrites the line from the error. Those two trees need not match strict `parseSync`. `walk` has no tree. Does not change `parseSync`, checkpoint, or phase Diff. `push` / `finish` return the batch and then drop it from the log unless retention is on. A checkpoint `budget` notifies once when the receive buffer crosses that length; compact stays a caller call. A path watch skips unsubscribed sibling subtrees; `onEvent` keeps the whole document. Sink `onCancel` / `onRecover` notify only the path that was retracted. `onEvent` forwards events unchanged |
 
 **JSON-facing stream surfaces** materialize fragments to plain objects (`entries` clone). One-shot engine/static parse **may** preserve the fragment type. Ports that only expose JSON **MUST** document which path they use.
 
@@ -221,16 +222,36 @@ Detail: [nodejs/notes/ws-session.md](nodejs/notes/ws-session.md) · Practice: [.
 - [ ] Parse history optional (`historySnapshot` / `historyRealtime`) — per-`.`; snapshot read-only; realtime forward `jumpTo`
 - [ ] Final Snapshot ≡ one-shot parse of full buffer (under same compat)  
 - [ ] WS phase `.\n` / `final` / close codes if offering skeleton sessions  
+- [ ] Seats, when offered, are opt-in. Default off does not advertise `xaiop/slice/v1`. Join latches committed values and does not invent a global order
 
-**Official Java port (`io.github.aboutuip:xaiop` 0.17.0):** satisfies this checklist — see [java/ALIGNMENT.md §8](java/ALIGNMENT.md#8-behavioral-contract-8-checklist-java-official-port). Stage timing: [`../../xaiop-sdk/timing/java/`](../../xaiop-sdk/timing/java/) (`StageTimingMain` / `npm run bench:java`). Parse↔JSON gate: [java/ALIGNMENT.md §5](java/ALIGNMENT.md#5-test-map-node--java).
+**Official Java port (`io.github.aboutuip:xaiop` 0.18.0 tree, registries 0.17.0):** satisfies this checklist — see [java/ALIGNMENT.md §8](java/ALIGNMENT.md#8-behavioral-contract-8-checklist-java-official-port). Stage timing: [`../../xaiop-sdk/timing/java/`](../../xaiop-sdk/timing/java/) (`StageTimingMain` / `npm run bench:java`). Parse↔JSON gate: [java/ALIGNMENT.md §5](java/ALIGNMENT.md#5-test-map-node--java).
 
-**Official Python port (`xaiop` 0.17.0):** satisfies this checklist — see [python/ALIGNMENT.md §8](python/ALIGNMENT.md). Verification: pytest + `golden-python` (**60** NDJSON cases) + `core-wire` (**152**) + Python fuzz. Stage timing: [`../../xaiop-sdk/timing/python/`](../../xaiop-sdk/timing/python/) (`bench.py`).
+**Official Python port (`xaiop` 0.18.0 tree):** satisfies this checklist — see [python/ALIGNMENT.md §8](python/ALIGNMENT.md). Verification: pytest + `golden-python` (**60** NDJSON cases) + `core-wire` (**152**) + Python fuzz. Stage timing: [`../../xaiop-sdk/timing/python/`](../../xaiop-sdk/timing/python/) (`bench.py`).
 
-**Official Go port (`github.com/AboutUip/XAIOP/xaiop-sdk/go` 0.17.0):** satisfies this checklist — see [go/ALIGNMENT.md §8](go/ALIGNMENT.md). Verification: `go test ./...` + `golden-go` (**60** NDJSON) + `core-wire` (**152**) + Go fuzz. Cross-validation detail: [go/ALIGNMENT.md §5](go/ALIGNMENT.md#5-verification--cross-validation). Stage timing: [`../../xaiop-sdk/timing/go/`](../../xaiop-sdk/timing/go/) (`npm run bench:go`).
+**Official Go port (`github.com/AboutUip/XAIOP/xaiop-sdk/go` 0.18.0 tree):** satisfies this checklist — see [go/ALIGNMENT.md §8](go/ALIGNMENT.md). Verification: `go test ./...` + `golden-go` (**60** NDJSON) + `core-wire` (**152**) + Go fuzz. Cross-validation detail: [go/ALIGNMENT.md §5](go/ALIGNMENT.md#5-verification--cross-validation). Stage timing: [`../../xaiop-sdk/timing/go/`](../../xaiop-sdk/timing/go/) (`npm run bench:go`).
 
-**Node reference ([`@xuan0104/xaiop` 0.17.0](https://www.npmjs.com/package/@xuan0104/xaiop)):** suite **901**; stage timing + Parse↔JSON gate: [nodejs/notes/performance.md](nodejs/notes/performance.md) · hub [../performance.md](../performance.md). Extreme-perf tip (2026-08-09, no version bump): [../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md](../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md). npm publish: [../meta/release-notes-2026-08-09-nodejs-npm.md](../meta/release-notes-2026-08-09-nodejs-npm.md).
+**Node reference ([`@xuan0104/xaiop` 0.18.0 tree](https://www.npmjs.com/package/@xuan0104/xaiop)):** registries still serve 0.17.0. Seats: [nodejs/notes/seats.md](nodejs/notes/seats.md). Stage timing + Parse↔JSON gate: [nodejs/notes/performance.md](nodejs/notes/performance.md) · hub [../performance.md](../performance.md).
 
 **Golden suites (Node):** `engine.test.js` · `encode.stability.test.js` · `merge.test.js` · `checkpoint.window.test.js` · `stream.consistency.test.js` · `ws.session.test.js` · `ws.phase-encode.test.js`.
+
+---
+
+## 9. Observable seat results
+
+Seats are opt-in. `seats: false` does not advertise `xaiop/slice/v1` and does not change the 0.17.1 defaults. Protocol stays **0.7.0**.
+
+When seats are on, Java, Python, and Go match the Node reference on these observables. The state machine difference is **无**.
+
+| Observable | Same on all four |
+| --- | --- |
+| Seat state | `absent`, `partial`, `steady` |
+| `reason` | `hello`, `orphan`, `parent-absent`, `attached`, `phase-open`, `phase-closed`, `path-lost`, `root-mismatch`, `projected`, `left`, `aborted` |
+| `logSeq` | Last closed phase on that slice. `0` when none has closed |
+| Connection-local `seq` | Restarts at 1 on a new socket. It is not `logSeq` |
+| Join | `pending`, then `satisfied` or `failed`. A satisfied result stays latched |
+| Errors | The strings in [nodejs/notes/seats.md](nodejs/notes/seats.md). `SEAT_ROOT_MISMATCH` is a seat reason plus `onSeatError`, not a thrown type |
+
+Detail: [nodejs/notes/seats.md](nodejs/notes/seats.md).
 
 ---
 

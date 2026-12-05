@@ -23,9 +23,9 @@ const (
 
 // Options configures XaiopStream (Python/Java parity).
 type Options struct {
-	OnChunk  func(diff any, meta map[string]any)
-	OnDone   func(snapshot any)
-	OnError  func(err error)
+	OnChunk func(diff any, meta map[string]any)
+	OnDone  func(snapshot any)
+	OnError func(err error)
 
 	Cover             bool
 	HistorySnapshot   bool
@@ -38,6 +38,12 @@ type Options struct {
 
 	LineIntercept  []xaiop.LineInterceptor
 	AnnotationSpan []xaiop.AnnotationSpanHandler
+	Decide         []func(map[string]any) any
+	Budget         int
+	OnBudget       func(BufferStats)
+	LineLimit      int
+	TreeLimit      int
+	OnLimit        func(map[string]any)
 
 	Modes []string // callback / promise / asyncIterator / events
 
@@ -62,6 +68,14 @@ type XaiopStream struct {
 
 	engine  *DotCheckpointEngine
 	control *control.ControlIngest
+	seats   SeatsResume
+
+	symbolKeys  bool
+	deciders    []func(map[string]any) any
+	budgetLimit int
+	budgetHooks []func(BufferStats)
+	decideGate  *xaiop.DecideGate
+	decideSeen  bool
 
 	snapshot           any
 	committedSnapshot  any
@@ -99,6 +113,12 @@ func NewXaiopStream(url string, opts Options) (*XaiopStream, error) {
 		onChunk:          opts.OnChunk,
 		onDone:           opts.OnDone,
 		onError:          opts.OnError,
+		symbolKeys:       opts.SymbolKeys,
+		deciders:         append([]func(map[string]any) any{}, opts.Decide...),
+		budgetLimit:      positiveBudget(opts.Budget),
+	}
+	if opts.OnBudget != nil {
+		s.budgetHooks = []func(BufferStats){opts.OnBudget}
 	}
 	s.rebuildControl()
 	return s, nil
@@ -130,6 +150,53 @@ func (s *XaiopStream) rebuildControl() {
 	})
 }
 
+// SeatsResume is the seat-session surface a caller may attach.
+// The stream does not construct a session.
+type SeatsResume interface {
+	ResumeState() map[string]any
+	ResumeStateAt(path []string) map[string]any
+}
+
+// SetSeatsSession attaches a caller-owned seat session. Nil detaches it.
+func (s *XaiopStream) SetSeatsSession(session SeatsResume) {
+	s.mu.Lock()
+	s.seats = session
+	s.mu.Unlock()
+}
+
+// ResumeState returns nil. This port has no control-plane session cursor unless a
+// seat session is attached, in which case the result is the spine cursor with
+// connection-local seq and inboundSeq.
+func (s *XaiopStream) ResumeState() map[string]any {
+	return s.resumeAt(false, nil)
+}
+
+// ResumeStateAt returns one slice. With no seat session the path is ignored and
+// the result matches ResumeState.
+func (s *XaiopStream) ResumeStateAt(path []string) map[string]any {
+	return s.resumeAt(true, path)
+}
+
+func (s *XaiopStream) resumeAt(at bool, path []string) map[string]any {
+	s.mu.Lock()
+	seats := s.seats
+	inbound := 0
+	if s.engine != nil {
+		inbound = s.engine.PhaseSeq()
+	}
+	s.mu.Unlock()
+	if seats == nil {
+		return nil
+	}
+	var slice map[string]any
+	if at {
+		slice = seats.ResumeStateAt(path)
+	} else {
+		slice = seats.ResumeState()
+	}
+	return control.MergeSeatsResumeState(nil, slice, inbound, nil)
+}
+
 // URL returns the bound URL.
 func (s *XaiopStream) URL() string { return s.url }
 
@@ -155,6 +222,54 @@ func (s *XaiopStream) Snapshot() any {
 		return nil
 	}
 	return xaiop.CloneJSON(s.snapshot)
+}
+
+func positiveBudget(n int) int {
+	if n > 0 {
+		return n
+	}
+	return 0
+}
+
+// Budget sets the receive-buffer length that notifies OnBudget once per crossing.
+func (s *XaiopStream) Budget(limit int) {
+	s.mu.Lock()
+	s.budgetLimit = positiveBudget(limit)
+	s.opts.Budget = s.budgetLimit
+	eng := s.engine
+	s.mu.Unlock()
+	if eng != nil {
+		eng.Budget(s.budgetLimit)
+	}
+}
+
+// OnBudget registers a watermark notice.
+func (s *XaiopStream) OnBudget(fn func(BufferStats)) {
+	if fn == nil {
+		return
+	}
+	s.mu.Lock()
+	s.budgetHooks = append(s.budgetHooks, fn)
+	s.opts.OnBudget = s.budgetHooks[0]
+	eng := s.engine
+	s.mu.Unlock()
+	if eng != nil {
+		eng.OnBudget(fn)
+	}
+}
+
+// ClearBudget turns the watermark off.
+func (s *XaiopStream) ClearBudget() {
+	s.mu.Lock()
+	s.budgetLimit = 0
+	s.budgetHooks = nil
+	s.opts.Budget = 0
+	s.opts.OnBudget = nil
+	eng := s.engine
+	s.mu.Unlock()
+	if eng != nil {
+		eng.ClearBudget()
+	}
 }
 
 // Buffer returns the ingested wire text.
@@ -242,7 +357,12 @@ func (s *XaiopStream) Push(chunk string) error {
 	if s.status == StatusConnecting {
 		s.status = StatusStreaming
 	}
-	wire := s.control.Push(chunk)
+	decided, err := s.decideWireLocked(chunk)
+	if err != nil {
+		s.failLocked(err)
+		return err
+	}
+	wire := s.control.Push(decided)
 	if wire == "" {
 		return nil
 	}
@@ -265,7 +385,16 @@ func (s *XaiopStream) Finish() error {
 		return err
 	}
 	s.status = StatusCompleting
-	wire := s.control.Flush()
+	tail, err := s.finishDecideLocked()
+	if err != nil {
+		s.failLocked(err)
+		return err
+	}
+	wire := ""
+	if tail != "" {
+		wire += s.control.Push(tail)
+	}
+	wire += s.control.Flush()
 	if wire != "" {
 		if err := s.engine.Push(wire); err != nil {
 			s.failLocked(err)
@@ -428,12 +557,19 @@ func (s *XaiopStream) buildEngineLocked() error {
 		Compat:            s.opts.Compat,
 		LineIntercept:     append([]xaiop.LineInterceptor(nil), s.opts.LineIntercept...),
 		AnnotationSpan:    append([]xaiop.AnnotationSpanHandler(nil), s.opts.AnnotationSpan...),
+		Budget:            s.budgetLimit,
+		LineLimit:         s.opts.LineLimit,
+		TreeLimit:         s.opts.TreeLimit,
+		OnLimit:           s.opts.OnLimit,
 		MergeChunkWindow:  &s.mergeChunkWindow,
 		StreamProcessing:  &s.streamProcessing,
 		RetainWireHistory: s.opts.RetainWireHistory,
 		EmitDiff:          &emit,
 	}
 	s.engine = NewDotCheckpointEngine(hooks)
+	for _, fn := range s.budgetHooks {
+		s.engine.OnBudget(fn)
+	}
 	if s.opts.HistorySnapshot && s.engine.History() != nil {
 		s.engine.History().SetSource(s.url)
 	}
@@ -456,6 +592,37 @@ func (s *XaiopStream) wantsPhaseDiffLocked() bool {
 	return s.onChunk != nil
 }
 
+func (s *XaiopStream) decideWireLocked(text string) (string, error) {
+	if len(s.deciders) == 0 {
+		if text != "" {
+			s.decideSeen = true
+		}
+		return text, nil
+	}
+	if text != "" {
+		s.decideSeen = true
+	}
+	if text == "" {
+		return "", nil
+	}
+	return s.ensureDecideLocked().Push(text)
+}
+
+func (s *XaiopStream) finishDecideLocked() (string, error) {
+	if len(s.deciders) == 0 {
+		return "", nil
+	}
+	s.decideSeen = true
+	return s.ensureDecideLocked().Finish()
+}
+
+func (s *XaiopStream) ensureDecideLocked() *xaiop.DecideGate {
+	if s.decideGate == nil {
+		s.decideGate = xaiop.NewDecideGate(s.symbolKeys, s.deciders)
+	}
+	return s.decideGate
+}
+
 func (s *XaiopStream) ingestText(text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -465,7 +632,12 @@ func (s *XaiopStream) ingestText(text string) {
 	if s.status == StatusConnecting {
 		s.status = StatusStreaming
 	}
-	wire := s.control.Push(text)
+	decided, err := s.decideWireLocked(text)
+	if err != nil {
+		s.failLocked(err)
+		return
+	}
+	wire := s.control.Push(decided)
 	if wire == "" || s.engine == nil {
 		return
 	}
@@ -486,7 +658,16 @@ func (s *XaiopStream) completeSuccessfully() error {
 	if s.engine == nil {
 		return fmt.Errorf("no engine")
 	}
-	wire := s.control.Flush()
+	tail, err := s.finishDecideLocked()
+	if err != nil {
+		s.failLocked(err)
+		return err
+	}
+	wire := ""
+	if tail != "" {
+		wire += s.control.Push(tail)
+	}
+	wire += s.control.Flush()
 	if wire != "" {
 		if err := s.engine.Push(wire); err != nil {
 			s.failLocked(err)
@@ -587,6 +768,7 @@ func (s *XaiopStream) resetCycleLocked() {
 	s.committedAvailable = false
 	s.buffer = ""
 	s.engine = nil
+	s.decideGate = nil
 	s.rawActive = false
 	s.transport = nil
 	s.rebuildControl()

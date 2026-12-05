@@ -3,7 +3,7 @@
 [English](API.md) · [简体中文](API.zh-CN.md)
 
 **Protocol**: v0.7.0 Frozen  
-**SDK**: 0.17.0 (TypeScript) · npm **`@xuan0104/xaiop`**  
+**SDK**: 0.18.0 (TypeScript) · npm **`@xuan0104/xaiop@0.18.0`**  
 **Runtime**: default entry **Node.js ≥ 18 (ESM)**; browser via subpath (see §0)  
 **Code**: [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/) (`src/` TS → `dist/`) · [npm](https://www.npmjs.com/package/@xuan0104/xaiop)  
 **Node product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) (optional guide; not a cross-language mandate) · **Releases**: [../../meta/releases.md](../../meta/releases.md)
@@ -43,6 +43,7 @@ This repository’s **SDK focus is Node.js**; other-language ports need not matc
 9. [Compatibility mode](#9-compatibility-mode)
 10. [Types and constants](#10-types-and-constants)
 11. [Error handling](#11-error-handling)
+12. [Seats](#12-seats)
 
 ---
 
@@ -106,7 +107,7 @@ Primary methods are **async**, with matching **sync** variants (parse / encode /
 
 ## 2. Core concepts
 
-**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. The legacy name “eXtensible AI Output Protocol” is **not** the definition. These SDK docs describe the Node.js implementation of **protocol package 0.7.0 Frozen** (SDK **0.17.0**).
+**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. The legacy name “eXtensible AI Output Protocol” is **not** the definition. These SDK docs describe the Node.js implementation of **protocol package 0.7.0 Frozen** (SDK **0.18.0**).
 
 - Full grammar: [../../protocol/syntax.md](../../protocol/syntax.md)
 - Seal and release index: [../../meta/releases.md](../../meta/releases.md)
@@ -281,11 +282,14 @@ new XaiopByteParser({
   mode?: "walk" | "addressable",  // default "walk"
   symbolKeys?: boolean,           // default false
   demuxControl?: boolean,         // default false
+  retainEvents?: boolean,         // default false
 })
 push(chunk: string | Uint8Array): event[]
 finish(): event[]
 value(): unknown                 // addressable only; walk throws code "no-tree"
-events: event[]
+events: event[]                  // cleared after each call unless retainEvents
+retainEventsLog()
+watch(path) / watchAll()
 
 new XaiopSink(options?)          // same three options
 on(path, "append" | "replace" | "clone", { onText?, onCommit?, onCancel?, onRecover? })
@@ -299,6 +303,8 @@ push(chunk) / finish() / value()
 | `addressable` | Finished lines go to `LiveXaiopParser`. `value()` matches this language's `parseSync`, including fragments |
 | `symbolKeys` | Same as `parseSync`, default off |
 | `demuxControl` | Default off, so `#!` stays an annotation. On, the header and the next line become one `control` event and do not enter the document |
+
+`push` and `finish` return that call's events, then drop them from `events`. Pass `retainEvents: true`, or call `retainEventsLog()`, to keep the log. `watch(path)` keeps that path, its ancestors, and its descendants, and skips an unsubscribed sibling subtree in both the tree and the content events. `watchAll()` keeps the document. `XaiopSink.on` watches its path. `onEvent` calls `watchAll`. Callbacks stay exact-match. With no watch, the returned batch and `value()` match a full parse.
 
 The four languages match event sequences, not class names. Inside one `push`, ready text for one open value is one `content-text`. Across pushes, concatenating `text` must match. Commits and structure do not depend on chunk boundaries.
 
@@ -584,6 +590,8 @@ const final = await stream.send({ transport: TRANSPORT_KIND.HTTP });
 | `onChunk` / iterator | Phase / window boundary | Diff JSON; empty phase may be `null`; **second arg `meta`** may include `seq` / `seqs` (phase sequence, §7.7) and `typeCheckEscapePaths` |
 | `getCommittedSnapshot()` | After each commit | Cumulative later-wins through last `.` / EOF |
 | `bufferStats()` / `compactCommitted({ dropHistory? })` | Mid-stream (**0.15.0+**) | Receive-buffer sizes / discard committed wire (keep live tree) |
+| `budget(n)` / `onBudget(fn)` | Mid-stream | Notify once when receive-buffer `length` crosses `n`. The hook calls `compactCommitted` itself |
+| `lineLimit(n)` / `treeLimit(n)` / `onLimit(fn)` | Mid-stream | Notify once when the open content value or the fed tree crosses `n`. The return value is ignored |
 | `getSnapshot()` / `onDone` | After finish | Full-buffer parse; empty → `{}` |
 | Mid-stream `getSnapshot()` | `streaming` | Usually `undefined` |
 
@@ -988,7 +996,7 @@ Recovery does **not** invent field names; still throws `XaiopSyntaxError` when r
 | Export | Value / notes |
 | --- | --- |
 | `PROTOCOL_VERSION` | `"0.7.0"` |
-| `SDK_VERSION` | `"0.17.0"` |
+| `SDK_VERSION` | `"0.18.0"` |
 | `DOT_POLICY` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` |
 | `MERGE_CONFLICT` | `OVERWRITE` · `KEEP` |
 | `STREAM_MODES` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -1042,6 +1050,92 @@ try {
   if (e instanceof XaiopEncodeError) console.error(e.path, e.message);
 }
 ```
+
+---
+
+## 12. Seats
+
+Opt-in on SDK **0.18.0**. Protocol stays **0.7.0** Frozen. `XaiopSession` is exported from `@xuan0104/xaiop`. `SeatError` is exported from `@xuan0104/xaiop/core` and from `@xuan0104/xaiop/browser`. Behavior detail: [notes/seats.md](notes/seats.md). Observables: [../behavioral-contract.md](../behavioral-contract.md) §9. Java, Python, and Go use the same state, reason, `logSeq`, and error strings. Names and the methods they do not have are in [§12.4](#124-other-languages).
+
+`seats: false` (the default) does not advertise `xaiop/slice/v1`. A document phase still closes on the spine: `logSeq` advances with that phase, and `value()` is the checkpoint tree. Soft control errors stay on the control plane.
+
+### 12.1 Session
+
+```js
+import { XaiopSession } from "@xuan0104/xaiop";
+import { SeatError } from "@xuan0104/xaiop/core";
+
+const session = new XaiopSession({
+  seats: true,
+  sessionId: "sess",
+  mode: "cross",       // "split" has no shared scheduler
+  quantumLines: 32,    // 0 still yields at maxHoldLines when two slices are ready
+  maxHoldLines: 32,
+  epoch: 0,
+  symbolKeys: false,
+  onDecide(ctx) {},    // before demux. when is "line", "text", or "error". null drops that line or that text span
+  onSeatError(err) {}, // err.code is a string. does not close the socket
+  annotationSpan(ann, view) {},
+});
+```
+
+| Method | Role |
+| --- | --- |
+| `spine` | The parent seat. Empty path. May stay `duplex` |
+| `capabilities()` | Adds `xaiop/slice/v1` only when `seats` is true |
+| `openSlice({ path, id, role, mode, parent, quantumLines, mount, root })` | Opens a lane. `mount: true` reserves the path and returns `null`. Child `role` is `producer` or `consumer`. Throws `SeatError` |
+| `seat(path, parent?)` | The seat, or `undefined` |
+| `ingest(text)` / `finish()` | Inbound socket text. Control frames are peeled once, then one engine |
+| `value()` | Spine tree with attached grafts. Shell keys are overlaid on this read. An empty placeholder is the child object |
+| `join({ paths, logSeq, requirePresent })` | Latches when every named seat has `logSeq >= cut`. `logSeq < 1` throws `JOIN_CUT_INVALID`. The latched value is the committed value at the latch, not history |
+| `takeOutbound()` | Cross-socket wire. One ready slice does not insert `yield`. Two ready slices alternate by `quantumLines`. The next piece of an open phase uses slice op `open` |
+| `helloFrame()` | Session hello. Slice frames stay off the wire until the peer hello lists `xaiop/slice/v1` |
+| `setResumeLog(log)` / `getResumeState(identity?)` / `resumeWire(fromSeq, identity?)` | No identity is the spine. `{ path, parent }` is that slice. `yield` does not record. An open phase is resent under the existing `outSeq` with slice op `seq`, not a new number |
+| `socketBudget(n)` / `onSocketBudget(fn)` | Cross-socket inbound length. Separate from a seat engine `budget` |
+| `transportDown(id?)` / `transportUp(id?)` | Cross seats go `down`. Split seats stay `up`. State and a latched join stay |
+| `lanes({ mode })` / `close()` | After the session hello has been seen, a different `mode` throws `LANE_MODE_LOCKED`. `close()` fails a pending join with `JOIN_SESSION_CLOSED` |
+| `subscribe(spec, handler)` / `parallel(spec)` | Path callbacks (`enter` / `write` / `leave`). `parallel` opens the named consumer lanes |
+
+### 12.2 Seat
+
+`state` is `absent`, `partial`, or `steady`. `reason` is a string such as `hello`, `orphan`, `attached`, `phase-open`, `phase-closed`, `path-lost`, `root-mismatch`, `projected`, `left`, or `aborted`. `transport` is `up` or `down`. `logSeq` is that slice's closed-phase cursor. It is not the connection-local `seq`.
+
+| Method | Role |
+| --- | --- |
+| `value()` / `read({ provisional })` | Committed value. `provisional: true` is the open phase. A projection reads its region. `watch` drops unwatched siblings from the tree and from this snapshot |
+| `write(text)` / `writePhase(value)` | Queue outbound lines. A consumer throws `SLICE_WRITE_REJECTED`. `writePhase` appends `.\n` when the encode has no dot line. `write` throws `LANE_CLOSED` after `close()`, or when the seat is `absent` / `aborted`. `leave()` does not do that |
+| `watch(path)` | Path segments relative to this seat, not the session root |
+| `budget(n)` / `onBudget(fn)` / `bufferLength()` | Receive-buffer notice, once per crossing. The hook return value is ignored. A single line is not split |
+| `lineLimit(n)` / `treeLimit(n)` / `onLimit(fn)` | `.` is not counted. Unwatched siblings are not fed into the tree, so they are not counted. The return value is ignored. State does not change |
+| `compact({ dropHistory })` | Drops the committed prefix. `logSeq` and an unclosed phase stay |
+| `retainEvents()` / `events()` | Default is off: `events()` is empty after `push`. Retention keeps content lines |
+| `leave()` / `abort(code)` | `absent` / `left`, or `absent` / `aborted`. A pending join that names the seat fails |
+| `trace()` | `{ sessionId, parent, path, logSeq, epoch }` |
+| `phaseEvents()` | One count per closed phase on this seat. A later phase adds one. Earlier phases are not emitted again |
+
+### 12.3 Errors
+
+Throwing calls use `SeatError`. The `.code` string is the contract, not the class name. Soft failures go to `onSeatError` and do not throw. `SEAT_ROOT_MISMATCH` is `reason` plus `onSeatError`.
+
+Codes used by the shared fixture include `SLICE_SEQ_GAP`, `SLICE_UNKNOWN_OP`, `SLICE_NO_SESSION`, `SLICE_PEER_CAPABILITY`, `SLICE_HELLO_CONFLICT`, `SLICE_DUAL_WRITER`, `SLICE_PARENT_CYCLE`, `SLICE_ROLE_INVALID`, `SLICE_WRITE_REJECTED`, `SLICE_NOT_FOUND`, `SLICE_RESUME_FUTURE`, `SLICE_RESUME_MISMATCH`, `SLICE_ACK_AHEAD`, `SLICE_FRAME_SPLIT`, `SEAT_PATH_CONFLICT`, `SEAT_REQUIRES_STREAM`, `SEAT_SPAN_COVERS_GRAFT`, `JOIN_CUT_INVALID`, `JOIN_SEAT_ABSENT`, `JOIN_SEAT_LEFT`, `JOIN_SESSION_CLOSED`, `LANE_CLOSED`, `LANE_MODE_LOCKED`. The full set is in [notes/seats.md](notes/seats.md).
+
+### 12.4 Other languages
+
+| | Node | Java | Python | Go |
+| --- | --- | --- | --- | --- |
+| Session | `new XaiopSession(opts)` | `new XaiopSession(opts)` | `XaiopSession(...)` | `seat.NewSession(opts)` |
+| Open | `openSlice` | `openSlice` | `open_slice` | `OpenSlice` |
+| Lookup | `seat(path, parent?)` | `seat(path)` / `seat(path, parent)` | `seat(path, parent=None)` | `Seat` / `SeatAt` |
+| Join | `join({ paths, logSeq, requirePresent })` | `join(map)` | `join(paths, log_seq=1, require_present=False)` | `Join(map)` |
+| Outbound | `takeOutbound` | `takeOutbound` | `take_outbound` | `TakeOutbound` |
+| Resume | `setResumeLog` / `getResumeState` / `resumeWire` | `setResumeLog` / `getResumeState` / `resumeWire` | `set_resume_log` / `get_resume_state` / `resume_wire` | `SetResumeLog` / `ResumeState` / `ResumeWire` |
+| Watch | `watch` | `watch` | `watch` | `Watch` |
+| Events | `retainEvents` / `events` | `retainEvents` / `events` | `retain_events` / `events` | `RetainEvents` / `Events` |
+| Error | `SeatError.code` | `SeatError.code()` | `SeatError.code` | `*seat.Error` `.Code` |
+
+Python has no `subscribe`. Its seat has no `read` and no `line_limit`. Go has no `Subscribe`, `Parallel`, `Read`, or `LineLimit`. Go `TransportDown` and `TransportUp` take no id. Go `Lanes` returns `error`. Java `transportUp()` takes no id; `transportDown(String)` does. Java `read(true)` returns the live value itself, not `{ value, provisional }`.
+
+Go `OpenSlice`, `Write`, `WritePhase`, `Join`, `Ingest`, `HelloFrame`, `Lanes`, `Compact`, and `ResumeWire` return an error. `ResumeState()` is the spine. `ResumeStateAt(path)` is a slice. `ResumeWire(fromSeq, path)` takes a path and a nil parent. Java and Python raise `SeatError`. A soft seat error is still the callback, in every language.
 
 ---
 

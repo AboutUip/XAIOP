@@ -26,6 +26,12 @@ type ConnectionOptions struct {
 
 	LineIntercept  []xaiop.LineInterceptor
 	AnnotationSpan []xaiop.AnnotationSpanHandler
+	Decide         []func(map[string]any) any
+	Budget         int
+	OnBudget       func(stream.BufferStats)
+	LineLimit      int
+	TreeLimit      int
+	OnLimit        func(map[string]any)
 
 	OnPhase        func(diff any, meta map[string]any)
 	OnDone         func(snapshot any)
@@ -65,12 +71,17 @@ type Connection struct {
 	control     *control.ControlIngest
 	outboundSeq int
 	outboundLog *control.ResumeWireLog
+	seats       stream.SeatsResume
 
 	engine *stream.DotCheckpointEngine
 
-	doneCh   chan struct{}
-	doneOnce sync.Once
-	closedCh chan struct{}
+	deciders   []func(map[string]any) any
+	decideGate *xaiop.DecideGate
+	decideSeen bool
+
+	doneCh    chan struct{}
+	doneOnce  sync.Once
+	closedCh  chan struct{}
 	closeOnce sync.Once
 }
 
@@ -93,6 +104,7 @@ func NewConnection(sock Socket, opts *ConnectionOptions) (*Connection, error) {
 		onPhase:           opts.OnPhase,
 		onDone:            opts.OnDone,
 		onError:           opts.OnError,
+		deciders:          append([]func(map[string]any) any{}, opts.Decide...),
 		doneCh:            make(chan struct{}),
 		closedCh:          make(chan struct{}),
 	}
@@ -144,6 +156,11 @@ func NewConnection(sock Socket, opts *ConnectionOptions) (*Connection, error) {
 		Compat:           compatArg,
 		LineIntercept:    opts.LineIntercept,
 		AnnotationSpan:   opts.AnnotationSpan,
+		Budget:           opts.Budget,
+		OnBudget:         opts.OnBudget,
+		LineLimit:        opts.LineLimit,
+		TreeLimit:        opts.TreeLimit,
+		OnLimit:          opts.OnLimit,
 		OnChunk:          c.onEngineChunk,
 		OnError: func(err error) {
 			c.emitError(err)
@@ -155,6 +172,15 @@ func NewConnection(sock Socket, opts *ConnectionOptions) (*Connection, error) {
 	sock.OnError(func(err error) { c.emitError(err) })
 	return c, nil
 }
+
+// Budget sets the receive-buffer watermark on the session engine.
+func (c *Connection) Budget(limit int) { c.engine.Budget(limit) }
+
+// OnBudget registers a watermark notice.
+func (c *Connection) OnBudget(fn func(stream.BufferStats)) { c.engine.OnBudget(fn) }
+
+// ClearBudget turns the watermark off.
+func (c *Connection) ClearBudget() { c.engine.ClearBudget() }
 
 func (c *Connection) onEngineChunk(diff any, meta map[string]any) {
 	if c.onPhase != nil {
@@ -168,9 +194,15 @@ func (c *Connection) onSocketMessage(text string) {
 		c.mu.Unlock()
 		return
 	}
-	wire := text
+	decided, err := c.decideWireLocked(text)
+	if err != nil {
+		c.mu.Unlock()
+		c.emitError(err)
+		return
+	}
+	wire := decided
 	if c.control != nil {
-		wire = c.control.Push(text)
+		wire = c.control.Push(decided)
 	}
 	c.buffer += wire
 	eng := c.engine
@@ -188,11 +220,19 @@ func (c *Connection) onSocketClose() {
 		return
 	}
 	c.finished = true
+	tail, err := c.finishDecideLocked()
+	if err != nil {
+		c.lastError = err
+	}
 	if c.control != nil {
-		tail := c.control.Flush()
-		if tail != "" && c.engine != nil {
-			_ = c.engine.Push(tail)
-			c.buffer += tail
+		wire := ""
+		if tail != "" {
+			wire += c.control.Push(tail)
+		}
+		wire += c.control.Flush()
+		if wire != "" && c.engine != nil {
+			_ = c.engine.Push(wire)
+			c.buffer += wire
 		}
 	}
 	eng := c.engine
@@ -306,6 +346,46 @@ func (c *Connection) LastError() error {
 // OutboundLog returns the resume wire log (may be nil).
 func (c *Connection) OutboundLog() *control.ResumeWireLog { return c.outboundLog }
 
+// SetSeatsSession attaches a caller-owned seat session. Nil detaches it.
+func (c *Connection) SetSeatsSession(session stream.SeatsResume) {
+	c.mu.Lock()
+	c.seats = session
+	c.mu.Unlock()
+}
+
+// ResumeState returns nil when no seat session is attached. This port has no
+// control-plane session cursor. With a seat session the result is the spine,
+// plus connection-local seq, inboundSeq, and outboundSeq.
+func (c *Connection) ResumeState() map[string]any {
+	return c.resumeAt(false, nil)
+}
+
+// ResumeStateAt returns one slice. With no seat session the path is ignored.
+func (c *Connection) ResumeStateAt(path []string) map[string]any {
+	return c.resumeAt(true, path)
+}
+
+func (c *Connection) resumeAt(at bool, path []string) map[string]any {
+	c.mu.Lock()
+	seats := c.seats
+	outbound := c.outboundSeq
+	inbound := 0
+	if c.engine != nil {
+		inbound = c.engine.PhaseSeq()
+	}
+	c.mu.Unlock()
+	if seats == nil {
+		return nil
+	}
+	var slice map[string]any
+	if at {
+		slice = seats.ResumeStateAt(path)
+	} else {
+		slice = seats.ResumeState()
+	}
+	return control.MergeSeatsResumeState(nil, slice, inbound, &outbound)
+}
+
 // Done waits until ingest finishes (peer close / End).
 func (c *Connection) Done() <-chan struct{} { return c.doneCh }
 
@@ -314,6 +394,37 @@ func (c *Connection) Closed() <-chan struct{} { return c.closedCh }
 
 // Engine returns the underlying checkpoint engine.
 func (c *Connection) Engine() *stream.DotCheckpointEngine { return c.engine }
+
+func (c *Connection) decideWireLocked(text string) (string, error) {
+	if len(c.deciders) == 0 {
+		if text != "" {
+			c.decideSeen = true
+		}
+		return text, nil
+	}
+	if text != "" {
+		c.decideSeen = true
+	}
+	if text == "" {
+		return "", nil
+	}
+	return c.ensureDecideLocked().Push(text)
+}
+
+func (c *Connection) finishDecideLocked() (string, error) {
+	if len(c.deciders) == 0 {
+		return "", nil
+	}
+	c.decideSeen = true
+	return c.ensureDecideLocked().Finish()
+}
+
+func (c *Connection) ensureDecideLocked() *xaiop.DecideGate {
+	if c.decideGate == nil {
+		c.decideGate = xaiop.NewDecideGate(c.symbolKeys, c.deciders)
+	}
+	return c.decideGate
+}
 
 func (c *Connection) emitError(err error) {
 	c.mu.Lock()

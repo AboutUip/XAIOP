@@ -31,6 +31,7 @@ public final class ControlIngest {
     next.onAck = patch.onAck != null ? patch.onAck : handlers.onAck;
     next.onSnapshot = patch.onSnapshot != null ? patch.onSnapshot : handlers.onSnapshot;
     next.onSeq = patch.onSeq != null ? patch.onSeq : handlers.onSeq;
+    next.onSlice = patch.onSlice != null ? patch.onSlice : handlers.onSlice;
     next.onControlError =
         patch.onControlError != null ? patch.onControlError : handlers.onControlError;
     this.handlers = next;
@@ -44,6 +45,16 @@ public final class ControlIngest {
       ControlDispatch.dispatchControlFrame(frame, handlers);
     }
     return out.wireText();
+  }
+
+  /** Dispatch each frame where it appears, and pass the document bytes between frames to {@code onWire}. */
+  public void pushInterleaved(String text, java.util.function.Consumer<String> onWire) {
+    ControlDemux.PushResult out = demux.push(text);
+    emitErrors(out.errors());
+    for (ControlDemux.Step step : demux.steps()) {
+      if (step.frame() != null) ControlDispatch.dispatchControlFrame(step.frame(), handlers);
+      else if (step.text() != null && onWire != null) onWire.accept(step.text());
+    }
   }
 
   public String flush() {

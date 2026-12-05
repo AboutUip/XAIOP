@@ -143,7 +143,7 @@ eng.compactCommitted({ dropHistory: true });
 
 **表面：** `XaiopStream` 与 WS 客户端连接上同名方法（委托引擎）。**范围外：** `ResumeWireLog` / 控制根会话日志——compact 接收缓冲 **不得**隐含截断续传日志。
 
-**尚未提供：** `autoCompact` 水位（延后）。
+**水位：** `budget(n)` 加 `onBudget(fn)`。`bufferStats().length` 越过 `n` 时通知一次，参数就是这份 `bufferStats()`。钩子的返回值被忽略。要丢掉已提交前缀，在钩子里调用 `compactCommitted()`。没有正数上限，或没有钩子时，摄入与没有水位的会话相同。Stream 和 WebSocket 转发 `budget` / `onBudget`。
 
 测试：`test/checkpoint.buffer-compact.test.js`。
 

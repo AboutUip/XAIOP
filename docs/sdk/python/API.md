@@ -3,13 +3,13 @@
 [English](API.md) · [简体中文](API.zh-CN.md)
 
 **Protocol**: v0.7.0 Frozen  
-**SDK**: **0.17.0**  
+**SDK**: **0.18.0**  
 **Runtime**: **Python ≥ 3.10**  
 **Package**: `xaiop`  
 **Code**: [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/) (`src/xaiop/`)  
 **Parity matrix**: [ALIGNMENT.md](ALIGNMENT.md) · **Node product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) (optional guide; not a cross-language mandate) · **Releases**: [../../meta/releases.md](../../meta/releases.md)
 
-> Stable release aligned with Node **0.17.0** at observable-semantics level (no browser). See [ALIGNMENT.md](ALIGNMENT.md).
+> Stable release aligned with Node **0.18.0** at observable-semantics level (no browser). See [ALIGNMENT.md](ALIGNMENT.md).
 
 ---
 
@@ -131,7 +131,7 @@ Primary methods are **synchronous**. Network `send` / WS `done` / `closed` expos
 
 ## 2. Core concepts
 
-**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. The legacy name “eXtensible AI Output Protocol” is **not** the definition. These SDK docs describe the Python implementation of **protocol package 0.7.0 Frozen** (SDK **0.17.0**).
+**XAIOP wire** is a streaming, line-oriented **cursor-construction protocol**. The legacy name “eXtensible AI Output Protocol” is **not** the definition. These SDK docs describe the Python implementation of **protocol package 0.7.0 Frozen** (SDK **0.18.0**).
 
 - Full grammar: [../../protocol/syntax.md](../../protocol/syntax.md)
 - Seal and release index: [../../meta/releases.md](../../meta/releases.md)
@@ -308,17 +308,23 @@ Helpers: `materialize` / `materialize_owned` / `materialize_snapshot`.
 Consumer byte scan. Event sequences match Node [§3.4](../nodejs/API.md#34-xaiopbyteparser--xaiopsink). The wire, `parse_sync`, `LiveParser.feed_line`, and phase checkpoints stay as they are.
 
 ```python
-XaiopByteParser(*, mode="walk", symbol_keys=False, demux_control=False)
+XaiopByteParser(*, mode="walk", symbol_keys=False, demux_control=False, retain_events=False)
 push(chunk: str | bytes) -> list[dict]
 finish() -> list[dict]
 value() -> Any          # addressable only; walk raises code "no-tree"
-events: list[dict]
+events: list[dict]      # cleared after each call unless retain_events
+retain_events_log()
+watch(path) / watch_all()
 
 XaiopSink(*, mode="walk", symbol_keys=False, demux_control=False)
 on(path, mode, *, on_text=None, on_commit=None, on_cancel=None, on_recover=None)
 on_event(fn)            # forwards every parser event unchanged
 push(chunk) / finish() / value()
 ```
+
+`push` and `finish` return that call's events, then drop them from `events` unless `retain_events` is on. `on` watches its path. `on_event` keeps the whole document. With no watch, the returned batch and `value()` match a full parse.
+
+Checkpoint `budget(n)` / `on_budget(fn)` notifies once when the receive buffer length crosses `n`. Call `compact_committed()` inside the hook. Stream and WebSocket forward the same pair.
 
 `mode` is `"walk"` or `"addressable"`. `recover` is `"off"` (default), `"structure"`, or `"guess"`, with the same meaning as Node §3.4. `append` receives text only. `replace` / `clone` receive commits only. The path must match exactly. `clone` uses `deepcopy`.
 
@@ -987,8 +993,8 @@ Recovery does **not** invent field names; still raises `XaiopSyntaxError` when r
 | Export | Value / notes |
 | --- | --- |
 | `PROTOCOL_VERSION` | `"0.7.0"` |
-| `SDK_VERSION` | `"0.17.0"` |
-| `__version__` | `"0.17.0"` |
+| `SDK_VERSION` | `"0.18.0"` |
+| `__version__` | `"0.18.0"` |
 | `DOT_POLICY` | `NONE` · `PER_TOP_LEVEL_KEY` · `PER_N_KEYS` · `CUSTOM` |
 | `MERGE_CONFLICT` | `OVERWRITE` · `KEEP` |
 | `STREAM_MODES` | `CALLBACK` · `PROMISE` · `ASYNC_ITERATOR` · `EVENTS` |
@@ -1050,6 +1056,32 @@ try:
 except XaiopEncodeError as e:
     print(e.path, e)
 ```
+
+---
+
+## Seats
+
+`XaiopSession` on SDK **0.18.0**. Protocol stays **0.7.0** Frozen. Default `seats` is false and `capabilities()` does not include `xaiop/slice/v1`. Observables match [Node §12](../nodejs/API.md#12-seats). Narrative: [../nodejs/notes/seats.md](../nodejs/notes/seats.md).
+
+```python
+session = XaiopSession(seats=True, session_id="sess", mode="cross", on_seat_error=lambda err: err.code)
+session.open_slice(path=["a"], id="a", role="producer")
+session.ingest(session.hello_frame())
+```
+
+| Python | Node |
+| --- | --- |
+| `open_slice(...)` | `openSlice` |
+| `seat(path, parent=None)` | `seat` |
+| `join(paths, log_seq=1, require_present=False)` | `join` |
+| `take_outbound()` | `takeOutbound` |
+| `set_resume_log` / `get_resume_state` / `resume_wire` | `setResumeLog` / `getResumeState` / `resumeWire` |
+| `socket_budget` / `transport_down` | `socketBudget` / `transportDown` |
+| `watch` / `budget` / `on_budget` / `tree_limit` / `on_limit` / `compact` | same roles |
+| `retain_events` / `events` | `retainEvents` / `events` |
+| `write` / `write_phase` | `write` / `writePhase` |
+
+`SeatError.code` is the string. Soft results, including `SEAT_ROOT_MISMATCH`, go to `on_seat_error` and are not raised. Java uses the Node camelCase names. Go is `seat.NewSession`, and `OpenSlice`, `Write`, `Join`, and `Ingest` return `error`.
 
 ---
 

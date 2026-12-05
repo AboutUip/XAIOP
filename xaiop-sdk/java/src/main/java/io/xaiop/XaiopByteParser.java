@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Byte-level consumer. The sealed wire is unchanged.
@@ -30,13 +31,32 @@ public final class XaiopByteParser {
   public static final String WALK = "walk";
   public static final String ADDRESSABLE = "addressable";
 
+  /** {@code null} keeps, {@link Decide#DROP} drops, a {@link String} rewrites. */
+  public static final class Decide {
+    public static final Object DROP = new Object();
+    static final Object STRUCTURE = new Object();
+    static final Object GUESS = new Object();
+
+    private Decide() {}
+
+    public static Object structure(Map<String, Object> ctx) {
+      if (ctx == null || !"error".equals(ctx.get("when"))) return null;
+      return STRUCTURE;
+    }
+
+    public static Object guess(Map<String, Object> ctx) {
+      if (ctx == null || !"error".equals(ctx.get("when"))) return null;
+      return GUESS;
+    }
+  }
+
   private static final Set<Integer> ADDRESS =
       Set.of((int) '=', (int) '@', (int) '!', (int) '?', (int) '&');
 
   private final String mode;
   private final boolean symbolKeys;
   private final boolean demuxControl;
-  private final String recover;
+  private String recover;
   private final List<Map<String, Object>> events = new ArrayList<>();
   private int completed;
   private boolean failed;
@@ -65,6 +85,28 @@ public final class XaiopByteParser {
   private boolean bomDone;
   private final Walk walk;
   private final Parse.LiveXaiopParser live;
+  private final List<Function<Map<String, Object>, Object>> deciders = new ArrayList<>();
+  private final List<String> textPieces = new ArrayList<>();
+  private boolean textTouched;
+  private final List<String> wireOut = new ArrayList<>();
+  private boolean retainWire;
+  private boolean skipRest;
+  private boolean inDecide;
+  private boolean keepEvents;
+  private List<List<Object>> watches;
+  private boolean forceAll;
+  private int omitDepth;
+  private boolean openSilent;
+  private int lineLen;
+  private int treeLen;
+  private int lineLimit;
+  private int treeLimit;
+  private final List<Consumer<Map<String, Object>>> limitHooks = new ArrayList<>();
+  private final Map<String, Integer> treeAt = new java.util.HashMap<>();
+  private boolean lineArmed = true;
+  private boolean treeArmed = true;
+  private boolean inLimit;
+  private List<List<Object>> noticePaths = List.of();
 
   public XaiopByteParser() {
     this(WALK, false, false);
@@ -91,6 +133,151 @@ public final class XaiopByteParser {
             : null;
   }
 
+  public XaiopByteParser onDecide(Function<Map<String, Object>, Object> fn) {
+    if (fn == null) throw new IllegalArgumentException("onDecide requires a function");
+    deciders.add(fn);
+    return this;
+  }
+
+  public XaiopByteParser clearDecide() {
+    deciders.clear();
+    return this;
+  }
+
+  public XaiopByteParser retainWire() {
+    retainWire = true;
+    return this;
+  }
+
+  /** Keep the event log after each push. The default drops the batch once it is returned. */
+  public XaiopByteParser retainEvents() {
+    keepEvents = true;
+    return this;
+  }
+
+  public XaiopByteParser watch(List<Object> path) {
+    if (forceAll) return this;
+    if (path == null) throw new IllegalArgumentException("watch path must be a segment list");
+    if (watches == null) watches = new ArrayList<>();
+    watches.add(new ArrayList<>(path));
+    return this;
+  }
+
+  public XaiopByteParser lineLimit(int limit) {
+    lineLimit = limit > 0 ? limit : 0;
+    noteLimit("line");
+    return this;
+  }
+
+  public XaiopByteParser treeLimit(int limit) {
+    treeLimit = limit > 0 ? limit : 0;
+    noteLimit("tree");
+    return this;
+  }
+
+  public XaiopByteParser onLimit(Consumer<Map<String, Object>> fn) {
+    if (fn == null) throw new IllegalArgumentException("onLimit requires a function");
+    limitHooks.add(fn);
+    noteLimit("line");
+    noteLimit("tree");
+    return this;
+  }
+
+  public XaiopByteParser clearLimit() {
+    lineLimit = 0;
+    treeLimit = 0;
+    limitHooks.clear();
+    lineArmed = true;
+    treeArmed = true;
+    return this;
+  }
+
+  private void growLine(int n) {
+    if (n <= 0) return;
+    lineLen += n;
+    noteLimit("line");
+  }
+
+  private static int contentChars(Object value, String raw) {
+    if (value instanceof String s) return s.length();
+    return raw.length();
+  }
+
+  private void accountTree(List<Object> path, int size) {
+    if (live == null) return;
+    if (path != null) {
+      String id = path.toString();
+      int prev = treeAt.getOrDefault(id, 0);
+      treeAt.put(id, size);
+      treeLen += size - prev;
+      noticePaths = List.of(new ArrayList<>(path));
+    } else {
+      treeLen += size;
+      noticePaths = cursorPaths();
+    }
+    noteLimit("tree");
+  }
+
+  private List<List<Object>> cursorPaths() {
+    if (live != null) {
+      List<List<Object>> out = new ArrayList<>();
+      for (Parser.CursorInfo info : live.cursorInfos()) out.add(new ArrayList<>(info.path));
+      return out;
+    }
+    return List.of(walk.path());
+  }
+
+  private void noteLimit(String kind) {
+    if (inLimit) return;
+    int limit = "line".equals(kind) ? lineLimit : treeLimit;
+    int length = "line".equals(kind) ? lineLen : treeLen;
+    if (limit <= 0 || limitHooks.isEmpty()) return;
+    if (length < limit) {
+      if ("line".equals(kind)) lineArmed = true;
+      else treeArmed = true;
+      return;
+    }
+    boolean armed = "line".equals(kind) ? lineArmed : treeArmed;
+    if (!armed) return;
+    if ("line".equals(kind)) lineArmed = false;
+    else treeArmed = false;
+    List<List<Object>> paths =
+        "line".equals(kind)
+            ? (openPaths == null ? cursorPaths() : copyPaths(openPaths))
+            : copyPaths(noticePaths);
+    Map<String, Object> notice = new LinkedHashMap<>();
+    notice.put("kind", kind);
+    notice.put("length", length);
+    notice.put("limit", limit);
+    notice.put("paths", paths);
+    inLimit = true;
+    try {
+      for (Consumer<Map<String, Object>> fn : new ArrayList<>(limitHooks)) fn.accept(notice);
+    } finally {
+      inLimit = false;
+      int now = "line".equals(kind) ? lineLen : treeLen;
+      int lim = "line".equals(kind) ? lineLimit : treeLimit;
+      if (now < lim) {
+        if ("line".equals(kind)) lineArmed = true;
+        else treeArmed = true;
+      }
+    }
+  }
+
+  public XaiopByteParser watchAll() {
+    forceAll = true;
+    watches = null;
+    omitDepth = 0;
+    return this;
+  }
+
+  public String takeWire() {
+    if (wireOut.isEmpty()) return "";
+    String out = String.join("\n", wireOut) + "\n";
+    wireOut.clear();
+    return out;
+  }
+
   public List<Map<String, Object>> push(String chunk) {
     return push(chunk.getBytes(StandardCharsets.UTF_8));
   }
@@ -98,14 +285,34 @@ public final class XaiopByteParser {
   public List<Map<String, Object>> push(byte[] chunk) {
     guard();
     int start = events.size();
-    ingest(chunk, false);
-    flushText();
-    return new ArrayList<>(events.subList(start, events.size()));
+    try {
+      ingest(chunk, false);
+      flushText();
+      return batch(start);
+    } catch (RuntimeException err) {
+      batch(start);
+      throw err;
+    }
+  }
+
+  private List<Map<String, Object>> batch(int start) {
+    List<Map<String, Object>> out = new ArrayList<>(events.subList(start, events.size()));
+    if (!keepEvents) events.subList(start, events.size()).clear();
+    return out;
   }
 
   public List<Map<String, Object>> finish() {
     guard();
     int start = events.size();
+    try {
+      return finishFrom(start);
+    } catch (RuntimeException err) {
+      batch(start);
+      throw err;
+    }
+  }
+
+  private List<Map<String, Object>> finishFrom(int start) {
     ingest(new byte[0], true);
     if (holdSlash) {
       if ("off".equals(recover)) {
@@ -124,7 +331,7 @@ public final class XaiopByteParser {
     pendingEmpty = false;
     flushText();
     finished = true;
-    return new ArrayList<>(events.subList(start, events.size()));
+    return batch(start);
   }
 
   public Object value() {
@@ -167,6 +374,10 @@ public final class XaiopByteParser {
           continue;
         }
       }
+      if (skipRest) {
+        i = burnLine(text, i);
+        continue;
+      }
       if (holdSlash || "line".equals(state)) {
         i = one(text, i);
         continue;
@@ -185,33 +396,29 @@ public final class XaiopByteParser {
     return i + Character.charCount(cp);
   }
 
+  /**
+   * One forward pass to the next newline, carriage return, or value/key stop.
+   * Do not search again from here to the line break: a backslash on a long
+   * Content line would rescan the tail once per escape.
+   */
   private int scanRun(String text, int i, boolean isValue, boolean stopColon) {
-    int end = lineEnd(text, i);
-    if (isValue) end = earlier(text, i, end, '\\');
-    else if (stopColon) end = earlier(text, i, end, ':');
+    int n = text.length();
+    int end = i;
+    while (end < n) {
+      char c = text.charAt(end);
+      if (c == '\n' || c == '\r' || (isValue && c == '\\') || (stopColon && c == ':')) break;
+      end++;
+    }
     if (end > i) {
       if (isValue) {
         lineBuf.append(text, i, end);
         pending.append(text, i, end);
+        growLine(end - i);
       } else {
         lineBuf.append(text, i, end);
       }
     }
-    return end < text.length() ? one(text, end) : end;
-  }
-
-  /** Index of the next line break, or text.length(). */
-  private static int lineEnd(String text, int i) {
-    int n = text.length();
-    int nl = text.indexOf('\n', i);
-    if (nl < 0) {
-      int cr = text.indexOf('\r', i);
-      return cr < 0 ? n : cr;
-    }
-    for (int j = i; j < nl; j++) {
-      if (text.charAt(j) == '\r') return j;
-    }
-    return nl;
+    return end < n ? one(text, end) : end;
   }
 
   private int scanGap(String text, int i) {
@@ -224,13 +431,6 @@ public final class XaiopByteParser {
     if (c == '\n' || c == '\r') return one(text, i);
     state = "value";
     return scanRun(text, i, true, false);
-  }
-
-  private static int earlier(String text, int from, int end, char c) {
-    for (int j = from; j < end; j++) {
-      if (text.charAt(j) == c) return j;
-    }
-    return end;
   }
 
   private byte[] consumeBom(byte[] data, boolean end) {
@@ -329,7 +529,10 @@ public final class XaiopByteParser {
       }
       if (pendingEmpty) {
         if (skipDepth > 0) pendingEmpty = false;
-        else if ("off".equals(recover)) fail("syntax", "empty line is a Content syntax error");
+        else if ("off".equals(recover)) {
+          pendingEmpty = false;
+          fail("syntax", "empty line is a Content syntax error");
+        }
         else {
           pendingEmpty = false;
           note("drop");
@@ -339,7 +542,7 @@ public final class XaiopByteParser {
       if (WALK.equals(mode) && ADDRESS.contains(cp) && "off".equals(recover)) {
         lineBuf.setLength(0);
         lineBuf.appendCodePoint(cp);
-        fail("address-operator", "walk mode rejects " + new String(Character.toChars(cp)));
+        if (fail("address-operator", "walk mode rejects " + new String(Character.toChars(cp)))) return;
       }
       lineBuf.setLength(0);
       lineBuf.appendCodePoint(cp);
@@ -410,7 +613,7 @@ public final class XaiopByteParser {
             return;
           }
           if (!"guess".equals(recover)) {
-            fail("syntax", ":value scalar Content is only valid at array level");
+            if (fail("syntax", ":value scalar Content is only valid at array level")) return;
           }
         }
       }
@@ -428,8 +631,10 @@ public final class XaiopByteParser {
     }
     openKey = key;
     openPaths = paths;
+    openSilent = watching() && (omitDepth > 0 || !keepsAny(paths));
     pending.setLength(0);
     holdSlash = false;
+    if (openSilent) return;
     Map<String, Object> ev = new LinkedHashMap<>();
     ev.put("type", "content-open");
     ev.put("key", key);
@@ -441,13 +646,22 @@ public final class XaiopByteParser {
     if (holdSlash) {
       holdSlash = false;
       lineBuf.appendCodePoint(cp);
-      if (cp == 'n') pending.append('\n');
-      else if (cp == 'r') pending.append('\r');
-      else if (cp == '\\') pending.append('\\');
-      else if ("off".equals(recover)) {
+      if (cp == 'n') {
+        pending.append('\n');
+        growLine(1);
+      } else if (cp == 'r') {
+        pending.append('\r');
+        growLine(1);
+      } else if (cp == '\\') {
+        pending.append('\\');
+        growLine(1);
+      } else if ("off".equals(recover)) {
         flushText();
-        fail("syntax", "unknown Content escape \\" + new String(Character.toChars(cp)));
-      } else pending.appendCodePoint(cp);
+        if (fail("syntax", "unknown Content escape \\" + new String(Character.toChars(cp)), lineBuf.toString(), openKey, openPaths, true)) return;
+      } else {
+        pending.appendCodePoint(cp);
+        growLine(Character.charCount(cp));
+      }
       return;
     }
     if (cp == '\\') {
@@ -457,37 +671,87 @@ public final class XaiopByteParser {
     }
     lineBuf.appendCodePoint(cp);
     pending.appendCodePoint(cp);
+    growLine(Character.charCount(cp));
   }
 
   private void flushText() {
     if (openKey == null || pending.length() == 0) return;
+    if (openSilent) {
+      pending.setLength(0);
+      return;
+    }
     String text = pending.toString();
     pending.setLength(0);
-    Map<String, Object> ev = new LinkedHashMap<>();
-    ev.put("type", "content-text");
-    ev.put("key", openKey);
-    ev.put("paths", openPaths);
-    ev.put("text", text);
-    emit(ev);
+    if (!deciders.isEmpty()) {
+      Map<String, Object> ctx = new LinkedHashMap<>();
+      ctx.put("when", "text");
+      ctx.put("key", openKey);
+      ctx.put("paths", copyPaths(openPaths));
+      ctx.put("text", text);
+      Object verdict = callDecide(ctx);
+      if (verdict == Decide.DROP) {
+        textTouched = true;
+        textPieces.add(null);
+        return;
+      }
+      if (verdict instanceof String && !verdict.equals(text)) {
+        text = (String) verdict;
+        textTouched = true;
+      }
+      textPieces.add(text);
+    }
+    if (text != null && !text.isEmpty()) {
+      Map<String, Object> ev = new LinkedHashMap<>();
+      ev.put("type", "content-text");
+      ev.put("key", openKey);
+      ev.put("paths", openPaths);
+      ev.put("text", text);
+      emit(ev);
+    }
   }
 
   private void endLine() {
     if (holdSlash) {
       if ("off".equals(recover)) {
         flushText();
-        fail("syntax", "incomplete Content escape (trailing backslash)");
+        if (fail("syntax", "incomplete Content escape (trailing backslash)")) return;
       }
       holdSlash = false;
     }
     flushText();
+    lineLen = 0;
+    lineArmed = true;
     String line = lineBuf.toString();
     lineBuf.setLength(0);
     String key = openKey;
     List<List<Object>> paths = openPaths;
     openKey = null;
     openPaths = null;
+    openSilent = false;
     pending.setLength(0);
     state = "line";
+    if (!deciders.isEmpty() && skipDepth == 0 && !poison) {
+      Map<String, Object> ctx = new LinkedHashMap<>();
+      ctx.put("when", "line");
+      ctx.put("raw", line);
+      ctx.put("view", LineIntercept.classifyLine(line));
+      Object verdict = callDecide(ctx);
+      if (verdict == Decide.DROP) {
+        cancel(key, paths);
+        clearText();
+        completed++;
+        return;
+      }
+      if (verdict instanceof String) {
+        line = (String) verdict;
+        clearText();
+        if (!(key != null && isContentLine(line))) {
+          cancel(key, paths);
+          key = null;
+          paths = null;
+        }
+      }
+    }
     if (skipDepth > 0) {
       skipLine(line, key, paths);
       return;
@@ -502,6 +766,10 @@ public final class XaiopByteParser {
     try {
       drive(line, key, paths);
     } catch (XaiopByteError err) {
+      clearText();
+      if (!deciders.isEmpty() && offer(err.code, stripMessage(err.getMessage()), line, key, paths, false)) {
+        return;
+      }
       if (!"off".equals(recover)) {
         onLineError(line, key, paths, err.getMessage(), err.code);
         return;
@@ -516,7 +784,9 @@ public final class XaiopByteParser {
       }
       throw err;
     } catch (XaiopSyntaxError err) {
+      clearText();
       String message = stripMessage(err.getMessage());
+      if (!deciders.isEmpty() && offer("syntax", message, line, key, paths, false)) return;
       if (!"off".equals(recover)) {
         onLineError(line, key, paths, message, "syntax");
         return;
@@ -528,6 +798,7 @@ public final class XaiopByteParser {
   private void drive(String line, String key, List<List<Object>> paths) {
     int lineNo = completed + 1;
     if (expectBody) {
+      remember(line);
       emit(control(controlHeader, line));
       expectBody = false;
       controlHeader = null;
@@ -541,6 +812,7 @@ public final class XaiopByteParser {
       return;
     }
     if (demuxControl && line.length() >= 2 && line.charAt(0) == '#' && line.charAt(1) == '!') {
+      remember(line);
       expectBody = true;
       controlHeader = line;
       completed++;
@@ -552,9 +824,27 @@ public final class XaiopByteParser {
       String rawValue = colon < 0 ? "" : line.substring(colon + 1);
       String useKey = key != null ? key : LabelEscape.decodeWireLabel(line.substring(0, colon), symbolKeys);
       Object value = Parser.parseValue(rawValue, lineNo);
+      String feed = line;
+      if (textTouched) {
+        StringBuilder decoded = new StringBuilder();
+        for (String part : textPieces) if (part != null) decoded.append(part);
+        String escaped = escapeContent(decoded.toString());
+        value = Parser.parseValue(escaped, lineNo);
+        String head = colon < 0 ? (useKey.isEmpty() ? ":" : useKey + ":") : line.substring(0, colon + 1);
+        feed = head + escaped;
+      }
+      clearText();
       List<List<Object>> usePaths = key != null ? paths : pathsFor(useKey);
-      if (live != null) live.feedLine(line);
-      else walk.applyContent(useKey, lineNo);
+      if (watching() && !contentWatched(usePaths, line)) {
+        walk.applyContent(useKey, lineNo);
+        completed++;
+        return;
+      }
+      if (live != null) {
+        if (watching()) walk.applyContent(useKey, lineNo);
+        live.feedLine(feed);
+        accountTree(usePaths.isEmpty() ? null : usePaths.get(0), contentChars(value, rawValue) + useKey.length());
+      } else walk.applyContent(useKey, lineNo);
       if (key == null) {
         Map<String, Object> openEv = new LinkedHashMap<>();
         openEv.put("type", "content-open");
@@ -577,12 +867,22 @@ public final class XaiopByteParser {
       ev.put("paths", usePaths);
       ev.put("value", value);
       emit(ev);
+      remember(feed);
       completed++;
       return;
     }
-    if (live != null) live.feedLine(line);
-    else walk.applyStructure(line, lineNo);
+    clearText();
+    if (watching() && !structureWatched(line, lineNo)) {
+      completed++;
+      return;
+    }
+    if (live != null) {
+      if (watching()) walk.applyStructure(line, lineNo);
+      live.feedLine(line);
+      if (!".".equals(line)) accountTree(null, line.length());
+    } else walk.applyStructure(line, lineNo);
     emitStructure(line);
+    remember(line);
     completed++;
   }
 
@@ -732,7 +1032,18 @@ public final class XaiopByteParser {
     return ev;
   }
 
-  private void fail(String code, String message) {
+  private boolean fail(String code, String message) {
+    return fail(code, message, lineBuf.toString(), openKey, openPaths, false);
+  }
+
+  private boolean fail(
+      String code,
+      String message,
+      String raw,
+      String key,
+      List<List<Object>> paths,
+      boolean midLine) {
+    if (offer(code, message, raw, key, paths, midLine)) return true;
     int line = completed + 1;
     failed = true;
     Map<String, Object> ev = new LinkedHashMap<>();
@@ -741,6 +1052,159 @@ public final class XaiopByteParser {
     ev.put("line", line);
     events.add(ev);
     throw new XaiopByteError(message, code, line);
+  }
+
+  private boolean offer(
+      String code,
+      String message,
+      String raw,
+      String key,
+      List<List<Object>> paths,
+      boolean midLine) {
+    if (deciders.isEmpty() || inDecide) return false;
+    inDecide = true;
+    try {
+      Map<String, Object> ctx = new LinkedHashMap<>();
+      ctx.put("when", "error");
+      ctx.put("code", code);
+      ctx.put("message", message);
+      ctx.put("line", completed + 1);
+      ctx.put("raw", raw == null ? "" : raw);
+      Object verdict = callDecide(ctx);
+      if (verdict == Decide.DROP) {
+        cancel(key, paths);
+        resetAfterDecide();
+        completed++;
+        skipRest = midLine;
+        return true;
+      }
+      if (verdict instanceof String) {
+        cancel(key, paths);
+        resetAfterDecide();
+        skipRest = midLine;
+        try {
+          drive((String) verdict, null, null);
+        } catch (RuntimeException err) {
+          String msg = stripMessage(err.getMessage());
+          int lineNo = completed + 1;
+          failed = true;
+          Map<String, Object> ev = new LinkedHashMap<>();
+          ev.put("type", "error");
+          ev.put("code", "syntax");
+          ev.put("line", lineNo);
+          events.add(ev);
+          throw new XaiopByteError(msg, "syntax", lineNo);
+        }
+        return true;
+      }
+      if (verdict == Decide.STRUCTURE || verdict == Decide.GUESS) {
+        String prev = recover;
+        recover = verdict == Decide.STRUCTURE ? "structure" : "guess";
+        onLineError(raw == null ? "" : raw, key, paths, message, code);
+        recover = prev;
+        resetAfterDecide();
+        skipRest = midLine;
+        return true;
+      }
+      return false;
+    } finally {
+      inDecide = false;
+    }
+  }
+
+  private Object callDecide(Map<String, Object> detail) {
+    Object value = "text".equals(detail.get("when")) ? detail.get("text") : detail.get("raw");
+    boolean changed = false;
+    for (Function<Map<String, Object>, Object> fn : deciders) {
+      Map<String, Object> ctx = new LinkedHashMap<>();
+      String when = String.valueOf(detail.get("when"));
+      ctx.put("when", when);
+      if ("text".equals(when)) {
+        ctx.put("key", detail.get("key"));
+        ctx.put("paths", detail.get("paths"));
+        ctx.put("text", value);
+      } else if ("line".equals(when)) {
+        ctx.put("raw", value);
+        ctx.put("view", LineIntercept.classifyLine(String.valueOf(value)));
+      } else {
+        ctx.put("code", detail.get("code"));
+        ctx.put("message", detail.get("message"));
+        ctx.put("line", detail.get("line"));
+        ctx.put("raw", value);
+      }
+      Object verdict = fn.apply(ctx);
+      if (verdict == Decide.DROP) return Decide.DROP;
+      if (verdict == Decide.STRUCTURE || verdict == Decide.GUESS) {
+        if (!"error".equals(when)) {
+          throw new IllegalArgumentException("structure and guess are only valid for an error");
+        }
+        return verdict;
+      }
+      if (verdict instanceof String) {
+        value = verdict;
+        changed = true;
+        continue;
+      }
+      if (verdict != null) {
+        throw new IllegalArgumentException("decide hook must return a string, DROP, or null");
+      }
+    }
+    return changed ? value : null;
+  }
+
+  private void resetAfterDecide() {
+    lineBuf.setLength(0);
+    pending.setLength(0);
+    holdSlash = false;
+    openKey = null;
+    openPaths = null;
+    openSilent = false;
+    poison = false;
+    state = "line";
+    clearText();
+  }
+
+  private void clearText() {
+    textPieces.clear();
+    textTouched = false;
+  }
+
+  private void remember(String line) {
+    if (retainWire) wireOut.add(line);
+  }
+
+  private int burnLine(String text, int i) {
+    int n = text.length();
+    while (i < n) {
+      char c = text.charAt(i);
+      i += Character.charCount(text.codePointAt(i));
+      if (c == '\n' || c == '\r') {
+        if (c == '\r') skipLf = true;
+        skipRest = false;
+        state = "line";
+        break;
+      }
+    }
+    return i;
+  }
+
+  private static String escapeContent(String text) {
+    StringBuilder out = new StringBuilder(text.length());
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c == '\\') out.append("\\\\");
+      else if (c == '\n') out.append("\\n");
+      else if (c == '\r') out.append("\\r");
+      else out.append(c);
+    }
+    return out.toString();
+  }
+
+  private static List<List<Object>> copyPaths(List<List<Object>> paths) {
+    List<List<Object>> copy = new ArrayList<>();
+    if (paths == null) return copy;
+    for (List<Object> path : paths) copy.add(new ArrayList<>(path));
+    return copy;
   }
 
   private void emit(Map<String, Object> ev) {
@@ -775,6 +1239,11 @@ public final class XaiopByteParser {
       this.parser = new XaiopByteParser(mode, symbolKeys, demuxControl, recover);
     }
 
+    public Sink onDecide(Function<Map<String, Object>, Object> fn) {
+      parser.onDecide(fn);
+      return this;
+    }
+
     public Sink on(
         List<Object> path,
         String mode,
@@ -790,12 +1259,14 @@ public final class XaiopByteParser {
         BiConsumer<Object, Map<String, Object>> onCommit,
         Consumer<Map<String, Object>> onCancel,
         Consumer<Map<String, Object>> onRecover) {
+      parser.watch(path);
       subs.add(new Sub(new ArrayList<>(path), mode, onText, onCommit, onCancel, onRecover));
       return this;
     }
 
     public Sink onEvent(Consumer<Map<String, Object>> listener) {
       if (listener == null) throw new IllegalArgumentException("onEvent requires a listener");
+      parser.watchAll();
       eventListeners.add(listener);
       return this;
     }
@@ -879,8 +1350,82 @@ public final class XaiopByteParser {
     boolean broadcast;
   }
 
-  private static boolean isContentLine(String line) {
-    return line != null && !line.isEmpty() && !operatorHead(line.charAt(0)) && line.indexOf(':') >= 0;
+  private boolean watching() {
+    return watches != null && !forceAll;
+  }
+
+  private boolean prefix(List<Object> path, List<Object> sub) {
+    if (path.size() > sub.size()) return false;
+    for (int i = 0; i < path.size(); i++) {
+      if (!path.get(i).equals(sub.get(i))) return false;
+    }
+    return true;
+  }
+
+  private boolean keeps(List<Object> path) {
+    for (List<Object> sub : watches) {
+      if (prefix(path, sub) || prefix(sub, path)) return true;
+    }
+    return false;
+  }
+
+  private boolean keepsAny(List<List<Object>> paths) {
+    for (List<Object> path : paths) if (keeps(path)) return true;
+    return false;
+  }
+
+  private boolean contentWatched(List<List<Object>> paths, String line) {
+    if (omitDepth > 0) {
+      bumpOmit(line);
+      return false;
+    }
+    return keepsAny(paths);
+  }
+
+  private boolean structureWatched(String line, int lineNo) {
+    if (omitDepth > 0) {
+      bumpOmit(line);
+      walk.applyStructure(line, lineNo);
+      return false;
+    }
+    String shape = lineShape(line);
+    if ("phase".equals(shape) || "exit".equals(shape) || "popEnter".equals(shape)) return true;
+    List<Object> next = predictEnter(line);
+    if (next != null && !keeps(next)) {
+      omitDepth = 1;
+      walk.applyStructure(line, lineNo);
+      return false;
+    }
+    return true;
+  }
+
+  private void bumpOmit(String line) {
+    String shape = lineShape(line);
+    if ("phase".equals(shape)) {
+      omitDepth = 0;
+      return;
+    }
+    if ("enter".equals(shape)) omitDepth++;
+    else if ("exit".equals(shape) || "popEnter".equals(shape)) omitDepth--;
+    if (omitDepth < 0) omitDepth = 0;
+  }
+
+  private List<Object> predictEnter(String line) {
+    Parser.CursorInfo info = walk.infos().get(0);
+    List<Object> path = new ArrayList<>(info.path);
+    if (">".equals(line) || "-".equals(line)) {
+      if ("array".equals(info.kind)) path.add(info.length);
+      return path;
+    }
+    if (line.startsWith(">")) {
+      String name = line.substring(1);
+      if (name.endsWith("-")) name = name.substring(0, name.length() - 1);
+      for (String part : name.split(">", -1)) {
+        if (!part.isEmpty()) path.add(part);
+      }
+      return path;
+    }
+    return path;
   }
 
   private static String lineShape(String line) {
@@ -889,6 +1434,10 @@ public final class XaiopByteParser {
     if (line.startsWith("<")) return "popEnter";
     if ("-".equals(line) || line.startsWith(">")) return "enter";
     return "other";
+  }
+
+  private static boolean isContentLine(String line) {
+    return line != null && !line.isEmpty() && !operatorHead(line.charAt(0)) && line.indexOf(':') >= 0;
   }
 
   private static String sanitizeName(String name) {

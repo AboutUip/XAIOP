@@ -1,8 +1,11 @@
 package io.xaiop.stream;
 
+import io.xaiop.DecideGate;
 import io.xaiop.Json;
+import io.xaiop.XaiopSession;
 import io.xaiop.compat.CompatPolicy;
 import io.xaiop.control.ControlPlaneHost;
+import io.xaiop.control.ResumeWireLog;
 import io.xaiop.control.XaiopControlError;
 import io.xaiop.types.TypeFreezeSession;
 
@@ -24,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Streaming XAIOP consumer over HTTP / SSE / WebSocket / RAW (Node {@code XaiopStream}).
@@ -60,6 +64,8 @@ public final class XaiopStream implements AutoCloseable {
   private TypeFreezeSession typeSession;
   private final List<String> typeCheckEscapePaths = new ArrayList<>();
   private ControlPlaneHost control;
+  /** Caller-owned seat session. This stream does not construct one. */
+  private XaiopSession seatsSession;
 
   private Consumer<XaiopControlError> onControlErrorCb;
   private ControlPlaneHost.BiHandler onSessionCb;
@@ -68,7 +74,15 @@ public final class XaiopStream implements AutoCloseable {
   private ControlPlaneHost.BiHandler onSnapshotCb;
 
   private final List<LineIntercept.Handler> lineInterceptors = new ArrayList<>();
+  private final List<Function<Map<String, Object>, Object>> deciders = new ArrayList<>();
+  private DecideGate decideGate;
+  private boolean decideSeen;
   private final List<AnnotationSpan.Handler> annotationSpanHandlers = new ArrayList<>();
+  private int budgetLimit;
+  private int lineLimit;
+  private int treeLimit;
+  private final List<java.util.function.Consumer<Map<String, Object>>> limitHooks = new ArrayList<>();
+  private final List<Consumer<DotCheckpointEngine.BufferStats>> budgetHooks = new ArrayList<>();
 
   private volatile StreamStatus status = StreamStatus.IDLE;
   private volatile Throwable lastError;
@@ -136,6 +150,24 @@ public final class XaiopStream implements AutoCloseable {
       this.onSnapshotCb = options.onSnapshot;
       if (options.compat != null) this.compat = options.compat;
       if (options.modes != null) this.modes = StreamMode.normalize(options.modes);
+      if (options.decide != null) {
+        for (Function<Map<String, Object>, Object> fn : options.decide) {
+          if (fn != null) deciders.add(fn);
+        }
+      }
+      this.budgetLimit = options.budget > 0 ? options.budget : 0;
+      this.lineLimit = options.lineLimit > 0 ? options.lineLimit : 0;
+      this.treeLimit = options.treeLimit > 0 ? options.treeLimit : 0;
+      if (options.onLimit != null) {
+        for (java.util.function.Consumer<Map<String, Object>> fn : options.onLimit) {
+          if (fn != null) limitHooks.add(fn);
+        }
+      }
+      if (options.onBudget != null) {
+        for (Consumer<DotCheckpointEngine.BufferStats> fn : options.onBudget) {
+          if (fn != null) budgetHooks.add(fn);
+        }
+      }
       if (options.lineIntercept != null) {
         for (LineIntercept.Handler h : options.lineIntercept) {
           if (h != null) lineInterceptors.add(h);
@@ -241,6 +273,53 @@ public final class XaiopStream implements AutoCloseable {
     return engine.bufferStats();
   }
 
+  public XaiopStream budget(int limit) {
+    budgetLimit = limit > 0 ? limit : 0;
+    if (engine != null) engine.budget(budgetLimit);
+    return this;
+  }
+
+  public XaiopStream lineLimit(int limit) {
+    lineLimit = limit > 0 ? limit : 0;
+    if (engine != null) engine.lineLimit(lineLimit);
+    return this;
+  }
+
+  public XaiopStream treeLimit(int limit) {
+    treeLimit = limit > 0 ? limit : 0;
+    if (engine != null) engine.treeLimit(treeLimit);
+    return this;
+  }
+
+  public XaiopStream onLimit(java.util.function.Consumer<Map<String, Object>> fn) {
+    if (fn == null) throw new IllegalArgumentException("onLimit requires a function");
+    limitHooks.add(fn);
+    if (engine != null) engine.onLimit(fn);
+    return this;
+  }
+
+  public XaiopStream clearLimit() {
+    lineLimit = 0;
+    treeLimit = 0;
+    limitHooks.clear();
+    if (engine != null) engine.clearLimit();
+    return this;
+  }
+
+  public XaiopStream onBudget(Consumer<DotCheckpointEngine.BufferStats> fn) {
+    if (fn == null) throw new IllegalArgumentException("onBudget requires a function");
+    budgetHooks.add(fn);
+    if (engine != null) engine.onBudget(fn);
+    return this;
+  }
+
+  public XaiopStream clearBudget() {
+    budgetLimit = 0;
+    budgetHooks.clear();
+    if (engine != null) engine.clearBudget();
+    return this;
+  }
+
   /**
    * Discard committed receive-wire while keeping the live Commit tree.
    *
@@ -276,10 +355,34 @@ public final class XaiopStream implements AutoCloseable {
   }
 
   /**
-   * Session resume cursor snapshot, or {@code null} when session is off. Adds {@code inboundSeq}
-   * from the checkpoint engine (Node {@code getResumeState}).
+   * Attach a caller-owned seat session. This stream does not construct one. {@code null} detaches
+   * it.
+   */
+  public XaiopStream setSeatsSession(XaiopSession session) {
+    this.seatsSession = session;
+    return this;
+  }
+
+  /**
+   * Session resume cursor snapshot, or {@code null} when session is off and no seat session is
+   * attached. With no seat session, {@code logSeq} equals the control {@code seq} and {@code path}
+   * / {@code parent} are ignored.
    */
   public Map<String, Object> getResumeState() {
+    if (seatsSession == null) return legacyResumeState();
+    return seatsResumeState(false, null, null);
+  }
+
+  /**
+   * Slice cursor. With no seat session this ignores {@code path} and {@code parent} and returns
+   * {@link #getResumeState()}.
+   */
+  public Map<String, Object> getResumeState(List<String> path, List<String> parent) {
+    if (seatsSession == null) return legacyResumeState();
+    return seatsResumeState(true, path, parent);
+  }
+
+  private Map<String, Object> legacyResumeState() {
     if (control == null) return null;
     Map<String, Object> base = control.getResumeState(getCommittedSnapshot());
     if (base == null) return null;
@@ -289,6 +392,17 @@ public final class XaiopStream implements AutoCloseable {
     out.put("logSeq", seq);
     out.put("inboundSeq", phaseSeq());
     return out;
+  }
+
+  private Map<String, Object> seatsResumeState(
+      boolean identity, List<String> path, List<String> parent) {
+    Map<String, Object> slice =
+        identity
+            ? seatsSession.getResumeState(
+                path == null ? List.of() : path, parent == null ? List.of() : parent)
+            : seatsSession.getResumeState();
+    Map<String, Object> base = control == null ? null : control.getResumeState(getCommittedSnapshot());
+    return ResumeWireLog.mergeSeatsResumeState(base, slice, phaseSeq(), false, 0);
   }
 
   /** Outbound control helpers (consumer stream send is a no-op; state still updates). */
@@ -492,6 +606,18 @@ public final class XaiopStream implements AutoCloseable {
     return this;
   }
 
+  public XaiopStream onDecide(Function<Map<String, Object>, Object> fn) {
+    Objects.requireNonNull(fn, "onDecide");
+    synchronized (lock) {
+      if (decideSeen && decideGate == null) {
+        throw new IllegalStateException("onDecide must be registered before the first byte");
+      }
+      deciders.add(fn);
+      if (decideGate != null) decideGate.onDecide(fn);
+    }
+    return this;
+  }
+
   public XaiopStream onLineIntercept(LineIntercept.Handler fn) {
     Objects.requireNonNull(fn, "onLineIntercept");
     synchronized (lock) {
@@ -610,6 +736,11 @@ public final class XaiopStream implements AutoCloseable {
               .emitDiff(wantsPhaseDiff())
               .lineIntercept(List.copyOf(lineInterceptors))
               .annotationSpan(List.copyOf(annotationSpanHandlers))
+              .budget(budgetLimit)
+              .lineLimit(lineLimit)
+              .treeLimit(treeLimit)
+              .onLimit(List.copyOf(limitHooks))
+              .onBudget(List.copyOf(budgetHooks))
               .onChunkWithMeta(this::deliverChunk);
       if (compatibilityMode) {
         engineOpts.compat(compat);
@@ -741,6 +872,27 @@ public final class XaiopStream implements AutoCloseable {
     this.control = controlOpts.build();
   }
 
+  private String decideWire(String text) {
+    if (deciders.isEmpty()) {
+      if (text != null && !text.isEmpty()) decideSeen = true;
+      return text == null ? "" : text;
+    }
+    if (text != null && !text.isEmpty()) decideSeen = true;
+    if (text == null || text.isEmpty()) return "";
+    return ensureDecide().push(text);
+  }
+
+  private String finishDecide() {
+    if (deciders.isEmpty()) return "";
+    decideSeen = true;
+    return ensureDecide().finish();
+  }
+
+  private DecideGate ensureDecide() {
+    if (decideGate == null) decideGate = new DecideGate(symbolKeys, deciders);
+    return decideGate;
+  }
+
   private void ingestText(String text) {
     synchronized (lock) {
       if (status == StreamStatus.CONNECTING) {
@@ -748,7 +900,7 @@ public final class XaiopStream implements AutoCloseable {
       }
       if (status != StreamStatus.STREAMING && status != StreamStatus.CONNECTING) return;
       try {
-        String wire = control.push(text);
+        String wire = control.push(decideWire(text));
         if (wire == null || wire.isEmpty()) return;
         pushWire(wire);
       } catch (Throwable err) {
@@ -792,13 +944,21 @@ public final class XaiopStream implements AutoCloseable {
       if (status == StreamStatus.ABORTED || status == StreamStatus.ERROR) return;
       setStatus(StreamStatus.COMPLETING);
       try {
-        String wire = control.flush();
-        if (wire != null && !wire.isEmpty()) {
+        String tail = finishDecide();
+        String wire = "";
+        if (tail != null && !tail.isEmpty()) {
+          String pushed = control.push(tail);
+          if (pushed != null) wire += pushed;
+        }
+        String flushed = control.flush();
+        if (flushed != null) wire += flushed;
+        final String outbound = wire;
+        if (!outbound.isEmpty()) {
           if (asyncParse) {
             CompletableFuture<Void> next =
                 asyncIngest
                     .get()
-                    .thenCompose(v -> engine.pushAsync(wire))
+                    .thenCompose(v -> engine.pushAsync(outbound))
                     .thenRun(this::syncFromEngine)
                     .exceptionally(
                         err -> {
@@ -899,6 +1059,7 @@ public final class XaiopStream implements AutoCloseable {
       }
     }
     engine = null;
+    decideGate = null;
     clearTransport();
   }
 
@@ -1177,6 +1338,12 @@ public final class XaiopStream implements AutoCloseable {
     public CompatPolicy compat;
     public Iterable<StreamMode> modes;
     public List<LineIntercept.Handler> lineIntercept;
+    public List<Function<Map<String, Object>, Object>> decide;
+    public int budget;
+    public int lineLimit;
+    public int treeLimit;
+    public List<java.util.function.Consumer<Map<String, Object>>> onLimit;
+    public List<Consumer<DotCheckpointEngine.BufferStats>> onBudget;
     public List<AnnotationSpan.Handler> annotationSpan;
     public Consumer<XaiopControlError> onControlError;
     public ControlPlaneHost.BiHandler onSession;
@@ -1256,6 +1423,25 @@ public final class XaiopStream implements AutoCloseable {
 
     public Options autoAck(boolean v) {
       autoAck = v;
+      return this;
+    }
+
+    public Options budget(int limit) {
+      budget = limit > 0 ? limit : 0;
+      return this;
+    }
+
+    public Options onBudget(Consumer<DotCheckpointEngine.BufferStats> fn) {
+      onBudget = fn == null ? null : List.of(fn);
+      return this;
+    }
+
+    public Options decide(Function<Map<String, Object>, Object>... handlers) {
+      if (handlers == null || handlers.length == 0) {
+        decide = null;
+      } else {
+        decide = List.of(handlers);
+      }
       return this;
     }
 

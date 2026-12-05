@@ -5,11 +5,18 @@ import (
 	"strings"
 )
 
+// DemuxStep is one event in appearance order: a frame or a document line.
+type DemuxStep struct {
+	Text  string
+	Frame *Frame
+}
+
 // DemuxResult is the output of ControlDemux.Push / Flush.
 type DemuxResult struct {
 	WireText string
 	Frames   []*Frame
 	Errors   []*ControlError
+	Steps    []DemuxStep
 }
 
 // ControlDemux peels #! frames; remainder is document wire text.
@@ -18,6 +25,7 @@ type ControlDemux struct {
 	pendingHeader          *Frame
 	skipBodyAfterBadHeader string
 	skipNextEmptyWireLine  bool
+	steps                  []DemuxStep
 }
 
 // NewControlDemux creates an empty demuxer.
@@ -30,10 +38,17 @@ func (d *ControlDemux) Push(text string, finalizeBodies bool) DemuxResult {
 	var frames []*Frame
 	var errors []*ControlError
 	var wireParts []string
+	d.steps = d.steps[:0]
 
 	if text != "" {
 		// Amortized O(1) per byte — the former `carry += text` was O(n²) on chunked feeds.
 		d.carry = append(d.carry, text...)
+	}
+	if d.pendingHeader == nil && d.peelFrameSplit() {
+		errors = append(errors, &ControlError{
+			Message: "slice frame split a document line",
+			Code:    "SLICE_FRAME_SPLIT",
+		})
 	}
 
 	start := 0
@@ -75,7 +90,34 @@ func (d *ControlDemux) Push(text string, finalizeBodies bool) DemuxResult {
 		WireText: joinWireParts(wireParts),
 		Frames:   frames,
 		Errors:   errors,
+		Steps:    append([]DemuxStep(nil), d.steps...),
 	}
+}
+
+func (d *ControlDemux) peelFrameSplit() bool {
+	buf := string(d.carry)
+	i := 0
+	for i < len(buf) {
+		nl := strings.IndexByte(buf[i:], '\n')
+		end := len(buf)
+		if nl >= 0 {
+			end = i + nl
+		}
+		line := buf[i:end]
+		if strings.HasSuffix(line, "\r") {
+			line = line[:len(line)-1]
+		}
+		bang := strings.Index(line, "#!")
+		if bang > 0 && headerRE.MatchString(line[bang:]) {
+			d.carry = []byte(buf[i+bang:])
+			return true
+		}
+		if nl < 0 {
+			return false
+		}
+		i = end + 1
+	}
+	return false
 }
 
 func indexByteFrom(b []byte, from int, c byte) int {
@@ -151,6 +193,7 @@ func (d *ControlDemux) handleCompleteLine(
 	}
 	d.skipNextEmptyWireLine = false
 	*wireParts = append(*wireParts, rawLineWithNl)
+	d.steps = append(d.steps, DemuxStep{Text: rawLineWithNl})
 }
 
 func (d *ControlDemux) finalizePending(wireParts *[]string, frames *[]*Frame, errors *[]*ControlError) {
@@ -182,6 +225,7 @@ func (d *ControlDemux) finalizePending(wireParts *[]string, frames *[]*Frame, er
 			return
 		}
 		*wireParts = append(*wireParts, rem)
+		d.steps = append(d.steps, DemuxStep{Text: rem})
 		return
 	}
 	if d.skipBodyAfterBadHeader != "" {
@@ -199,7 +243,7 @@ func (d *ControlDemux) completeFrame(body string, frames *[]*Frame) {
 	if h == nil {
 		return
 	}
-	*frames = append(*frames, &Frame{
+	frame := &Frame{
 		NS:      h.NS,
 		Name:    h.Name,
 		Version: h.Version,
@@ -207,7 +251,9 @@ func (d *ControlDemux) completeFrame(body string, frames *[]*Frame) {
 		Header:  h.Header,
 		Body:    body,
 		Raw:     h.Header + "\n" + body,
-	})
+	}
+	*frames = append(*frames, frame)
+	d.steps = append(d.steps, DemuxStep{Frame: frame})
 }
 
 func looksCompleteJSON(text string) bool {
