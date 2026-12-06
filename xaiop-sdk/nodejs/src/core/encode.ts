@@ -980,7 +980,7 @@ function emitArrayElements(lines, arr, opt, path) {
  * @param {unknown} value
  * @param {string} path
  */
-function formatScalarElement(value, path) {
+export function formatScalarElement(value, path) {
   if (value === null) return ":null";
   if (typeof value === "boolean") return `:${value ? "true" : "false"}`;
   if (typeof value === "number") return `:${formatNumberToken(value, path)}`;
@@ -1001,7 +1001,7 @@ function formatScalarElement(value, path) {
  * @param {unknown} value
  * @param {string} path
  */
-function formatContent(key, value, path) {
+export function formatContent(key, value, path) {
   if (value === null) return `${key}:null`;
   if (typeof value === "boolean") return `${key}:${value ? "true" : "false"}`;
   if (typeof value === "number") {
@@ -1152,7 +1152,7 @@ function hasOperatorChar(s) {
  * @param {string} path
  * @param {boolean} [symbolKeys]
  */
-function assertKey(key, path, symbolKeys = false) {
+export function assertKey(key, path, symbolKeys = false) {
   if (typeof key !== "string" || key.length === 0) {
     throw new XaiopEncodeError("object keys must be non-empty strings", {
       path,
@@ -1222,7 +1222,7 @@ function escapeContent(s) {
 }
 
 /** @param {unknown} v */
-function isPlainObject(v) {
+export function isPlainObject(v) {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
   const proto = Object.getPrototypeOf(v);
   return proto === Object.prototype || proto === null;

@@ -20,6 +20,11 @@ func CloneJSON(value any) any {
 			out[i] = CloneJSON(el)
 		}
 		return out
+	case *[]any:
+		if v == nil {
+			return []any(nil)
+		}
+		return CloneJSON(*v)
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, el := range v {

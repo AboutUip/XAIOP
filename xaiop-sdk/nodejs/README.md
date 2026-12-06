@@ -1,6 +1,6 @@
 # @xuan0104/xaiop
 
-Official Node.js SDK for XAIOP protocol **0.7.0** (Frozen). Package **0.17.0** — TypeScript; entries `@xuan0104/xaiop` · `@xuan0104/xaiop/browser` · `@xuan0104/xaiop/core`.
+Official Node.js SDK for XAIOP protocol **0.8.0** (Frozen). Package **0.19.0** — TypeScript; entries `@xuan0104/xaiop` · `@xuan0104/xaiop/browser` · `@xuan0104/xaiop/core`.
 
 **Docs (repo):** [API](https://github.com/AboutUip/XAIOP/blob/main/docs/sdk/nodejs/API.md) · [Notes](https://github.com/AboutUip/XAIOP/tree/main/docs/sdk/nodejs/notes) · [Behavioral contract](https://github.com/AboutUip/XAIOP/blob/main/docs/sdk/behavioral-contract.md) · [Protocol](https://github.com/AboutUip/XAIOP/tree/main/docs/protocol)
 

@@ -628,7 +628,12 @@ func (p *XaiopByteParser) character(cp rune) error {
 			p.state = "gap"
 			return nil
 		}
-		if operatorHead(cp) {
+		// `+ ~ ^ % '` stay on the key/colon scan so `+2:x` and `'k:v` remain content.
+		if isDeferredOpHead(cp) {
+			p.state = "key"
+			return nil
+		}
+		if isLineStartByte(cp) {
 			p.state = "struct"
 		} else {
 			p.state = "key"
@@ -684,7 +689,14 @@ func lineShape(line string) string {
 }
 
 func isContentLine(line string) bool {
-	if line == "" || operatorHead(rune(line[0])) {
+	if line == "" {
+		return false
+	}
+	head, _ := utf8.DecodeRuneInString(line)
+	if isDeferredOpHead(head) {
+		return strings.Contains(line, ":")
+	}
+	if operatorHead(head) {
 		return false
 	}
 	return strings.Contains(line, ":")
@@ -1676,6 +1688,18 @@ func classifyByteLine(raw string) byteLineView {
 	case strings.HasPrefix(raw, ">") && len(raw) > 1:
 		v.kind = "object_named"
 		v.name = raw[1:]
+	case raw != "" && strings.IndexByte(raw, ':') < 0 && raw[0] == '+':
+		v.kind = "insert"
+		v.arg = raw[1:]
+	case raw != "" && strings.IndexByte(raw, ':') < 0 && raw[0] == '~':
+		v.kind = "move"
+		v.arg = raw[1:]
+	case raw != "" && strings.IndexByte(raw, ':') < 0 && raw[0] == '^':
+		v.kind = "copy"
+		v.arg = raw[1:]
+	case raw != "" && strings.IndexByte(raw, ':') < 0 && raw[0] == '%':
+		v.kind = "rename"
+		v.arg = raw[1:]
 	default:
 		if colon := strings.IndexByte(raw, ':'); colon >= 0 {
 			v.kind = "content"
@@ -1905,6 +1929,9 @@ func (w *walkCursor) applyStructure(lineText string, lineNo int) error {
 		return &SyntaxError{Message: "empty line is a Content syntax error", Line: lineNo}
 	}
 	head, _ := utf8.DecodeRuneInString(lineText)
+	if isDeferredOpHead(head) && strings.IndexByte(lineText, ':') < 0 {
+		return nil
+	}
 	if !operatorHead(head) {
 		return &SyntaxError{Message: "Bare Label or unknown line form: " + quoteLabel(lineText), Line: lineNo}
 	}

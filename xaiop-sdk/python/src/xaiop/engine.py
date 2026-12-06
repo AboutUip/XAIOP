@@ -20,8 +20,8 @@ from .merge import (
 from .parse import parse_sync
 from .types import TypeChecker, TypeRegistry, encode_type_schema_frame
 
-PROTOCOL_VERSION = "0.7.0"
-SDK_VERSION = "0.18.0"
+PROTOCOL_VERSION = "0.8.0"
+SDK_VERSION = "0.19.0"
 
 
 class XaiopEngine:

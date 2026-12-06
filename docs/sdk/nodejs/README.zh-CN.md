@@ -5,8 +5,8 @@
 | 字段 | 值 |
 | --- | --- |
 | 包名 | `@xuan0104/xaiop`（npm） |
-| SDK | **0.17.0**（TypeScript） |
-| 协议包 | **0.7.0** Frozen |
+| SDK | **0.19.0**（TypeScript） |
+| 协议包 | **0.8.0** Frozen |
 | 运行时 | Node.js ≥ 18（默认入口）；浏览器 → `@xuan0104/xaiop/browser` |
 | 代码 | [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/)（`src/` → `dist/`） |
 
@@ -29,7 +29,7 @@ import { parseSync, encodeSync } from "@xuan0104/xaiop/core";        // 同构�
 
 ## 安装
 
-旧 npm 作用域 `@bylan280/xaiop` 停在 **0.15.1**。本包是 **`@xuan0104/xaiop` 0.17.0**。
+旧 npm 作用域 `@bylan280/xaiop` 停在 **0.15.1**。本包是 **`@xuan0104/xaiop` 0.19.0**。
 
 ```bash
 npm install @xuan0104/xaiop

@@ -5,11 +5,13 @@
 | Field | Value |
 | --- | --- |
 | Document | Living parity matrix (Go official port) |
-| Go module | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · SDK **0.17.0** |
-| Node package | `@xuan0104/xaiop` **0.17.0** (published) |
-| Protocol wire | **0.7.0** Frozen (`xaiop.ProtocolVersion`) |
+| Go module | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · this tree SDK **0.19.0**. The module tag is **v0.19.0** |
+| Node package | `@xuan0104/xaiop` · this tree SDK **0.19.0**. The published package is **0.19.0** |
+| Protocol wire | **0.8.0** Frozen (this tree; `xaiop.ProtocolVersion`). Registries serve protocol **0.8.0** Frozen |
 | Normative | **No** — product parity inventory |
 | Authority | Node reference + [../behavioral-contract.md](../behavioral-contract.md) |
+
+This tree is SDK **0.19.0** for protocol **0.8.0** Frozen. `expectWire` bytes match the Node protocol-0.8 fixtures.
 
 **Guide:** [README.md](README.md) · **API:** [API.md](API.md) · **Code:** [../../../xaiop-sdk/go/](../../../xaiop-sdk/go/)  
 **No** browser entry (same as Java / Python).
@@ -20,10 +22,10 @@
 
 | Stack | Package / module | SDK | Protocol | Status |
 | --- | --- | --- | --- | --- |
-| Node.js (primary) | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | Reference |
-| Java (official) | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
-| Python (official) | `xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
-| Go (official port) | `github.com/AboutUip/XAIOP/xaiop-sdk/go` | **0.17.0** | **0.7.0** Frozen | Aligned |
+| Node.js (primary) | `@xuan0104/xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Reference |
+| Java (official) | `io.github.aboutuip:xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Aligned |
+| Python (official) | `xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Aligned |
+| Go (official port) | `github.com/AboutUip/XAIOP/xaiop-sdk/go` | **0.19.0** (this tree) | **0.8.0** Frozen | Aligned |
 
 ---
 

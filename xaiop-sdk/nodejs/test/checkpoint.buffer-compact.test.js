@@ -16,8 +16,8 @@ import {
  * Align with docs/sdk/nodejs/notes/streaming-parse.md § Receive buffer compact.
  */
 describe("bufferStats + compactCommitted (0.17.0)", () => {
-  test("SDK_VERSION is 0.18.0", () => {
-    assert.equal(SDK_VERSION, "0.18.0");
+  test("SDK_VERSION is 0.19.0", () => {
+    assert.equal(SDK_VERSION, "0.19.0");
   });
 
   // -------------------------------------------------------------------------

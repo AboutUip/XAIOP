@@ -9,11 +9,11 @@ Hub for three **coupled but isolated** normative trees — see **[SEPARATION.md]
 > English summary · [简体中文全文](papers/xaiop-cursor-construction-wire.zh-CN.md) — start here for the design, implementation and evaluation narrative. *Informative research; the sealed protocol text remains normative.*
 
 **Frozen / sealed** = immutable protocol package versions — [meta/releases.md](meta/releases.md) · [meta/status-and-versioning.md](meta/status-and-versioning.md) (`META-VER`).  
-**Latest tip:** Official product SDKs **Node · Java · Python · Go** `0.17.0` ↔ protocol **0.7.0** Frozen (**this tree**). Go parity: [sdk/go/ALIGNMENT.md](sdk/go/ALIGNMENT.md) (product golden **60** · core-wire **152**).  
-**Node npm:** [`@xuan0104/xaiop@0.17.0`](https://www.npmjs.com/package/@xuan0104/xaiop) is published. Previous scope [`@bylan280/xaiop@0.15.1`](https://www.npmjs.com/package/@bylan280/xaiop) stays (protocol 0.6.0). [release-notes-2026-12-02-sdk-0.17.0.md](meta/release-notes-2026-12-02-sdk-0.17.0.md) · [nodejs-npm 0.15.1](meta/release-notes-2026-08-09-nodejs-npm.md).  
-**Java Maven:** [`io.github.aboutuip:xaiop:0.17.0`](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop/0.17.0) on Maven Central. [install](sdk/java/README.md#install).  
-**Python:** [`xaiop` 0.17.0](https://pypi.org/project/xaiop/0.17.0/) on PyPI. [install](sdk/python/README.md).  
-**Go module:** tag [`xaiop-sdk/go/v0.17.0`](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0). [install](sdk/go/README.md#install).  
+**Latest tip:** This tree's SDKs **Node · Java · Python · Go** `0.19.0` implement protocol **0.8.0** Frozen. Registries serve SDK **0.19.0** / protocol **0.8.0** Frozen. [release-notes-2026-12-06-sdk-0.19.0.md](meta/release-notes-2026-12-06-sdk-0.19.0.md). Go parity: [sdk/go/ALIGNMENT.md](sdk/go/ALIGNMENT.md) (product golden **60** · core-wire **152**).  
+**Node npm:** [`@xuan0104/xaiop@0.19.0`](https://www.npmjs.com/package/@xuan0104/xaiop). Previous scope [`@bylan280/xaiop@0.15.1`](https://www.npmjs.com/package/@bylan280/xaiop) stays (protocol 0.6.0). [release-notes-2026-12-06-sdk-0.19.0.md](meta/release-notes-2026-12-06-sdk-0.19.0.md).  
+**Java Maven:** [`io.github.aboutuip:xaiop:0.19.0`](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop/0.19.0). [install](sdk/java/README.md#install).  
+**Python:** [`xaiop` 0.19.0](https://pypi.org/project/xaiop/0.19.0/). [install](sdk/python/README.md).  
+**Go module:** tag [`xaiop-sdk/go/v0.19.0`](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.19.0). [install](sdk/go/README.md#install).  
 **SDK stage timing / extreme-perf (2026-08-09):** [performance.md](performance.md) · [meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md](meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md).  
 **Prior release notes:** [meta/release-notes-2026-08-27-sdk-0.16.0.md](meta/release-notes-2026-08-27-sdk-0.16.0.md) (SDK **0.16.0**, superseded before publish) · [meta/release-notes-2026-08-08-go-0.15.1.md](meta/release-notes-2026-08-08-go-0.15.1.md) (Go **0.15.1**) · [meta/release-notes-2026-08-08-python-0.15.1.md](meta/release-notes-2026-08-08-python-0.15.1.md) (Python **0.15.1**) · [meta/release-notes-2026-08-05-0.15.1.md](meta/release-notes-2026-08-05-0.15.1.md) (Node **0.15.1**) · [meta/release-notes-2026-08-05-0.15.0.md](meta/release-notes-2026-08-05-0.15.0.md) (Node **0.15.0**) · [meta/release-notes-2026-08-05-0.14.3.md](meta/release-notes-2026-08-05-0.14.3.md) (Node **0.14.3**) · [meta/release-notes-2026-08-05-0.14.2.md](meta/release-notes-2026-08-05-0.14.2.md) (Node **0.14.2**) · [meta/release-notes-2026-08-05-0.14.1.md](meta/release-notes-2026-08-05-0.14.1.md) (Node **0.14.1**) · [meta/release-notes-2026-08-05.md](meta/release-notes-2026-08-05.md) (Node **0.14.0** Control Root) · [meta/release-notes-2026-08-04.md](meta/release-notes-2026-08-04.md) (Node **0.13.0** · Java **0.5.0** · Skills discontinued as a product; source remains under [`../skills/`](../skills/)).
 
@@ -67,10 +67,10 @@ Index: [sdk/README.md](sdk/README.md) · catalog: [sdk/behavioral-contract.md](s
 
 | Stack | Docs | Code |
 | --- | --- | --- |
-| **Node.js** | **[sdk/nodejs/API.md](sdk/nodejs/API.md)** (primary · §6.4 line intercept · §6.5 Annotation Span · §7.7 Control Root; Node ≥ 18; browser phase consume via `@xuan0104/xaiop/browser`) · [sdk/nodejs/](sdk/nodejs/) | [../xaiop-sdk/nodejs/](../xaiop-sdk/nodejs/) — npm **`@xuan0104/xaiop`** **0.17.0** ↔ protocol **0.7.0** Frozen |
-| Java | [sdk/java/](sdk/java/) · **[ALIGNMENT](sdk/java/ALIGNMENT.md)** · [install](sdk/java/README.md#install) | [../xaiop-sdk/java/](../xaiop-sdk/java/) — Maven Central **`io.github.aboutuip:xaiop`** **0.17.0** — protocol **0.7.0** Frozen |
-| Python | [sdk/python/](sdk/python/) · **[ALIGNMENT](sdk/python/ALIGNMENT.md)** | [../xaiop-sdk/python/](../xaiop-sdk/python/) — `xaiop` **0.17.0** — protocol **0.7.0** Frozen |
-| Go | [sdk/go/](sdk/go/) · **[ALIGNMENT](sdk/go/ALIGNMENT.md)** · [install](sdk/go/README.md#install) | [../xaiop-sdk/go/](../xaiop-sdk/go/) — `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.17.0** — protocol **0.7.0** Frozen |
+| **Node.js** | **[sdk/nodejs/API.md](sdk/nodejs/API.md)** (primary · §6.4 line intercept · §6.5 Annotation Span · §7.7 Control Root; Node ≥ 18; browser phase consume via `@xuan0104/xaiop/browser`) · [sdk/nodejs/](sdk/nodejs/) | [../xaiop-sdk/nodejs/](../xaiop-sdk/nodejs/) — npm **`@xuan0104/xaiop`** **0.19.0** ↔ protocol **0.8.0** Frozen |
+| Java | [sdk/java/](sdk/java/) · **[ALIGNMENT](sdk/java/ALIGNMENT.md)** · [install](sdk/java/README.md#install) | [../xaiop-sdk/java/](../xaiop-sdk/java/) — Maven Central **`io.github.aboutuip:xaiop`** **0.19.0** — protocol **0.8.0** Frozen |
+| Python | [sdk/python/](sdk/python/) · **[ALIGNMENT](sdk/python/ALIGNMENT.md)** | [../xaiop-sdk/python/](../xaiop-sdk/python/) — `xaiop` **0.19.0** — protocol **0.8.0** Frozen |
+| Go | [sdk/go/](sdk/go/) · **[ALIGNMENT](sdk/go/ALIGNMENT.md)** · [install](sdk/go/README.md#install) | [../xaiop-sdk/go/](../xaiop-sdk/go/) — `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.19.0** — protocol **0.8.0** Frozen |
 
 ---
 

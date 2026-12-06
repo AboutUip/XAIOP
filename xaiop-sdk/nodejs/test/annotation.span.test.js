@@ -65,8 +65,8 @@ function schema(map) {
 // ===========================================================================
 describe("annotation span ??versions + exports", () => {
   test("SDK / protocol", () => {
-    assert.equal(PROTOCOL_VERSION, "0.7.0");
-    assert.equal(SDK_VERSION, "0.18.0");
+    assert.equal(PROTOCOL_VERSION, "0.8.0");
+    assert.equal(SDK_VERSION, "0.19.0");
   });
 
   test("helpers exported", () => {

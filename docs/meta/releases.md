@@ -6,7 +6,7 @@
 | --- | --- |
 | Document ID | `META-REL` |
 | Status | Informative |
-| Last updated | 2026-12-02 |
+| Last updated | 2026-12-06 |
 | Normative | **No** — release index; seal rules live in `META-VER` |
 | Depends on | `META-VER`, `META-REV` |
 
@@ -26,6 +26,7 @@ Index of **immutable** protocol and SDK releases (GitHub Releases style).
 
 | Protocol | Status | Wire highlights | Git tag (recommended) |
 | --- | --- | --- | --- |
+| `0.8.0` | **Frozen** | Closed cursor operators: `+`, move and copy with `>>`, `%`, ranges and `?-1`, element addresses. No further cursor operators | `protocol-v0.8.0` |
 | `0.7.0` | **Frozen** | Content `\n`/`\r`/`\\` (always on); Label U+001F dialect | `protocol-v0.7.0` |
 | `0.6.0` | Frozen | `#` custom annotation transmission; prior `&` / `@` / `!` / `=` | `protocol-v0.6.0` |
 | `0.5.0` | Frozen | `&path` delete; prior `@` / `!` / `=` | `protocol-v0.5.0` |
@@ -42,6 +43,7 @@ From **0.17.0** the npm name is [`@xuan0104/xaiop`](https://www.npmjs.com/packag
 
 | SDK | Implements protocol | Git tag (recommended) | Notes |
 | --- | --- | --- | --- |
+| `0.19.0` | `0.8.0` Frozen | `sdk-nodejs-v0.19.0` | Published. npm `@xuan0104/xaiop@0.19.0` · Maven `io.github.aboutuip:xaiop:0.19.0` · PyPI `xaiop` 0.19.0 · Go `xaiop-sdk/go/v0.19.0`. [release-notes-2026-12-06-sdk-0.19.0.md](release-notes-2026-12-06-sdk-0.19.0.md) |
 | `0.18.0` | `0.7.0` Frozen | `sdk-nodejs-v0.18.0` | Opt-in seats: `XaiopSession`, `#!xaiop/slice/v1`, cross yield, named join, `#` projection kept out of JSON. `seats: false` matches 0.17.1. npm `@xuan0104/xaiop@0.18.0` · Maven `io.github.aboutuip:xaiop:0.18.0` · PyPI `xaiop` 0.18.0 · Go `xaiop-sdk/go/v0.18.0`. [release-notes-2026-12-06-sdk-0.18.0.md](release-notes-2026-12-06-sdk-0.18.0.md) |
 | `0.17.1` | `0.7.0` Frozen | `sdk-nodejs-v0.17.1` | Decide hook `onDecide`. Event log is dropped after each call unless retained. A path watch skips sibling subtrees. A receive-buffer `budget` notifies once per crossing. Wire unchanged. Registries still serve **0.17.0**; this tree is not published yet. [release-notes-2026-12-05-sdk-0.17.1.md](release-notes-2026-12-05-sdk-0.17.1.md) |
 | `0.17.0` | `0.7.0` Frozen | `sdk-nodejs-v0.17.0` | Published [`@xuan0104/xaiop@0.17.0`](https://www.npmjs.com/package/@xuan0104/xaiop) — byte scan `XaiopByteParser` / `XaiopSink` on the Frozen 0.7.0 wire. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
@@ -67,6 +69,7 @@ Maven Central: [`io.github.aboutuip:xaiop`](https://central.sonatype.com/artifac
 
 | SDK | Protocol implemented | Notes |
 | --- | --- | --- |
+| `0.19.0` | `0.8.0` Frozen | Published `io.github.aboutuip:xaiop:0.19.0`. [release-notes-2026-12-06-sdk-0.19.0.md](release-notes-2026-12-06-sdk-0.19.0.md) |
 | `0.17.0` | `0.7.0` Frozen | Published `io.github.aboutuip:xaiop:0.17.0` — byte scan. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
 | `0.16.0` | `0.7.0` Draft | 2026-08-27 tree, same product surface as Node **0.16.0**. Superseded by **0.17.0** before deploy. Central never served **0.15.1**. [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) |
 | `0.15.1` | `0.6.0` | Stream consumer wires cover/history/typeCheck/control/intercept/Annotation Span + `chunks()`; **2026-08-09** extreme hot-path (float fast path · encode scans · checkpoint) — [release-notes-2026-08-09-sdk-extreme-perf-internal.md](release-notes-2026-08-09-sdk-extreme-perf-internal.md); **2026-08-08** internal Diff/history — [release-notes-2026-08-08-java-0.15.1-internal.md](release-notes-2026-08-08-java-0.15.1-internal.md). Living parity: [../sdk/java/ALIGNMENT.md](../sdk/java/ALIGNMENT.md) |
@@ -81,6 +84,7 @@ Go: `go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0` — [pkg.go.dev](htt
 
 | SDK | Protocol | Notes |
 | --- | --- | --- |
+| Python **0.19.0** · Go **0.19.0** | `0.8.0` Frozen | Published. PyPI `xaiop` 0.19.0 · Go `xaiop-sdk/go/v0.19.0`. [release-notes-2026-12-06-sdk-0.19.0.md](release-notes-2026-12-06-sdk-0.19.0.md) |
 | Python **0.17.0** | `0.7.0` Frozen | Published [`xaiop` 0.17.0](https://pypi.org/project/xaiop/0.17.0/) — byte scan. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
 | Go **0.17.0** | `0.7.0` Frozen | Published tag `xaiop-sdk/go/v0.17.0` — byte scan. [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) |
 | Python **0.16.0** | `0.7.0` Draft | 2026-08-27 tree. Superseded by **0.17.0** before publish. PyPI never served **0.15.1**. [release-notes-2026-08-27-sdk-0.16.0.md](release-notes-2026-08-27-sdk-0.16.0.md) |
@@ -99,6 +103,7 @@ Other languages: declare their own sealed mapping in language READMEs.
 
 | Date | Notes |
 | --- | --- |
+| 2026-12-06 | [release-notes-2026-12-06-sdk-0.19.0.md](release-notes-2026-12-06-sdk-0.19.0.md) — SDK **0.19.0** published; protocol **0.8.0** Frozen; npm `@xuan0104/xaiop@0.19.0` · Maven `io.github.aboutuip:xaiop:0.19.0` · PyPI `xaiop` 0.19.0 · Go `xaiop-sdk/go/v0.19.0` |
 | 2026-12-06 | [release-notes-2026-12-06-sdk-0.18.0.md](release-notes-2026-12-06-sdk-0.18.0.md) — SDK **0.18.0** opt-in seats; protocol **0.7.0** Frozen; npm `@xuan0104/xaiop@0.18.0` · Maven Central `io.github.aboutuip:xaiop:0.18.0` · PyPI `xaiop` 0.18.0 · Go `xaiop-sdk/go/v0.18.0` |
 | 2026-12-05 | [release-notes-2026-12-05-sdk-0.17.1.md](release-notes-2026-12-05-sdk-0.17.1.md) — SDK **0.17.1** decide hook, memory switches, buffer watermark; protocol **0.7.0** Frozen; not published to registries yet |
 | 2026-12-02 | [release-notes-2026-12-02-sdk-0.17.0.md](release-notes-2026-12-02-sdk-0.17.0.md) — SDK **0.17.0** (byte scan); protocol **0.7.0** Frozen; npm `@xuan0104/xaiop` · Maven Central `io.github.aboutuip:xaiop` · PyPI `xaiop` · Go `xaiop-sdk/go/v0.17.0` |

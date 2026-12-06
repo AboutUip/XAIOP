@@ -99,6 +99,21 @@ public final class LineIntercept {
     if (raw.startsWith(">") && raw.length() > 1) {
       return new LineView(LineKind.OBJECT_NAMED, raw, raw.substring(1), null, null, null, null);
     }
+    // Colon keeps the 0.7 content line (`+2:x`, `~a:1`, `%a:1`, `'k:v`).
+    if (raw.indexOf(':') < 0) {
+      if (raw.startsWith("+")) {
+        return new LineView(LineKind.INSERT, raw, null, raw.substring(1), null, null, null);
+      }
+      if (raw.startsWith("~")) {
+        return new LineView(LineKind.MOVE, raw, null, raw.substring(1), null, null, null);
+      }
+      if (raw.startsWith("^")) {
+        return new LineView(LineKind.COPY, raw, null, raw.substring(1), null, null, null);
+      }
+      if (raw.startsWith("%")) {
+        return new LineView(LineKind.RENAME, raw, null, raw.substring(1), null, null, null);
+      }
+    }
     int colon = raw.indexOf(':');
     if (colon != -1) {
       return new LineView(

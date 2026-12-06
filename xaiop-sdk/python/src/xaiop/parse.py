@@ -1,4 +1,4 @@
-"""XAIOP wire parser (protocol v0.7.0 Frozen)."""
+"""XAIOP wire parser (protocol v0.8.0)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from . import wire08
 from .compat import CompatPolicy, resolve_compat_options
 from .errors import XaiopSyntaxError
 from .fragment import XaiopFragment
@@ -17,6 +18,8 @@ DocKind = Literal["none", "object", "array", "fragment"]
 _OPERATOR_HEADS = frozenset("><=!&#.-?")
 # Content keys never start with these in STRICT Encode wires (includes @).
 _OPERATOR_LINE_HEADS = frozenset("><=!&#.-@?")
+# Operators only when the line has no colon. A colon keeps the 0.7 content line.
+_DEFERRED_HEADS = frozenset("+~^%'")
 
 
 @dataclass
@@ -121,6 +124,9 @@ class Parser:
         self.phase: Literal["init", "active"] = "init"
         self.compat = compat
         self.symbol_keys = symbol_keys
+        # Element addresses, parallel to each array. Absent means every slot is unaddressed.
+        self._elem_addrs: dict[int, list[str | None]] = {}
+        self._elem_owners: dict[int, list[Any]] = {}
 
     @property
     def lines(self) -> list[str]:
@@ -324,6 +330,25 @@ class Parser:
 
         # Content fast-path: typical nested Encode wires are mostly key:value lines.
         head = line[0]
+        # `+ ~ ^ % '` are operators only when the line has no colon.
+        if head in _DEFERRED_HEADS:
+            if ":" in line:
+                self._handle_content_line(line)
+                return
+            if head == "+":
+                wire08.insert_empty(self, line)
+                return
+            if head == "~":
+                wire08.move_or_copy(self, line, False)
+                return
+            if head == "^":
+                wire08.move_or_copy(self, line, True)
+                return
+            if head == "%":
+                wire08.rename(self, line)
+                return
+            wire08.append_addressed_scalar(self, line)
+            return
         if head not in _OPERATOR_LINE_HEADS:
             self._handle_content_line(line)
             return
@@ -413,6 +438,11 @@ class Parser:
                     "same-symbol stacking >> is forbidden", line=self.line_no
                 )
             name = line[1:]
+            # Array cursor + `>'addr` (no further `>`, not a `>name-`) appends an addressed object.
+            # Any other cursor keeps the 0.7 key `'…`.
+            if name.startswith("'") and ">" not in name and self._cursors_on_array():
+                wire08.append_addressed_object(self, name[1:])
+                return
             if ">" in name:
                 parts = [self._logical_name(p) for p in name.split(">")]
                 for p in parts:
@@ -539,6 +569,7 @@ class Parser:
         if cur.kind == "array":
             obj: dict[str, Any] = {}
             cur.value.append(obj)
+            self._note_push(cur.value)
             self.stack.append(Frame("object", obj, via_index=len(cur.value) - 1))
             return
         if cur.kind == "object":
@@ -566,6 +597,7 @@ class Parser:
         arr: list[Any] = []
         if cur.kind == "array":
             cur.value.append(arr)
+            self._note_push(cur.value)
             self.stack.append(Frame("array", arr, via_index=len(cur.value) - 1))
             return
         raise XaiopSyntaxError(
@@ -638,8 +670,10 @@ class Parser:
         if cur.kind == "array":
             if key == "":
                 cur.value.append(value)
+                self._note_push(cur.value)
                 return
             cur.value.append({key: value})
+            self._note_push(cur.value)
             return
         obj: dict[str, Any] = cur.value
         if key == "":
@@ -654,6 +688,10 @@ class Parser:
             raise XaiopSyntaxError("=path before any tree exists", line=self.line_no)
         if not path:
             raise XaiopSyntaxError("empty = path", line=self.line_no)
+        if wire08.path_has_typed_segment(path, self.symbol_keys):
+            segments = wire08.split_typed_segments(path, self.line_no, "=", self.symbol_keys)
+            wire08.locate_typed(self, path, segments)
+            return
         tree = self.fragment_entries if self.doc_kind == "fragment" else self.root
 
         def segs_of(p: str) -> list[str]:
@@ -698,6 +736,10 @@ class Parser:
 
     def exact_enter(self, path: str) -> None:
         self.require_not_broadcast("@")
+        if wire08.path_has_typed_segment(path, self.symbol_keys):
+            typed = wire08.split_typed_segments(path, self.line_no, "@", self.symbol_keys)
+            wire08.exact_typed(self, typed)
+            return
         segments = split_path_segments(path, self.line_no, "@", self.symbol_keys)
         if self.doc_kind == "none":
             self.ensure_document_object_root()
@@ -741,6 +783,10 @@ class Parser:
     def broadcast_enter(self, path: str) -> None:
         if self.doc_kind == "none":
             raise XaiopSyntaxError("!path before any tree exists", line=self.line_no)
+        if wire08.path_has_typed_segment(path, self.symbol_keys):
+            typed = wire08.split_typed_segments(path, self.line_no, "!", self.symbol_keys)
+            wire08.broadcast_typed(self, path, typed)
+            return
         segments = split_path_segments(path, self.line_no, "!", self.symbol_keys)
         matches: list[list[Frame]] = []
         tree = self.fragment_entries if self.doc_kind == "fragment" else self.root
@@ -773,41 +819,55 @@ class Parser:
             all_match = True
             rest = rest[1:]
         indices: list[int]
-        if rest == "":
-            if not all_match:
-                raise XaiopSyntaxError("empty ? selector", line=self.line_no)
+        # Range is broadcast even when both ends are the same index.
+        force_broadcast = False
+        if all_match:
+            if rest == "":
+                if not arr:
+                    raise XaiopSyntaxError(
+                        "? matched no array elements", line=self.line_no
+                    )
+                indices = list(range(len(arr)))
+            else:
+                indices = self._predicate_indices(arr, rest, raw, True)
+        elif ":" in rest:
+            indices = self._predicate_indices(arr, rest, raw, False)
+        elif rest == "-1":
             if not arr:
                 raise XaiopSyntaxError("? matched no array elements", line=self.line_no)
-            indices = list(range(len(arr)))
-        elif not all_match and _is_index_selector(rest):
+            indices = [len(arr) - 1]
+        elif _is_index_selector(rest):
             i = int(rest)
             if i >= len(arr):
                 raise XaiopSyntaxError(f"? index out of range: {rest}", line=self.line_no)
             indices = [i]
         else:
-            colon = rest.find(":")
-            if colon == -1:
-                raise XaiopSyntaxError(f"invalid ? selector: {raw!r}", line=self.line_no)
-            key = self._logical_name(rest[:colon])
-            if not key:
-                raise XaiopSyntaxError("empty ? predicate key", line=self.line_no)
-            assert_name(key, self.line_no, self.symbol_keys)
-            want = parse_value(rest[colon + 1 :], line_no=self.line_no)
-            indices = []
-            for i, el in enumerate(arr):
-                if (
-                    isinstance(el, dict)
-                    and key in el
-                    and _values_match(el[key], want)
-                ):
-                    indices.append(i)
-                    if not all_match:
-                        break
-            if not indices:
+            rng = _parse_index_range(rest)
+            if rng is not None:
+                start, end = rng
+                if not arr or start > end or end >= len(arr):
+                    raise XaiopSyntaxError(
+                        f"? index out of range: {rest}", line=self.line_no
+                    )
+                indices = list(range(start, end + 1))
+                force_broadcast = True
+            elif rest.startswith("'"):
+                addr = rest[1:]
+                if not wire08.is_valid_address(addr):
+                    raise XaiopSyntaxError(
+                        f"invalid ? selector: {raw!r}", line=self.line_no
+                    )
+                idx = self._addr_index(arr, addr)
+                if idx < 0:
+                    raise XaiopSyntaxError(
+                        f"? matched no array elements: {raw}", line=self.line_no
+                    )
+                indices = [idx]
+            else:
                 raise XaiopSyntaxError(
-                    f"? matched no array elements: {raw}", line=self.line_no
+                    f"invalid ? selector: {raw!r}", line=self.line_no
                 )
-        broadcast = all_match or len(indices) > 1
+        broadcast = all_match or force_broadcast or len(indices) > 1
         if broadcast:
             self.broadcast_stacks = []
             for i in indices:
@@ -848,11 +908,16 @@ class Parser:
         assert parent_arr is not None
         for i in sorted(set(indices), reverse=True):
             del parent_arr[i]
+            self._note_remove(parent_arr, i)
         landed = list(stacks[0][:-1])
         self.broadcast_stacks = None
         self.stack = landed
 
     def delete_at_path(self, path: str) -> None:
+        if wire08.path_has_typed_segment(path, self.symbol_keys):
+            typed = wire08.split_typed_segments(path, self.line_no, "&", self.symbol_keys)
+            wire08.delete_typed(self, typed)
+            return
         segments = split_path_segments(path, self.line_no, "&", self.symbol_keys)
         if self.broadcast_stacks:
             self.precheck_broadcast_delete(segments)
@@ -945,6 +1010,123 @@ class Parser:
                         "&path deletes a node on the Cursor chain",
                         line=self.line_no,
                     )
+
+    def _predicate_indices(
+        self, arr: list[Any], rest: str, raw: str, all_match: bool
+    ) -> list[int]:
+        colon = rest.find(":")
+        if colon == -1:
+            raise XaiopSyntaxError(f"invalid ? selector: {raw!r}", line=self.line_no)
+        key = self._logical_name(rest[:colon])
+        if not key:
+            raise XaiopSyntaxError("empty ? predicate key", line=self.line_no)
+        assert_name(key, self.line_no, self.symbol_keys)
+        want = parse_value(rest[colon + 1 :], line_no=self.line_no)
+        indices: list[int] = []
+        for i, el in enumerate(arr):
+            if isinstance(el, dict) and key in el and _values_match(el[key], want):
+                indices.append(i)
+                if not all_match:
+                    break
+        if not indices:
+            raise XaiopSyntaxError(
+                f"? matched no array elements: {raw}", line=self.line_no
+            )
+        return indices
+
+    def _cursors_on_array(self) -> bool:
+        stacks = self.broadcast_stacks if self.broadcast_stacks else [self.stack]
+        if not stacks:
+            return False
+        for st in stacks:
+            if not st or st[-1].kind != "array":
+                return False
+        return True
+
+    def _addr_slot(self, arr: list[Any]) -> list[str | None] | None:
+        key = id(arr)
+        if self._elem_owners.get(key) is not arr:
+            return None
+        return self._elem_addrs.get(key)
+
+    def _set_addr_slot(self, arr: list[Any], slot: list[str | None]) -> None:
+        key = id(arr)
+        self._elem_owners[key] = arr
+        self._elem_addrs[key] = slot
+
+    def _addr_at(self, arr: list[Any], index: int) -> str | None:
+        slot = self._addr_slot(arr)
+        if not slot or index < 0 or index >= len(slot):
+            return None
+        return slot[index]
+
+    def _addr_index(self, arr: list[Any], addr: str) -> int:
+        slot = self._addr_slot(arr)
+        if not slot:
+            return -1
+        limit = min(len(slot), len(arr))
+        for i in range(limit):
+            if slot[i] == addr:
+                return i
+        return -1
+
+    def _note_push(self, arr: list[Any], addr: str | None = None) -> None:
+        slot = self._addr_slot(arr)
+        if slot is not None:
+            slot.append(addr)
+            return
+        if addr is not None:
+            created: list[str | None] = [None] * len(arr)
+            created[-1] = addr
+            self._set_addr_slot(arr, created)
+
+    def _note_insert(self, arr: list[Any], index: int, addr: str | None) -> None:
+        slot = self._addr_slot(arr)
+        if slot is None:
+            if addr is not None:
+                created: list[str | None] = [None] * len(arr)
+                created[index] = addr
+                self._set_addr_slot(arr, created)
+        else:
+            slot.insert(index, addr)
+        self._shift_via(arr, index, 1)
+
+    def _note_remove(self, arr: list[Any], index: int) -> None:
+        slot = self._addr_slot(arr)
+        if slot is not None and 0 <= index < len(slot):
+            del slot[index]
+        self._shift_via(arr, index, -1)
+
+    def _shift_via(self, arr: list[Any], index: int, delta: int) -> None:
+        stacks: list[list[Frame]] = []
+        seen_stack: set[int] = set()
+
+        def add(st: list[Frame] | None) -> None:
+            if st is not None and id(st) not in seen_stack:
+                seen_stack.add(id(st))
+                stacks.append(st)
+
+        add(self.stack)
+        if self.broadcast_stacks:
+            for st in self.broadcast_stacks:
+                add(st)
+        seen_frame: set[int] = set()
+        for st in stacks:
+            for i in range(1, len(st)):
+                parent = st[i - 1]
+                fr = st[i]
+                if id(fr) in seen_frame:
+                    continue
+                if parent.kind != "array" or parent.value is not arr:
+                    continue
+                if not isinstance(fr.via_index, int):
+                    continue
+                seen_frame.add(id(fr))
+                if delta > 0:
+                    if fr.via_index >= index:
+                        fr.via_index += delta
+                elif fr.via_index > index:
+                    fr.via_index += delta
 
     def cursor_restore_lines(self) -> list[str]:
         if self.broadcast_stacks:
@@ -1081,6 +1263,19 @@ def _is_index_selector(s: str) -> bool:
     if len(s) > 1 and s[0] == "0":
         return False
     return True
+
+
+def _parse_index_range(raw: str) -> tuple[int, int] | None:
+    dots = raw.find("..")
+    if dots <= 0:
+        return None
+    if raw.find("..", dots + 2) != -1:
+        return None
+    start = raw[:dots]
+    end = raw[dots + 2 :]
+    if not _is_index_selector(start) or not _is_index_selector(end):
+        return None
+    return int(start), int(end)
 
 
 def _values_match(a: Any, b: Any) -> bool:

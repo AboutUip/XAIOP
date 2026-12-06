@@ -2,13 +2,17 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**Protocol**: v0.7.0 Frozen  
-**SDK**: 0.18.0 (TypeScript) · npm **`@xuan0104/xaiop@0.18.0`**  
+**Protocol**: v0.8.0 Frozen (this tree). Registries serve this package at protocol v0.8.0 Frozen  
+**SDK**: 0.19.0 (TypeScript, this tree) · npm **`@xuan0104/xaiop@0.19.0`**  
 **Runtime**: default entry **Node.js ≥ 18 (ESM)**; browser via subpath (see §0)  
 **Code**: [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/) (`src/` TS → `dist/`) · [npm](https://www.npmjs.com/package/@xuan0104/xaiop)  
 **Node product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) (optional guide; not a cross-language mandate) · **Releases**: [../../meta/releases.md](../../meta/releases.md)
 
 ---
+
+## Generator
+
+`compileOps`, `compileStatement`, `compileChanges`, `encodeAbsolute`. The browser follows Node core. Default `encode` does not emit the new operators. Inserting a scalar or an array by subscript is a compile error. Element addresses are not part of materialized JSON.
 
 ## 0. Runtime scope and entrypoints
 
@@ -23,7 +27,7 @@
 | Default `"@xuan0104/xaiop"` works in browsers as-is | **No** (pulls `ws` / `node:stream`) |
 | Browser server `listen` | **No** — use Node `XaiopWs.listen`; browser only `connect` / `XaiopStream` |
 | Browser **`.` phase Diff** | **Yes** — same `DotCheckpointEngine` as Node (`onChunk` / `onPhase`, Commit, optional `cover` / `mergeChunkWindow` / `typeCheck` / **line intercept** / **Annotation Span** / **Control Root**) |
-| Wire semantics | All three entries share one `core` (protocol package **0.7.0** Frozen) |
+| Wire semantics | All three entries share one `core` (this tree: protocol package **0.8.0** Frozen; published registries remain **0.7.0** Frozen) |
 
 This repository’s **SDK focus is Node.js**; other-language ports need not match the full Node surface.
 

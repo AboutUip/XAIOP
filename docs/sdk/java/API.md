@@ -2,14 +2,18 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**Protocol**: v0.7.0 Frozen  
-**SDK**: 0.18.0 (Java)  
+**Protocol**: v0.8.0 Frozen (this tree). Registries serve this package at protocol v0.8.0 Frozen  
+**SDK**: 0.19.0 (Java, this tree). Central serves **0.19.0**  
 **Runtime**: **Java 17+** · artifact **`io.github.aboutuip:xaiop`** (Maven Central; Java packages `io.xaiop.*`; single JAR, zero runtime deps)  
 **Code**: [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/) (`src/main/java/io/xaiop/`)  
 **Parity matrix**: [ALIGNMENT.md](ALIGNMENT.md) · **Product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) · **Releases**: [../../meta/releases.md](../../meta/releases.md)  
 **Node reference API**: [../nodejs/API.md](../nodejs/API.md)
 
 ---
+
+## Generator
+
+`Ops.compile`, `Ops.compileStatement`, `Ops.compileChanges`, `Encode.encodeAbsolute`. Default `encode` does not emit the new operators. Inserting a scalar or an array by subscript is a compile error. Element addresses are not part of materialized JSON.
 
 ## 0. Runtime scope and packages
 
@@ -30,7 +34,7 @@ Java ships **one JAR**. There is **no** `xaiop/browser` / `xaiop/core` subpath s
 | Server `listen` | **Yes** — `XaiopWs.listen` (zero-dep RFC6455 `ServerSocket`) |
 | Client `connect` | **Yes** — JDK `HttpClient` WebSocket (`XaiopWs.connect`) |
 | Phase Diff (`.` / cover / intercept / Annotation Span / Control Root / typeCheck) | **Yes** — same observable semantics as Node |
-| Wire semantics | Protocol package **0.7.0** Frozen; cross-checked against Node via **golden CI** ([ALIGNMENT.md §7](ALIGNMENT.md#7-how-parity-is-verified)) |
+| Wire semantics | This tree: protocol package **0.8.0** Frozen; published registries remain **0.7.0** Frozen. Cross-checked against Node via **golden CI** ([ALIGNMENT.md §7](ALIGNMENT.md#7-how-parity-is-verified)) |
 
 ### Java idioms (vs Node)
 

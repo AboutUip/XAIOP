@@ -5,11 +5,13 @@
 | 字段 | 值 |
 | --- | --- |
 | 文档 | 官方 Python 端口对等矩阵（持续维护） |
-| Python 包 | `xaiop` **0.17.0** |
-| Node 包 | `@xuan0104/xaiop` **0.17.0**（已发布） |
-| 线文协议 | **0.7.0** Frozen（`PROTOCOL_VERSION`） |
+| Python 包 | `xaiop` · 本树 SDK **0.19.0**。PyPI 上的版本是 **0.19.0** |
+| Node 包 | `@xuan0104/xaiop` · 本树 SDK **0.19.0**。登记处是 **0.19.0** |
+| 线文协议 | **0.8.0** Frozen（本树；`PROTOCOL_VERSION`）。登记处协议是 **0.8.0** Frozen |
 | 是否规范正文 | **否** — 产品可观察语义清单（≠ 仅协议符合） |
 | 权威来源 | Node 参考实现 + [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（若无则见英版） |
+
+本树 SDK **0.19.0** 对协议 **0.8.0** Frozen，与 Node 的 protocol-0.8 夹具 `expectWire` 字节一致。
 
 **隔离：** 协议 = 线文 · 实践 = 传输场景 · 本页 = **Python ↔ Node 可观察语义映射**。  
 **指南：** [README.zh-CN.md](README.zh-CN.md) · **代码：** [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/)  
@@ -23,9 +25,9 @@
 
 | 栈 | 包 | SDK | 协议 | 状态 |
 | --- | --- | --- | --- | --- |
-| Node.js（主） | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | 参考 |
-| Java（官方） | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
-| Python（官方端口） | `xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
+| Node.js（主） | `@xuan0104/xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 参考 |
+| Java（官方） | `io.github.aboutuip:xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 已对齐 |
+| Python（官方端口） | `xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 已对齐 |
 
 ---
 
@@ -144,7 +146,7 @@ Python↔Go `core-wire` 仍为协议 STRICT 轨，**不能**代替 Node 产品 g
 
 ## 8. 行为契约 §8 checklist
 
-与英版相同，各项均已勾选。包版本 **0.17.0** 与 Node **0.17.0** 发行对等（无 browser）。
+与英版相同，各项均已勾选。本树 SDK **0.19.0** 对协议 **0.8.0** Frozen（无 browser）。登记处是 SDK **0.19.0**。
 
 ---
 

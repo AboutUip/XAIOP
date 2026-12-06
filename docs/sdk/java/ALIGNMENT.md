@@ -5,11 +5,13 @@
 | Field | Value |
 | --- | --- |
 | Document | Living parity matrix (Java official port) |
-| Java artifact | `io.github.aboutuip:xaiop` **0.17.0** on Maven Central (packages `io.xaiop.*`) |
-| Node package | `@xuan0104/xaiop` **0.17.0** (published) |
-| Protocol wire | **0.7.0** Frozen (`Xaiop.PROTOCOL_VERSION`) |
+| Java artifact | `io.github.aboutuip:xaiop` · this tree SDK **0.19.0** (packages `io.xaiop.*`). Central serves **0.19.0** |
+| Node package | `@xuan0104/xaiop` · this tree SDK **0.19.0**. The published package is **0.19.0** |
+| Protocol wire | **0.8.0** Frozen (this tree; `Xaiop.PROTOCOL_VERSION`). Registries serve protocol **0.8.0** Frozen |
 | Normative | **No** — product parity inventory (not protocol conformance) |
 | Authority | Node reference + [../behavioral-contract.md](../behavioral-contract.md) |
+
+This tree is SDK **0.19.0** for protocol **0.8.0** Frozen. `expectWire` bytes match the Node protocol-0.8 fixtures.
 
 **Isolation:** Protocol = wire only · Practice = transport scenarios · This page = **Java ↔ Node observable-semantics map**.  
 **Guide:** [README.md](README.md) · **Contract:** [../behavioral-contract.md](../behavioral-contract.md) · **Code:** [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/)
@@ -22,9 +24,9 @@ This document is the **definitive parity matrix** for the Java port against the 
 
 | Stack | Package / artifact | SDK | Protocol | Status |
 | --- | --- | --- | --- | --- |
-| Node.js (primary) | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | Reference |
-| Java (official port) | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
-| Python (official port) | `xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
+| Node.js (primary) | `@xuan0104/xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Reference |
+| Java (official port) | `io.github.aboutuip:xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Aligned |
+| Python (official port) | `xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Aligned |
 
 Pin the Maven artifact version; read `Xaiop.PROTOCOL_VERSION` for the wire package. Java has **no** `xaiop/browser` subpath — listen and connect share one JDK package (`io.xaiop.ws`).
 

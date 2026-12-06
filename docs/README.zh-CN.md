@@ -9,11 +9,11 @@
 > 简体中文全文 · [English summary](papers/xaiop-cursor-construction-wire.md) — 从设计、实现到评估的完整叙述，建议先读这里。*参考性研究；规范仍以封存协议文本为准。*
 
 **Frozen / 已封存** = 不可变协议包版本 — [meta/releases.zh-CN.md](meta/releases.zh-CN.md) · [meta/status-and-versioning.zh-CN.md](meta/status-and-versioning.zh-CN.md)（`META-VER`）。  
-**现行 tip：** 官方产品 SDK **Node · Java · Python · Go** `0.17.0` ↔ 协议 **0.7.0** Frozen（**本树**）。Go 对等：[sdk/go/ALIGNMENT.zh-CN.md](sdk/go/ALIGNMENT.zh-CN.md)（产品黄金 **60** · core-wire **152**）。  
-**Node npm：** [`@xuan0104/xaiop@0.17.0`](https://www.npmjs.com/package/@xuan0104/xaiop) 已发布。旧作用域 [`@bylan280/xaiop@0.15.1`](https://www.npmjs.com/package/@bylan280/xaiop) 仍在（协议 0.6.0）。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](meta/release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) · [nodejs-npm 0.15.1](meta/release-notes-2026-08-09-nodejs-npm.zh-CN.md)。
-**Java Maven：** [`io.github.aboutuip:xaiop:0.17.0`](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop/0.17.0) 已上 Maven Central。[安装](sdk/java/README.zh-CN.md#安装)。
-**Python：** [`xaiop` 0.17.0](https://pypi.org/project/xaiop/0.17.0/) 已上 PyPI。[安装](sdk/python/README.zh-CN.md)。
-**Go 模块：** 标签 [`xaiop-sdk/go/v0.17.0`](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0)。[安装](sdk/go/README.zh-CN.md#安装)。
+**现行 tip：** 本树 SDK **Node · Java · Python · Go** `0.19.0` 实现协议 **0.8.0** Frozen。登记处是 SDK **0.19.0** / 协议 **0.8.0** Frozen。[release-notes-2026-12-06-sdk-0.19.0.zh-CN.md](meta/release-notes-2026-12-06-sdk-0.19.0.zh-CN.md)。Go 对等：[sdk/go/ALIGNMENT.zh-CN.md](sdk/go/ALIGNMENT.zh-CN.md)（产品黄金 **60** · core-wire **152**）。  
+**Node npm：** [`@xuan0104/xaiop@0.19.0`](https://www.npmjs.com/package/@xuan0104/xaiop) 。旧作用域 [`@bylan280/xaiop@0.15.1`](https://www.npmjs.com/package/@bylan280/xaiop) 仍在（协议 0.6.0）。[release-notes-2026-12-06-sdk-0.19.0.zh-CN.md](meta/release-notes-2026-12-06-sdk-0.19.0.zh-CN.md)。
+**Java Maven：** [`io.github.aboutuip:xaiop:0.19.0`](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop/0.19.0) 。[安装](sdk/java/README.zh-CN.md#安装)。
+**Python：** [`xaiop` 0.19.0](https://pypi.org/project/xaiop/0.19.0/) 。[安装](sdk/python/README.zh-CN.md)。
+**Go 模块：** 标签 [`xaiop-sdk/go/v0.19.0`](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.19.0)。[安装](sdk/go/README.zh-CN.md#安装)。
 **SDK 阶段计时 / 极限性能（2026-08-09）：** [performance.zh-CN.md](performance.zh-CN.md) · [meta/release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](meta/release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md)。  
 **先前发行说明：** [meta/release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](meta/release-notes-2026-08-27-sdk-0.16.0.zh-CN.md)（SDK **0.16.0**，上架前被 0.17.0 接替）· [meta/release-notes-2026-08-08-go-0.15.1.zh-CN.md](meta/release-notes-2026-08-08-go-0.15.1.zh-CN.md)（Go **0.15.1**）· [meta/release-notes-2026-08-08-python-0.15.1.zh-CN.md](meta/release-notes-2026-08-08-python-0.15.1.zh-CN.md)（Python **0.15.1**）· [meta/release-notes-2026-08-05-0.15.1.zh-CN.md](meta/release-notes-2026-08-05-0.15.1.zh-CN.md)（Node **0.15.1**）· [meta/release-notes-2026-08-05-0.15.0.zh-CN.md](meta/release-notes-2026-08-05-0.15.0.zh-CN.md)（Node **0.15.0**）· [meta/release-notes-2026-08-05-0.14.3.zh-CN.md](meta/release-notes-2026-08-05-0.14.3.zh-CN.md)（Node **0.14.3**）· [meta/release-notes-2026-08-05-0.14.2.zh-CN.md](meta/release-notes-2026-08-05-0.14.2.zh-CN.md)（Node **0.14.2**）· [meta/release-notes-2026-08-05-0.14.1.zh-CN.md](meta/release-notes-2026-08-05-0.14.1.zh-CN.md)（Node **0.14.1**）· [meta/release-notes-2026-08-05.zh-CN.md](meta/release-notes-2026-08-05.zh-CN.md)（Node **0.14.0** 控制根）· [meta/release-notes-2026-08-04.zh-CN.md](meta/release-notes-2026-08-04.zh-CN.md)（Node **0.13.0** · Java **0.5.0** · Skill 不再作为产品提供；源码仍在 [`../skills/`](../skills/)）。
 
@@ -67,10 +67,10 @@ LLM 发射 / 评测口径已迁入目标封存：[archive/practice-llm-emit-2026
 
 | 技术栈 | 文档 | 代码 |
 | --- | --- | --- |
-| **Node.js** | **[sdk/nodejs/API.zh-CN.md](sdk/nodejs/API.zh-CN.md)**（主入口 · §6.4 行拦截 · §6.5 Annotation Span · §7.7 控制根；Node ≥ 18；浏览器相位消费用 `@xuan0104/xaiop/browser`） · [sdk/nodejs/](sdk/nodejs/) | [../xaiop-sdk/nodejs/](../xaiop-sdk/nodejs/) — npm **`@xuan0104/xaiop`** **0.17.0** ↔ 协议 **0.7.0** Frozen |
-| Java | [sdk/java/](sdk/java/) · **[ALIGNMENT](sdk/java/ALIGNMENT.zh-CN.md)** · [安装](sdk/java/README.zh-CN.md#安装) | [../xaiop-sdk/java/](../xaiop-sdk/java/) — Maven Central **`io.github.aboutuip:xaiop`** **0.17.0** — 协议 **0.7.0** Frozen |
-| Python | [sdk/python/](sdk/python/) · **[ALIGNMENT](sdk/python/ALIGNMENT.zh-CN.md)** | [../xaiop-sdk/python/](../xaiop-sdk/python/) — `xaiop` **0.17.0** — 协议 **0.7.0** Frozen |
-| Go | [sdk/go/](sdk/go/) · **[ALIGNMENT](sdk/go/ALIGNMENT.zh-CN.md)** · [安装](sdk/go/README.zh-CN.md#安装) | [../xaiop-sdk/go/](../xaiop-sdk/go/) — `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.17.0** — 协议 **0.7.0** Frozen |
+| **Node.js** | **[sdk/nodejs/API.zh-CN.md](sdk/nodejs/API.zh-CN.md)**（主入口 · §6.4 行拦截 · §6.5 Annotation Span · §7.7 控制根；Node ≥ 18；浏览器相位消费用 `@xuan0104/xaiop/browser`） · [sdk/nodejs/](sdk/nodejs/) | [../xaiop-sdk/nodejs/](../xaiop-sdk/nodejs/) — npm **`@xuan0104/xaiop`** **0.19.0** ↔ 协议 **0.8.0** Frozen |
+| Java | [sdk/java/](sdk/java/) · **[ALIGNMENT](sdk/java/ALIGNMENT.zh-CN.md)** · [安装](sdk/java/README.zh-CN.md#安装) | [../xaiop-sdk/java/](../xaiop-sdk/java/) — Maven Central **`io.github.aboutuip:xaiop`** **0.19.0** — 协议 **0.8.0** Frozen |
+| Python | [sdk/python/](sdk/python/) · **[ALIGNMENT](sdk/python/ALIGNMENT.zh-CN.md)** | [../xaiop-sdk/python/](../xaiop-sdk/python/) — `xaiop` **0.19.0** — 协议 **0.8.0** Frozen |
+| Go | [sdk/go/](sdk/go/) · **[ALIGNMENT](sdk/go/ALIGNMENT.zh-CN.md)** · [安装](sdk/go/README.zh-CN.md#安装) | [../xaiop-sdk/go/](../xaiop-sdk/go/) — `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.19.0** — 协议 **0.8.0** Frozen |
 
 ---
 

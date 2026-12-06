@@ -5,11 +5,13 @@
 | 字段 | 值 |
 | --- | --- |
 | 文档 | 现行对等矩阵（Java 官方移植） |
-| Java 产物 | `io.github.aboutuip:xaiop` **0.17.0** 已上 Maven Central（包名 `io.xaiop.*`） |
-| Node 包 | `@xuan0104/xaiop` **0.17.0**（已发布） |
-| 协议线格式 | **0.7.0** Frozen（`Xaiop.PROTOCOL_VERSION`） |
+| Java 产物 | `io.github.aboutuip:xaiop` · 本树 SDK **0.19.0**（包名 `io.xaiop.*`）。Central 上的版本是 **0.19.0** |
+| Node 包 | `@xuan0104/xaiop` · 本树 SDK **0.19.0**。登记处是 **0.19.0** |
+| 协议线格式 | **0.8.0** Frozen（本树；`Xaiop.PROTOCOL_VERSION`）。登记处协议是 **0.8.0** Frozen |
 | 规范性 | **否** — 产品对等清单（非协议符合性） |
 | 权威来源 | Node 参考实现 + [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) |
+
+本树 SDK **0.19.0** 对协议 **0.8.0** Frozen，与 Node 的 protocol-0.8 夹具 `expectWire` 字节一致。
 
 **隔离：** 协议 = 仅线格式 · 实践 = 传输场景 · 本文 = **Java ↔ Node 可观测语义对照**。  
 **指南：** [README.zh-CN.md](README.zh-CN.md) · **契约：** [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) · **代码：** [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/)
@@ -22,9 +24,9 @@
 
 | 技术栈 | 包 / 产物 | SDK | 协议 | 状态 |
 | --- | --- | --- | --- | --- |
-| Node.js（主实现） | `xaiop` | **0.17.0** | **0.7.0** Frozen | 参考 |
-| Java（官方移植） | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
-| Python（官方移植） | `xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
+| Node.js（主实现） | `xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 参考 |
+| Java（官方移植） | `io.github.aboutuip:xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 已对齐 |
+| Python（官方移植） | `xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 已对齐 |
 
 请锁定 Maven 产物版本；需要线格式版本时读取 `Xaiop.PROTOCOL_VERSION`。Java **无** `xaiop/browser` 分包 — listen 与 connect 同属 JDK 包 `io.xaiop.ws`。
 

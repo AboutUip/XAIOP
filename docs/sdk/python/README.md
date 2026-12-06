@@ -7,18 +7,18 @@
 | Package | `xaiop` |
 | Track | **Official product SDK** |
 | Protocol | **0.7.0** Frozen (`PROTOCOL_VERSION`) |
-| SDK | `0.17.0` (`SDK_VERSION`) |
+| SDK | `0.19.0` (`SDK_VERSION`) |
 | Code | [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/) |
 | **API reference** | **[API.md](API.md)** (authoritative surface) |
 | Parity | **[ALIGNMENT.md](ALIGNMENT.md)** |
 
-Official port of Node `xaiop` **0.17.0** product surface (no browser). Protocol wire is **0.7.0** Frozen.
+Official port of Node `xaiop` **0.19.0** product surface (no browser). Protocol wire is **0.8.0** Frozen.
 
 For the full Python API (parse / encode / engine / stream / WS / control / types), see **[API.md](API.md)**.
 
 ## Status
 
-**0.17.0** on [PyPI](https://pypi.org/project/xaiop/0.17.0/). Full product surface aligned with Node **0.17.0** at observable-semantics level (see [ALIGNMENT.md](ALIGNMENT.md)).
+**0.19.0** on [PyPI](https://pypi.org/project/xaiop/0.19.0/). Full product surface aligned with Node **0.19.0** at observable-semantics level (see [ALIGNMENT.md](ALIGNMENT.md)).
 
 ## Public API (selected)
 

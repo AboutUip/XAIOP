@@ -2,13 +2,17 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**协议版本**: v0.7.0 Frozen  
-**SDK 版本**: 0.18.0（TypeScript）· npm **`@xuan0104/xaiop@0.18.0`**  
+**协议版本**: v0.8.0 Frozen（本树）。登记处协议是 v0.8.0 Frozen  
+**SDK 版本**: 0.19.0（TypeScript，本树）· npm **`@xuan0104/xaiop@0.19.0`**  
 **运行时**: 默认入口 **Node.js ≥ 18（ESM）**；浏览器用子路径（见 §0）  
 **代码**: [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/)（`src/` TS → `dist/`）· [npm](https://www.npmjs.com/package/@xuan0104/xaiop)  
 **Node 产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（可选对照；非跨语言强制） · **封存索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
 
 ---
+
+## 生成器
+
+`compileOps`、`compileStatement`、`compileChanges`、`encodeAbsolute`。浏览器跟随 Node core。默认 `encode` 不发出新算子。按下标插入标量或数组是编译错误。元素地址不进入物化 JSON。
 
 ## 0. 运行时范围与入口
 
@@ -23,7 +27,7 @@
 | 默认 `"@xuan0104/xaiop"` 可在浏览器直接用 | **否**（会拉入 `ws` / `node:stream`） |
 | 浏览器是否提供服务端 `listen` | **否** — 用 Node `XaiopWs.listen`，浏览器只 `connect` / `XaiopStream` |
 | 浏览器是否支持 **`.` 相位 Diff** | **是** — 与 Node 共用 `DotCheckpointEngine`（`onChunk` / `onPhase`、Commit、可选 `cover` / `mergeChunkWindow` / `typeCheck` / **行拦截** / **Annotation Span** / **控制根**） |
-| 线语义 | 三入口共享同一 `core`（协议包 **0.7.0** Frozen） |
+| 线语义 | 三入口共享同一 `core`（本树协议包 **0.8.0** Frozen；登记处协议是 **0.8.0** Frozen） |
 
 本仓库 SDK **重心在 Node.js**；其它语言移植不必与 Node 全表面对齐。
 

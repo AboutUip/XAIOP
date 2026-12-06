@@ -2,14 +2,18 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**协议版本**: v0.7.0 Frozen  
-**SDK 版本**: 0.18.0（Java）  
+**协议版本**: v0.8.0 Frozen（本树）。登记处协议是 v0.8.0 Frozen  
+**SDK 版本**: 0.19.0（Java，本树）。Central 上的版本是 **0.19.0**  
 **运行时**: **Java 17+** · 产物 **`io.github.aboutuip:xaiop`**（Maven Central；Java 包名 `io.xaiop.*`；单 JAR，零 runtime 依赖）  
 **代码**: [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/)（`src/main/java/io/xaiop/`）  
 **对等矩阵**: [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · **产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) · **发行索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)  
 **Node 参考 API**: [../nodejs/API.zh-CN.md](../nodejs/API.zh-CN.md)
 
 ---
+
+## 生成器
+
+`Ops.compile`、`Ops.compileStatement`、`Ops.compileChanges`、`Encode.encodeAbsolute`。默认 `encode` 不发出新算子。按下标插入标量或数组是编译错误。元素地址不进入物化 JSON。
 
 ## 0. 运行时范围与包
 
@@ -30,7 +34,7 @@ Java 仅交付 **一个 JAR**。**没有** `xaiop/browser` / `xaiop/core` 子路
 | 服务端 `listen` | **是** — `XaiopWs.listen`（零依赖 RFC6455 `ServerSocket`） |
 | 客户端 `connect` | **是** — JDK `HttpClient` WebSocket（`XaiopWs.connect`） |
 | 相位 Diff（`.` / cover / 拦截 / Annotation Span / 控制根 / typeCheck） | **是** — 与 Node 可观测语义一致 |
-| 线语义 | 协议包 **0.7.0** Frozen；经 **golden CI** 对照 Node（[ALIGNMENT.zh-CN.md §7](ALIGNMENT.zh-CN.md#7-一致性如何验证)） |
+| 线语义 | 本树协议包 **0.8.0** Frozen；登记处协议是 **0.8.0** Frozen。经 **golden CI** 对照 Node（[ALIGNMENT.zh-CN.md §7](ALIGNMENT.zh-CN.md#7-一致性如何验证)） |
 
 ### Java 惯例（相对 Node）
 

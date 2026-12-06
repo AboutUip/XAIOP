@@ -10,6 +10,20 @@ func valuesEqual(a, b any) bool {
 }
 
 func valuesEqualWithPath(a, b any, path string) bool {
+	if pa, ok := a.(*[]any); ok {
+		if pa == nil {
+			a = []any(nil)
+		} else {
+			a = *pa
+		}
+	}
+	if pb, ok := b.(*[]any); ok {
+		if pb == nil {
+			b = []any(nil)
+		} else {
+			b = *pb
+		}
+	}
 	if a == nil && b == nil {
 		return true
 	}

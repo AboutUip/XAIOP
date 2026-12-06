@@ -2,16 +2,20 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**Protocol**: v0.7.0 Frozen  
-**SDK**: **0.18.0**  
+**Protocol**: v0.8.0 Frozen (this tree). Registries serve this package at protocol v0.8.0 Frozen  
+**SDK**: **0.19.0** (this tree). PyPI serves **0.19.0**  
 **Runtime**: **Python ≥ 3.10**  
 **Package**: `xaiop`  
 **Code**: [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/) (`src/xaiop/`)  
 **Parity matrix**: [ALIGNMENT.md](ALIGNMENT.md) · **Node product-choice catalog**: [../behavioral-contract.md](../behavioral-contract.md) (optional guide; not a cross-language mandate) · **Releases**: [../../meta/releases.md](../../meta/releases.md)
 
-> Stable release aligned with Node **0.18.0** at observable-semantics level (no browser). See [ALIGNMENT.md](ALIGNMENT.md).
+> This tree is **0.19.0** for protocol **0.8.0** Frozen (no browser). PyPI serves **0.19.0**. See [ALIGNMENT.md](ALIGNMENT.md).
 
 ---
+
+## Generator
+
+`compile_ops`, `compile_statement`, `compile_changes`, `encode_absolute`. Default `encode` does not emit the new operators. Inserting a scalar or an array by subscript is a compile error. Element addresses are not part of materialized JSON.
 
 ## 0. Runtime scope and entrypoints
 
@@ -28,7 +32,7 @@
 | Browser package (`xaiop/browser`) | **No** — out of scope (same as Java) |
 | Sync-first public API | **Yes** — blocking defaults; async is explicit (`push_async`, `Future` from `send` / `done`) |
 | Optional extras | `[http]` → `httpx`; `[ws]` → `websockets` |
-| Wire semantics | Same protocol package **0.7.0** Frozen as Node / Java |
+| Wire semantics | Same protocol package as Node / Java: this tree **0.8.0** Frozen; published registries remain **0.7.0** Frozen |
 
 ### Idioms (Node → Python)
 

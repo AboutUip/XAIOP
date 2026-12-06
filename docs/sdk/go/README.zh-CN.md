@@ -2,16 +2,16 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-官方产品端口：**0.17.0** · 协议 **0.7.0** Frozen。对等矩阵：[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · API：[API.zh-CN.md](API.zh-CN.md)。
+官方产品端口：**0.19.0** · 协议 **0.8.0** Frozen。对等矩阵：[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · API：[API.zh-CN.md](API.zh-CN.md)。
 
 **已实现：** 与 Node tip 对齐的产品面（parse · Compat ×8 · encode · merge · engine · stream · WS · control · typeCheck · 拦截 / Annotation Span · `symbolKeys` · 字节扫描 `NewXaiopByteParser`）。**范围外：** browser（同 Java / Python）。
 
 ## 安装
 
-模块标签 `xaiop-sdk/go/v0.17.0`。
+模块标签 `xaiop-sdk/go/v0.19.0`。
 
 ```bash
-go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0
+go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.19.0
 ```
 
 ```go
@@ -21,7 +21,7 @@ v, err := xaiop.Parse(source)
 wire, err := xaiop.Encode(v, xaiop.EncodeOptions{TrailingNewline: true})
 ```
 
-模块：[pkg.go.dev@v0.17.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0)。
+模块：[pkg.go.dev@v0.19.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.19.0)。
 
 ## 验证
 

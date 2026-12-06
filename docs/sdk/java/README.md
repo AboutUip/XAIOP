@@ -4,13 +4,13 @@
 
 | Field | Value |
 | --- | --- |
-| Artifact | `io.github.aboutuip:xaiop` **0.17.0** on Maven Central (Java packages `io.xaiop.*`) |
-| Protocol | v0.7.0 Frozen (`Xaiop.PROTOCOL_VERSION`) |
-| SDK version constant | `Xaiop.SDK_VERSION` = `0.17.0` |
+| Artifact | `io.github.aboutuip:xaiop` **0.19.0** on Maven Central (Java packages `io.xaiop.*`) |
+| Protocol | v0.8.0 Frozen (`Xaiop.PROTOCOL_VERSION`) |
+| SDK version constant | `Xaiop.SDK_VERSION` = `0.19.0` |
 | Runtime | Java 17+ (zero runtime dependencies) |
 | Code | [../../../xaiop-sdk/java/](../../../xaiop-sdk/java/) |
 
-This package tracks the Node.js reference (`xaiop` **0.17.0** ↔ protocol **0.7.0** Frozen) at the
+This package tracks the Node.js reference (`xaiop` **0.19.0** ↔ protocol **0.8.0** Frozen) at the
 **observable-semantics** level. Pin the artifact version; read `Xaiop.PROTOCOL_VERSION` for the
 wire version. Java has no `xaiop/browser` subpath — listen and connect share one JDK package.
 
@@ -24,7 +24,7 @@ wire version. Java has no `xaiop/browser` subpath — listen and connect share o
 
 ## Status
 
-**Active** — Node-aligned full product surface (protocol **0.7.0** Frozen).
+**Active** — Node-aligned full product surface (protocol **0.8.0** Frozen).
 
 | Area | State |
 | --- | --- |
@@ -112,18 +112,18 @@ The port keeps observable semantics, not JavaScript shapes. See also [ALIGNMENT.
 
 ## Install
 
-Maven Central serves `io.github.aboutuip:xaiop` **0.17.0**. Java packages remain **`io.xaiop.*`**. Older docs may still write the unpublished GAV `io.xaiop:xaiop` — consumers must use `io.github.aboutuip`.
+Maven Central serves `io.github.aboutuip:xaiop` **0.19.0**. Java packages remain **`io.xaiop.*`**. Older docs may still write the unpublished GAV `io.xaiop:xaiop` — consumers must use `io.github.aboutuip`.
 
 ```xml
 <dependency>
   <groupId>io.github.aboutuip</groupId>
   <artifactId>xaiop</artifactId>
-  <version>0.17.0</version>
+  <version>0.19.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.aboutuip:xaiop:0.17.0")
+implementation("io.github.aboutuip:xaiop:0.19.0")
 ```
 
 Search: [Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop). Maintainer publish: [MAVEN-CENTRAL.md](../../../xaiop-sdk/java/MAVEN-CENTRAL.md).
@@ -408,7 +408,7 @@ All of these are unchecked, so call sites mirror the JavaScript throw-anywhere b
 ```bash
 cd xaiop-sdk/java
 mvn test                  # full suite incl. StreamAdvancedTest
-mvn -DskipTests package   # target/xaiop-0.17.0.jar
+mvn -DskipTests package   # target/xaiop-0.19.0.jar
 mvn test                  # includes StreamTest / StreamConsistencyTest / StreamHttpTest / StreamAdvancedTest
 ```
 

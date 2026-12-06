@@ -656,7 +656,7 @@ public final class Encoder {
     }
   }
 
-  private static String formatScalarElement(Object value, String path) {
+  public static String formatScalarElement(Object value, String path) {
     if (value == null) return ":null";
     if (value instanceof Boolean b) return ":" + b;
     if (value instanceof Number n) return ":" + formatNumberToken(n, path);
@@ -669,7 +669,7 @@ public final class Encoder {
     throw new XaiopEncodeError("unsupported array element type: " + typeName(value), path);
   }
 
-  private static String formatContent(String key, Object value, String path) {
+  public static String formatContent(String key, Object value, String path) {
     if (value == null) return key + ":null";
     if (value instanceof Boolean b) return key + ":" + b;
     if (value instanceof Number n) return key + ":" + formatNumberToken(n, path);
@@ -894,7 +894,7 @@ public final class Encoder {
     return i == n;
   }
 
-  private static void assertKey(String key, String path, boolean symbolKeys) {
+  public static void assertKey(String key, String path, boolean symbolKeys) {
     if (key == null || key.isEmpty()) {
       throw new XaiopEncodeError("object keys must be non-empty strings", path);
     }

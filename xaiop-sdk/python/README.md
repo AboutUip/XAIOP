@@ -1,6 +1,6 @@
 # XAIOP Python SDK
 
-Official product SDK (`xaiop` **0.17.0**, protocol **0.7.0** Frozen).
+Official product SDK (`xaiop` **0.19.0**, protocol **0.8.0** Frozen).
 
 Guide: [../../docs/sdk/python/README.md](../../docs/sdk/python/README.md)
 Parity: [../../docs/sdk/python/ALIGNMENT.md](../../docs/sdk/python/ALIGNMENT.md)

@@ -6,7 +6,7 @@
 | --- | --- |
 | 文档 ID | `META-REL` |
 | 状态 | 信息性 |
-| 最近更新 | 2026-12-02 |
+| 最近更新 | 2026-12-06 |
 | 规范性 | **否** — 发行索引；封存规则见 `META-VER` |
 | 依赖 | `META-VER`, `META-REV` |
 
@@ -26,6 +26,7 @@
 
 | 协议 | 状态 | 线要点 | Git 标签（建议） |
 | --- | --- | --- | --- |
+| `0.8.0` | **Frozen** | 光标算子完全体：`+`、`>>` 移动与复制、`%`、范围与 `?-1`、元素地址。此后不增加光标算子 | `protocol-v0.8.0` |
 | `0.7.0` | **Frozen** | Content `\n`/`\r`/`\\`（一律生效）；Label U+001F 方言 | `protocol-v0.7.0` |
 | `0.6.0` | Frozen | `#` 自定义注解传递；既有 `&` / `@` / `!` / `=` | `protocol-v0.6.0` |
 | `0.5.0` | Frozen | `&path` 删除；既有 `@` / `!` / `=` | `protocol-v0.5.0` |
@@ -42,6 +43,7 @@
 
 | SDK | 实现的协议 | Git 标签（建议） | 说明 |
 | --- | --- | --- | --- |
+| `0.19.0` | `0.8.0` Frozen | `sdk-nodejs-v0.19.0` | 已发布。npm `@xuan0104/xaiop@0.19.0` · Maven `io.github.aboutuip:xaiop:0.19.0` · PyPI `xaiop` 0.19.0 · Go `xaiop-sdk/go/v0.19.0`。[release-notes-2026-12-06-sdk-0.19.0.zh-CN.md](release-notes-2026-12-06-sdk-0.19.0.zh-CN.md) |
 | `0.18.0` | `0.7.0` Frozen | `sdk-nodejs-v0.18.0` | 可选座席：`XaiopSession`、`#!xaiop/slice/v1`、交叉让出、点名汇合、`#` 投影不进 JSON。`seats: false` 与 0.17.1 一致。npm `@xuan0104/xaiop@0.18.0` · Maven `io.github.aboutuip:xaiop:0.18.0` · PyPI `xaiop` 0.18.0 · Go `xaiop-sdk/go/v0.18.0`。[release-notes-2026-12-06-sdk-0.18.0.zh-CN.md](release-notes-2026-12-06-sdk-0.18.0.zh-CN.md) |
 | `0.17.1` | `0.7.0` Frozen | `sdk-nodejs-v0.17.1` | 决定钩子 `onDecide`。事件日志默认在每次调用后丢掉，除非打开留存。路径订阅会跳过兄弟子树。接收缓冲 `budget` 越过时通知一次。未改线文。登记处仍是 **0.17.0**，本树尚未上架。[release-notes-2026-12-05-sdk-0.17.1.zh-CN.md](release-notes-2026-12-05-sdk-0.17.1.zh-CN.md) |
 | `0.17.0` | `0.7.0` Frozen | `sdk-nodejs-v0.17.0` | 已发布 [`@xuan0104/xaiop@0.17.0`](https://www.npmjs.com/package/@xuan0104/xaiop) — 在已封存的 0.7.0 线文上增加字节扫描 `XaiopByteParser` / `XaiopSink`。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
@@ -67,6 +69,7 @@ Maven Central：[`io.github.aboutuip:xaiop`](https://central.sonatype.com/artifa
 
 | SDK | 实现的协议 | 说明 |
 | --- | --- | --- |
+| `0.19.0` | `0.8.0` Frozen | 已发布 `io.github.aboutuip:xaiop:0.19.0`。[release-notes-2026-12-06-sdk-0.19.0.zh-CN.md](release-notes-2026-12-06-sdk-0.19.0.zh-CN.md) |
 | `0.17.0` | `0.7.0` Frozen | 已发布 `io.github.aboutuip:xaiop:0.17.0` — 字节扫描。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
 | `0.16.0` | `0.7.0` Draft | 2026-08-27 树，与 Node **0.16.0** 同一产品面。部署前被 **0.17.0** 接替。Central 从未提供 **0.15.1**。[release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) |
 | `0.15.1` | `0.6.0` | 流式消费端接通 cover/history/typeCheck/control/拦截/Annotation Span + `chunks()`；**2026-08-09** 极限热路径 — [release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md)；**2026-08-08** 内部 Diff/history — [release-notes-2026-08-08-java-0.15.1-internal.zh-CN.md](release-notes-2026-08-08-java-0.15.1-internal.zh-CN.md)。现行对等：[../sdk/java/ALIGNMENT.zh-CN.md](../sdk/java/ALIGNMENT.zh-CN.md) |
@@ -81,6 +84,7 @@ Go：`go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0` — [pkg.go.dev](ht
 
 | SDK | 协议 | 说明 |
 | --- | --- | --- |
+| Python **0.19.0** · Go **0.19.0** | `0.8.0` Frozen | 已发布。PyPI `xaiop` 0.19.0 · Go `xaiop-sdk/go/v0.19.0`。[release-notes-2026-12-06-sdk-0.19.0.zh-CN.md](release-notes-2026-12-06-sdk-0.19.0.zh-CN.md) |
 | Python **0.17.0** | `0.7.0` Frozen | 已发布 [`xaiop` 0.17.0](https://pypi.org/project/xaiop/0.17.0/) — 字节扫描。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
 | Go **0.17.0** | `0.7.0` Frozen | 已发布标签 `xaiop-sdk/go/v0.17.0` — 字节扫描。[release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) |
 | Python **0.16.0** | `0.7.0` Draft | 2026-08-27 树。上架前被 **0.17.0** 接替。PyPI 从未提供 **0.15.1**。[release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](release-notes-2026-08-27-sdk-0.16.0.zh-CN.md) |
@@ -99,6 +103,7 @@ Go：`go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0` — [pkg.go.dev](ht
 
 | 日期 | 说明 |
 | --- | --- |
+| 2026-12-06 | [release-notes-2026-12-06-sdk-0.19.0.zh-CN.md](release-notes-2026-12-06-sdk-0.19.0.zh-CN.md) — SDK **0.19.0** 已上架；协议 **0.8.0** Frozen；npm `@xuan0104/xaiop@0.19.0` · Maven `io.github.aboutuip:xaiop:0.19.0` · PyPI `xaiop` 0.19.0 · Go `xaiop-sdk/go/v0.19.0` |
 | 2026-12-06 | [release-notes-2026-12-06-sdk-0.18.0.zh-CN.md](release-notes-2026-12-06-sdk-0.18.0.zh-CN.md) — SDK **0.18.0** 可选座席；协议 **0.7.0** Frozen；npm `@xuan0104/xaiop@0.18.0` · Maven Central `io.github.aboutuip:xaiop:0.18.0` · PyPI `xaiop` 0.18.0 · Go `xaiop-sdk/go/v0.18.0` |
 | 2026-12-05 | [release-notes-2026-12-05-sdk-0.17.1.zh-CN.md](release-notes-2026-12-05-sdk-0.17.1.zh-CN.md) — SDK **0.17.1** 决定钩子、内存开关、缓冲水位；协议 **0.7.0** Frozen；尚未上架 |
 | 2026-12-02 | [release-notes-2026-12-02-sdk-0.17.0.zh-CN.md](release-notes-2026-12-02-sdk-0.17.0.zh-CN.md) — SDK **0.17.0**（字节扫描）；协议 **0.7.0** Frozen；npm `@xuan0104/xaiop` · Maven Central `io.github.aboutuip:xaiop` · PyPI `xaiop` · Go `xaiop-sdk/go/v0.17.0` |

@@ -108,7 +108,6 @@ func TestArraySelectErrors(t *testing.T) {
 		">\n>n-\n.\n@n\n?*\n",
 		">\n>n-\n:a\n.\n@n\n?01\n",
 		">\n>n-\n:a\n.\n@n\n?00\n",
-		">\n>n-\n:a\n.\n@n\n?-1\n",
 		">\n>n-\n:a\n.\n@n\n?*2\n",
 		">\n>n-\n:a\n.\n@n\n?:x\n",
 		">\n>n-\n:a\n.\n@n\n?0\nk:v\n",
@@ -129,6 +128,14 @@ func TestArraySelectErrors(t *testing.T) {
 			t.Fatalf("expected error for %q", src)
 		}
 	}
+}
+
+func TestArraySelectLast(t *testing.T) {
+	got, err := Parse(">\n>n-\n:a\n.\n@n\n?-1\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertTree(t, map[string]any{"n": []any{"a"}}, got)
 }
 
 func TestArraySelectAtSlotIsKey(t *testing.T) {

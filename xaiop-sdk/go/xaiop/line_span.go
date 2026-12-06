@@ -31,6 +31,22 @@ func ClassifyLine(line string) string {
 		if line == "." {
 			return "dot"
 		}
+	case '+':
+		if indexByte(line, ':') < 0 {
+			return "insert"
+		}
+	case '~':
+		if indexByte(line, ':') < 0 {
+			return "move"
+		}
+	case '^':
+		if indexByte(line, ':') < 0 {
+			return "copy"
+		}
+	case '%':
+		if indexByte(line, ':') < 0 {
+			return "rename"
+		}
 	case '>', '<', '-', '=', '@', '!', '&', '?':
 		return "operator"
 	}

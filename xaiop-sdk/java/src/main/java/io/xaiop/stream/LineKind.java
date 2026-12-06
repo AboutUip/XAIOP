@@ -21,6 +21,10 @@ public final class LineKind {
   public static final String ARRAY_NAMED = "array_named";
   public static final String OBJECT_NAMED = "object_named";
   public static final String CONTENT = "content";
+  public static final String INSERT = "insert";
+  public static final String MOVE = "move";
+  public static final String COPY = "copy";
+  public static final String RENAME = "rename";
   public static final String UNKNOWN = "unknown";
 
   private LineKind() {}

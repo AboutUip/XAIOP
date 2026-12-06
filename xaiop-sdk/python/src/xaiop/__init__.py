@@ -1,4 +1,4 @@
-"""XAIOP Python SDK — official product SDK (wire v0.7.0 Frozen)."""
+"""XAIOP Python SDK — official product SDK (wire v0.8.0)."""
 
 from __future__ import annotations
 
@@ -48,6 +48,20 @@ from .control import (
     parse_control_header,
     stamp_wire_with_log_seq,
 )
+from .compile import (
+    OP_KIND,
+    JsonSlot,
+    XaiopChange,
+    XaiopElement,
+    XaiopOp,
+    XaiopSegment,
+    XaiopSelect,
+    XaiopStatement,
+    compile_changes,
+    compile_ops,
+    compile_statement,
+    encode_absolute,
+)
 from .encode import DOT_POLICY, encode_sync
 from .engine import PROTOCOL_VERSION, SDK_VERSION, XaiopEngine
 from .errors import XaiopEncodeError, XaiopSyntaxError
@@ -96,7 +110,7 @@ from .types import (
 )
 from .ws import XaiopWs, XaiopWsConnection, XaiopWsHub, listen as ws_listen
 
-__version__ = "0.18.0"
+__version__ = SDK_VERSION
 
 __all__ = [
     "COMPAT_FIX_DEFAULTS",
@@ -109,6 +123,7 @@ __all__ = [
     "LABEL_ESCAPE_INTRODUCER",
     "LINE_KIND",
     "MERGE_CONFLICT",
+    "OP_KIND",
     "PROTOCOL_VERSION",
     "SDK_VERSION",
     "TYPE",
@@ -144,6 +159,13 @@ __all__ = [
     "XaiopByteParser",
     "XaiopControlError",
     "XaiopSink",
+    "JsonSlot",
+    "XaiopChange",
+    "XaiopElement",
+    "XaiopOp",
+    "XaiopSegment",
+    "XaiopSelect",
+    "XaiopStatement",
     "XaiopEncodeError",
     "TYPE_SCHEMA_FRAME_PREFIX",
     "XaiopEngine",
@@ -161,6 +183,9 @@ __all__ = [
     "canonicalize_type",
     "chunks_of",
     "classify_line",
+    "compile_changes",
+    "compile_ops",
+    "compile_statement",
     "decide_guess",
     "decide_structure",
     "classify_value",
@@ -169,6 +194,7 @@ __all__ = [
     "create_session_id",
     "decode_wire_label",
     "dispatch_control_frame",
+    "encode_absolute",
     "encode_ack_frame",
     "encode_as_sibling_lines",
     "encode_control_frame",

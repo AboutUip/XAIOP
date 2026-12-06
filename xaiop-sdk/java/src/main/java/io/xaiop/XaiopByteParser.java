@@ -551,7 +551,12 @@ public final class XaiopByteParser {
         state = "gap";
         return;
       }
-      state = operatorHead(cp) ? "struct" : "key";
+      if (deferredOpHead(cp)) {
+        // Same key/colon scan as 0.7 so `+2:x` and `'k:v` stay content events.
+        state = "key";
+        return;
+      }
+      state = lineStartByte(cp) ? "struct" : "key";
       return;
     }
     if (eol) {
@@ -596,6 +601,15 @@ public final class XaiopByteParser {
         || cp == '-'
         || cp == '@'
         || cp == '?';
+  }
+
+  /** `+ ~ ^ % '` join the line-start set. A colon on that line is still content. */
+  private static boolean deferredOpHead(int cp) {
+    return cp == '+' || cp == '~' || cp == '^' || cp == '%' || cp == '\'';
+  }
+
+  private static boolean lineStartByte(int cp) {
+    return operatorHead(cp) || deferredOpHead(cp);
   }
 
   private void openContent() {
@@ -1437,7 +1451,11 @@ public final class XaiopByteParser {
   }
 
   private static boolean isContentLine(String line) {
-    return line != null && !line.isEmpty() && !operatorHead(line.charAt(0)) && line.indexOf(':') >= 0;
+    if (line == null || line.isEmpty()) return false;
+    int head = line.charAt(0);
+    if (deferredOpHead(head)) return line.indexOf(':') >= 0;
+    if (operatorHead(head)) return false;
+    return line.indexOf(':') >= 0;
   }
 
   private static String sanitizeName(String name) {

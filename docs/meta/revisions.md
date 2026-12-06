@@ -22,6 +22,12 @@ English text is authoritative; Chinese mirrors track the same entries.
 
 ## 2. Package history
 
+### 0.8.0 — 2026-12-06 (Frozen)
+
+**Kind:** Additive wire change. Frozen 0.7.0 files are unchanged.
+
+**Summary:** The cursor operators are closed: insert an empty object by index, move, copy, rename, range select, last element, element addresses, and index or address segments inside paths. Element addresses are not JSON. This tree's SDK **0.19.0** is the first implementation. This seal adds no further cursor operator.
+
 ### 0.7.0 — 2026-11-20 (Frozen)
 
 **Kind:** Additive / breaking normative (Content string escapes) plus additive dialect (Label escape / symbol-key mode).

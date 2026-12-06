@@ -5,11 +5,13 @@
 | Field | Value |
 | --- | --- |
 | Document | Living parity matrix (Python official port) |
-| Python package | `xaiop` **0.17.0** |
-| Node package | `@xuan0104/xaiop` **0.17.0** (published) |
-| Protocol wire | **0.7.0** Frozen (`PROTOCOL_VERSION`) |
+| Python package | `xaiop` · this tree SDK **0.19.0**. PyPI serves **0.19.0** |
+| Node package | `@xuan0104/xaiop` · this tree SDK **0.19.0**. The published package is **0.19.0** |
+| Protocol wire | **0.8.0** Frozen (this tree; `PROTOCOL_VERSION`). Registries serve protocol **0.8.0** Frozen |
 | Normative | **No** — product parity inventory (not protocol conformance alone) |
 | Authority | Node reference + [../behavioral-contract.md](../behavioral-contract.md) |
+
+This tree is SDK **0.19.0** for protocol **0.8.0** Frozen. `expectWire` bytes match the Node protocol-0.8 fixtures.
 
 **Isolation:** Protocol = wire only · Practice = transport scenarios · This page = **Python ↔ Node observable-semantics map**.  
 **Guide:** [README.md](README.md) · **Code:** [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/)  
@@ -23,9 +25,9 @@ This document is the **definitive parity matrix** for the Python official port a
 
 | Stack | Package | SDK | Protocol | Status |
 | --- | --- | --- | --- | --- |
-| Node.js (primary) | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | Reference |
-| Java (official) | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
-| Python (official port) | `xaiop` | **0.17.0** | **0.7.0** Frozen | Aligned |
+| Node.js (primary) | `@xuan0104/xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Reference |
+| Java (official) | `io.github.aboutuip:xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Aligned |
+| Python (official port) | `xaiop` | **0.19.0** (this tree) | **0.8.0** Frozen | Aligned |
 
 ---
 
@@ -214,6 +216,8 @@ python xaiop-sdk/conformance/fuzz/fuzz-python.py --max=100 --seed=1
 ---
 
 ## 8. Behavioral-contract §8 checklist
+
+This tree is SDK **0.19.0** for protocol **0.8.0** Frozen (no browser). The published SDK is **0.19.0**.
 
 - [x] Strict default; compat opt-in; encode always strict  
 - [x] Eight compat fixes  

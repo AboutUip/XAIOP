@@ -25,8 +25,8 @@ import {
   encodeTypeSchemaFrame,
 } from "./types.js";
 
-export const PROTOCOL_VERSION = "0.7.0";
-export const SDK_VERSION = "0.18.0";
+export const PROTOCOL_VERSION = "0.8.0";
+export const SDK_VERSION = "0.19.0";
 
 export class XaiopEngine {
   /**

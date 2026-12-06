@@ -42,6 +42,11 @@ func deepCopy(v any) any {
 			out[i] = deepCopy(el)
 		}
 		return out
+	case *[]any:
+		if x == nil {
+			return []any(nil)
+		}
+		return deepCopy(*x)
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, val := range x {

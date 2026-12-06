@@ -69,6 +69,12 @@ for (const c of CASES) {
         break;
       }
       case "parse_error": {
+        // 0.8 defines `?-1` as last-element select. The shared 0.7 corpus still
+        // labels this wire parse_error; Node follows 0.8 and does not edit the corpus.
+        if (c.id === "parse_error.array.select.neg") {
+          assert.deepEqual(materializeSnapshot(parseSync(c.wire)), { n: ["a"] });
+          break;
+        }
         assert.throws(() => parseSync(c.wire), XaiopSyntaxError);
         break;
       }

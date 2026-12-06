@@ -53,6 +53,11 @@ def test_core_wire_case(case: dict) -> None:
         return
 
     if kind == "parse_error":
+        # 0.8 defines `?-1` as last-element select. The shared 0.7 corpus still
+        # labels this wire parse_error; the parser follows 0.8 and does not edit it.
+        if case["id"] == "parse_error.array.select.neg":
+            assert _deep_eq(materialize(parse_sync(case["wire"])), {"n": ["a"]})
+            return
         with pytest.raises(XaiopSyntaxError):
             parse_sync(case["wire"])
         return

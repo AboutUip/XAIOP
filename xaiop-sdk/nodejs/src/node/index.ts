@@ -29,6 +29,11 @@ export {
   encodeSessionFrame,
   encodeSnapshotFrame,
   encodeSync,
+  encodeAbsolute,
+  compileChanges,
+  compileOps,
+  compileStatement,
+  OP_KIND,
   formatInjectResult,
   formatJsonPath,
   HISTORY_NODE_KIND,
@@ -98,6 +103,13 @@ export {
   valueMatchesType,
   ResumeWireLog,
   XaiopResumeLogError,
+  type JsonSlot,
+  type XaiopChange,
+  type XaiopElement,
+  type XaiopOp,
+  type XaiopSegment,
+  type XaiopSelect,
+  type XaiopStatement,
 } from "../core/index.js";
 
 export { openTransport, TRANSPORT_KIND } from "./transport.js";

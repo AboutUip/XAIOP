@@ -40,9 +40,12 @@ var bareNameArrayRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*-$`)
 var operatorHeads = map[rune]bool{
 	'>': true, '<': true, '=': true, '!': true, '&': true,
 	'#': true, '.': true, '-': true, '?': true,
+	'+': true, '~': true, '^': true, '%': true, '\'': true,
 }
 
 // ASCII operator-line heads (content keys never start with these in STRICT).
+// `+ ~ ^ % '` are line-start operators only when the line has no colon; they stay
+// out of this set so assertName still accepts keys such as `'item` and `+count`.
 func isOperatorHeadByte(c byte) bool {
 	switch c {
 	case '>', '<', '=', '!', '&', '#', '.', '-', '@', '?':
@@ -50,6 +53,24 @@ func isOperatorHeadByte(c byte) bool {
 	default:
 		return false
 	}
+}
+
+// isDeferredOpHead is the 0.8 line-start set that remains content when the line contains ':'.
+func isDeferredOpHead(cp rune) bool {
+	switch cp {
+	case '+', '~', '^', '%', '\'':
+		return true
+	default:
+		return false
+	}
+}
+
+// isLineStartByte reports operator heads plus the deferred 0.8 heads.
+func isLineStartByte(cp rune) bool {
+	if cp > 0x7f {
+		return false
+	}
+	return isOperatorHeadByte(byte(cp)) || isDeferredOpHead(cp)
 }
 
 type frame struct {
@@ -74,6 +95,10 @@ type parser struct {
 	phase           phase
 	compat          map[string]bool
 	symbolKeys      bool
+	// Element addresses, keyed by array backing pointer. Not part of materialized JSON.
+	elemAddrs map[uintptr]*addrList
+	// Canonical *[]any for one absolute walk, so move/copy sees one header per array.
+	canon map[uintptr]*[]any
 }
 
 func objFrame(obj map[string]any, via string) frame {
@@ -344,8 +369,28 @@ func (p *parser) handleLine(line string) error {
 		return p.syntax("Bare Label or unknown line form: " + repr(line))
 	}
 
+	// `+ ~ ^ % '` are operators only when the line has no colon; a colon keeps 0.7 content.
+	head := line[0]
+	if head == '+' || head == '~' || head == '^' || head == '%' || head == '\'' {
+		if strings.IndexByte(line, ':') >= 0 {
+			return p.handleContentLine(line)
+		}
+		switch head {
+		case '+':
+			return p.insertEmpty(line)
+		case '~':
+			return p.moveOrCopy(line, false)
+		case '^':
+			return p.moveOrCopy(line, true)
+		case '%':
+			return p.renameLine(line)
+		default:
+			return p.appendAddressedScalar(line)
+		}
+	}
+
 	// Content fast-path: typical nested Encode wires are mostly key:value lines.
-	if !isOperatorHeadByte(line[0]) {
+	if !isOperatorHeadByte(head) {
 		return p.handleContentLine(line)
 	}
 
@@ -428,6 +473,9 @@ func (p *parser) handleLine(line string) error {
 		return p.runOnCursors(func() error { return p.createEnterNamedArray(name) })
 	case line[0] == '>' && len(line) > 1:
 		name := line[1:]
+		if strings.IndexByte(name, '>') < 0 && strings.HasPrefix(name, "'") && p.cursorsOnArray() {
+			return p.appendAddressedObject(name[1:])
+		}
 		if strings.IndexByte(name, '>') >= 0 {
 			if strings.Contains(line, ">>") {
 				return p.syntax("same-symbol stacking >> is forbidden")
@@ -635,7 +683,9 @@ func (p *parser) createEnterAnonymousObject() error {
 				cur.arr = arrPtr
 			}
 		}
-		*arrPtr = append(*arrPtr, obj)
+		if err := p.appendElem(arrPtr, obj, nil); err != nil {
+			return err
+		}
 		f := objFrame(obj, "")
 		f.viaIndex = len(*arrPtr) - 1
 		p.stack = append(p.stack, f)
@@ -683,7 +733,9 @@ func (p *parser) createEnterAnonymousArray() error {
 	}
 	items := make([]any, 0, 4)
 	ptr := &items
-	*parentPtr = append(*parentPtr, items)
+	if err := p.appendElem(parentPtr, items, nil); err != nil {
+		return err
+	}
 	f := arrFrame(ptr, "")
 	f.viaIndex = len(*parentPtr) - 1
 	p.stack = append(p.stack, f)
@@ -791,11 +843,9 @@ func (p *parser) writeContent(key string, value any) error {
 			}
 		}
 		if key == "" {
-			*arrPtr = append(*arrPtr, value)
-		} else {
-			*arrPtr = append(*arrPtr, map[string]any{key: value})
+			return p.appendElem(arrPtr, value, nil)
 		}
-		return nil
+		return p.appendElem(arrPtr, map[string]any{key: value}, nil)
 	}
 	if key == "" {
 		return p.syntax(":value scalar Content is only valid at array level")
@@ -815,6 +865,14 @@ func (p *parser) locatePath(path string) error {
 	}
 	if path == "" {
 		return p.syntax("empty = path")
+	}
+	if pathHasTypedSegment(path, p.symbolKeys) {
+		p.syncOpenArrays()
+		segs, err := splitTypedSegments(path, p.lineNo, "=", p.symbolKeys)
+		if err != nil {
+			return err
+		}
+		return p.locateTyped(path, segs)
 	}
 	tree := p.root
 	if p.docKind == docFragment {
@@ -870,6 +928,16 @@ func (p *parser) locatePath(path string) error {
 func (p *parser) exactEnter(path string) error {
 	if err := p.requireNotBroadcast("@"); err != nil {
 		return err
+	}
+	// Appends update the cursor's slice header first. Flush it before @ reads the tree.
+	p.syncOpenArrays()
+	if pathHasTypedSegment(path, p.symbolKeys) {
+		p.syncOpenArrays()
+		segs, err := splitTypedSegments(path, p.lineNo, "@", p.symbolKeys)
+		if err != nil {
+			return err
+		}
+		return p.exactTyped(segs)
 	}
 	segments, err := splitPathSegments(path, p.lineNo, "@", p.symbolKeys)
 	if err != nil {
@@ -945,6 +1013,14 @@ func (p *parser) broadcastEnter(path string) error {
 	if p.docKind == docNone {
 		return p.syntax("!path before any tree exists")
 	}
+	if pathHasTypedSegment(path, p.symbolKeys) {
+		p.syncOpenArrays()
+		segs, err := splitTypedSegments(path, p.lineNo, "!", p.symbolKeys)
+		if err != nil {
+			return err
+		}
+		return p.broadcastTyped(path, segs)
+	}
 	segments, err := splitPathSegments(path, p.lineNo, "!", p.symbolKeys)
 	if err != nil {
 		return err
@@ -1006,10 +1082,8 @@ func (p *parser) selectArrayElement(raw string) error {
 		rest = rest[1:]
 	}
 	var indices []int
-	if rest == "" {
-		if !all {
-			return p.syntax("empty ? selector")
-		}
+	forceBroadcast := false
+	if all && rest == "" {
 		if len(arr) == 0 {
 			return p.syntax("? matched no array elements")
 		}
@@ -1017,7 +1091,18 @@ func (p *parser) selectArrayElement(raw string) error {
 		for i := range arr {
 			indices[i] = i
 		}
-	} else if !all && isIndexSelector(rest) {
+	} else if all || strings.IndexByte(rest, ':') >= 0 {
+		var err error
+		indices, err = p.predicateIndices(arr, rest, raw, all)
+		if err != nil {
+			return err
+		}
+	} else if rest == "-1" {
+		if len(arr) == 0 {
+			return p.syntax("? matched no array elements")
+		}
+		indices = []int{len(arr) - 1}
+	} else if isIndexSelector(rest) {
 		i, err := strconv.Atoi(rest)
 		if err != nil {
 			return p.syntax("invalid ? selector: " + repr(raw))
@@ -1026,40 +1111,29 @@ func (p *parser) selectArrayElement(raw string) error {
 			return p.syntax("? index out of range: " + rest)
 		}
 		indices = []int{i}
-	} else {
-		colon := strings.IndexByte(rest, ':')
-		if colon < 0 {
+	} else if rg, ok := parseIndexRange(rest); ok {
+		if len(arr) == 0 || rg.a > rg.b || rg.b >= len(arr) {
+			return p.syntax("? index out of range: " + rest)
+		}
+		indices = make([]int, 0, rg.b-rg.a+1)
+		for i := rg.a; i <= rg.b; i++ {
+			indices = append(indices, i)
+		}
+		forceBroadcast = true
+	} else if rest[0] == '\'' {
+		addr := rest[1:]
+		if !isValidAddress(addr) {
 			return p.syntax("invalid ? selector: " + repr(raw))
 		}
-		key := p.logicalName(rest[:colon])
-		if key == "" {
-			return p.syntax("empty ? predicate key")
-		}
-		if err := assertName(key, p.lineNo, p.symbolKeys); err != nil {
-			return err
-		}
-		want, err := parseValue(rest[colon+1:], p.lineNo)
-		if err != nil {
-			return err
-		}
-		for i, el := range arr {
-			m, ok := el.(map[string]any)
-			if !ok {
-				continue
-			}
-			got, exists := m[key]
-			if exists && valuesMatch(got, want) {
-				indices = append(indices, i)
-				if !all {
-					break
-				}
-			}
-		}
-		if len(indices) == 0 {
+		idx := p.addrIndex(arr, addr)
+		if idx < 0 {
 			return p.syntax("? matched no array elements: " + raw)
 		}
+		indices = []int{idx}
+	} else {
+		return p.syntax("invalid ? selector: " + repr(raw))
 	}
-	broadcast := all || len(indices) > 1
+	broadcast := all || forceBroadcast || len(indices) > 1
 	if broadcast {
 		p.broadcastStacks = make([][]frame, len(indices))
 		for n, i := range indices {
@@ -1157,11 +1231,9 @@ func (p *parser) deleteCurrentArrayElement() error {
 			}
 		}
 	}
-	a := *parentPtr
 	for _, i := range uniq {
-		a = append(a[:i], a[i+1:]...)
+		p.removeElem(parentPtr, i)
 	}
-	*parentPtr = a
 	landed := append([]frame(nil), stacks[0][:len(stacks[0])-1]...)
 	p.broadcastStacks = nil
 	p.stack = landed
@@ -1169,6 +1241,14 @@ func (p *parser) deleteCurrentArrayElement() error {
 }
 
 func (p *parser) deleteAtPath(path string) error {
+	if pathHasTypedSegment(path, p.symbolKeys) {
+		p.syncOpenArrays()
+		segs, err := splitTypedSegments(path, p.lineNo, "&", p.symbolKeys)
+		if err != nil {
+			return err
+		}
+		return p.deleteTyped(segs)
+	}
 	segments, err := splitPathSegments(path, p.lineNo, "&", p.symbolKeys)
 	if err != nil {
 		return err

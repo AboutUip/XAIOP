@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { cloneJson } from "./clone.js";
 import { CompatPolicy, resolveCompatOptions } from "./compat.js";
 import { decodeWireLabel } from "./label-escape.js";
 
@@ -13,7 +14,7 @@ import { decodeWireLabel } from "./label-escape.js";
  */
 
 /**
- * Deterministic XAIOP parser (protocol v0.7.0 Frozen).
+ * Deterministic XAIOP parser (protocol v0.8.0).
  * Silent repair exists only under an explicit compatibility policy.
  * Optional {@link ParseOptions.symbolKeys}: decode U+001F label escapes (pair with encode).
  */
@@ -220,6 +221,12 @@ class Parser {
     this.compat = options.compat ?? null;
     /** @type {boolean} */
     this.symbolKeys = options.symbolKeys === true;
+    /**
+     * Element addresses, parallel to each array. Absent list means every slot is unaddressed.
+     * Not part of {@link result}.
+     * @type {WeakMap<object, (string|null)[]>}
+     */
+    this._elemAddrs = new WeakMap();
   }
 
   /**
@@ -538,6 +545,37 @@ class Parser {
 
     // Content fast-path: typical nested Encode wires are mostly key:value lines.
     const head = line.charCodeAt(0);
+    // `+ ~ ^ % '` are operators only when the line has no colon; a colon keeps 0.7 content.
+    if (
+      head === 43 ||
+      head === 126 ||
+      head === 94 ||
+      head === 37 ||
+      head === 39
+    ) {
+      if (line.indexOf(":") !== -1) {
+        this._handleContentLine(line);
+        return;
+      }
+      if (head === 43) {
+        this._insertEmpty(line);
+        return;
+      }
+      if (head === 126) {
+        this._moveOrCopy(line, false);
+        return;
+      }
+      if (head === 94) {
+        this._moveOrCopy(line, true);
+        return;
+      }
+      if (head === 37) {
+        this._rename(line);
+        return;
+      }
+      this._appendAddressedScalar(line);
+      return;
+    }
     if (!isOperatorHeadCode(head)) {
       this._handleContentLine(line);
       return;
@@ -646,6 +684,16 @@ class Parser {
         });
       }
       const name = line.slice(1);
+      // Array cursor + `>'addr` (no further `>`, not a `>name-`) appends an addressed object.
+      // Any other cursor keeps the 0.7 key `'…`.
+      if (
+        name.startsWith("'") &&
+        !name.includes(">") &&
+        this._cursorsOnArray()
+      ) {
+        this._appendAddressedObject(name.slice(1));
+        return;
+      }
       // In-line >a>b composition: allow split
       if (name.includes(">")) {
         const parts = name.split(">").map((p) => this._logicalName(p));
@@ -827,6 +875,7 @@ class Parser {
       const obj = {};
       const arr = /** @type {unknown[]} */ (cur.value);
       arr.push(obj);
+      this._notePush(arr);
       this.stack.push({
         kind: "object",
         value: obj,
@@ -865,6 +914,7 @@ class Parser {
     if (cur.kind === "array") {
       const parent = /** @type {unknown[]} */ (cur.value);
       parent.push(arr);
+      this._notePush(parent);
       this.stack.push({
         kind: "array",
         value: arr,
@@ -967,10 +1017,14 @@ class Parser {
     }
     if (cur.kind === "array") {
       if (key === "") {
-        /** @type {unknown[]} */ (cur.value).push(value);
+        const target = /** @type {unknown[]} */ (cur.value);
+        target.push(value);
+        this._notePush(target);
         return;
       }
-      /** @type {unknown[]} */ (cur.value).push({ [key]: value });
+      const target = /** @type {unknown[]} */ (cur.value);
+      target.push({ [key]: value });
+      this._notePush(target);
       return;
     }
     const obj = /** @type {Record<string, unknown>} */ (cur.value);
@@ -992,6 +1046,11 @@ class Parser {
     }
     if (!path) {
       throw new XaiopSyntaxError("empty = path", { line: this.lineNo });
+    }
+    if (pathHasTypedSegment(path, this.symbolKeys)) {
+      const segments = splitTypedSegments(path, this.lineNo, "=", this.symbolKeys);
+      this._locateTyped(path, segments);
+      return;
     }
     const tree =
       this.docKind === "fragment" ? this.fragmentEntries : this.root;
@@ -1056,6 +1115,11 @@ class Parser {
    */
   exactEnter(path) {
     this.requireNotBroadcast("@");
+    if (pathHasTypedSegment(path, this.symbolKeys)) {
+      const segments = splitTypedSegments(path, this.lineNo, "@", this.symbolKeys);
+      this._exactTyped(segments);
+      return;
+    }
     const segments = splitPathSegments(path, this.lineNo, "@", this.symbolKeys);
     if (this.docKind === "none") {
       this.ensureDocumentObjectRoot();
@@ -1136,6 +1200,11 @@ class Parser {
         line: this.lineNo,
       });
     }
+    if (pathHasTypedSegment(path, this.symbolKeys)) {
+      const segments = splitTypedSegments(path, this.lineNo, "!", this.symbolKeys);
+      this._broadcastTyped(path, segments);
+      return;
+    }
     const segments = splitPathSegments(path, this.lineNo, "!", this.symbolKeys);
     const matches = [];
     const tree =
@@ -1186,17 +1255,29 @@ class Parser {
     }
     /** @type {number[]} */
     let indices;
-    if (rest.length === 0) {
-      if (!all) {
-        throw new XaiopSyntaxError("empty ? selector", { line: this.lineNo });
+    /** Range is broadcast even when both ends are the same index. */
+    let forceBroadcast = false;
+    if (all) {
+      if (rest.length === 0) {
+        if (arr.length === 0) {
+          throw new XaiopSyntaxError("? matched no array elements", {
+            line: this.lineNo,
+          });
+        }
+        indices = arr.map((_, i) => i);
+      } else {
+        indices = this._predicateIndices(arr, rest, raw, true);
       }
+    } else if (rest.indexOf(":") !== -1) {
+      indices = this._predicateIndices(arr, rest, raw, false);
+    } else if (rest === "-1") {
       if (arr.length === 0) {
         throw new XaiopSyntaxError("? matched no array elements", {
           line: this.lineNo,
         });
       }
-      indices = arr.map((_, i) => i);
-    } else if (!all && isIndexSelector(rest)) {
+      indices = [arr.length - 1];
+    } else if (isIndexSelector(rest)) {
       const i = Number(rest);
       if (i >= arr.length) {
         throw new XaiopSyntaxError(`? index out of range: ${rest}`, {
@@ -1205,42 +1286,39 @@ class Parser {
       }
       indices = [i];
     } else {
-      const colon = rest.indexOf(":");
-      if (colon === -1) {
+      const range = parseIndexRange(rest);
+      if (range) {
+        if (arr.length === 0 || range.a > range.b || range.b >= arr.length) {
+          throw new XaiopSyntaxError(`? index out of range: ${rest}`, {
+            line: this.lineNo,
+          });
+        }
+        indices = [];
+        for (let i = range.a; i <= range.b; i++) indices.push(i);
+        forceBroadcast = true;
+      } else if (rest.startsWith("'")) {
+        const addr = rest.slice(1);
+        if (!isValidAddress(addr)) {
+          throw new XaiopSyntaxError(
+            `invalid ? selector: ${JSON.stringify(raw)}`,
+            { line: this.lineNo },
+          );
+        }
+        const idx = this._addrIndex(arr, addr);
+        if (idx < 0) {
+          throw new XaiopSyntaxError(`? matched no array elements: ${raw}`, {
+            line: this.lineNo,
+          });
+        }
+        indices = [idx];
+      } else {
         throw new XaiopSyntaxError(
           `invalid ? selector: ${JSON.stringify(raw)}`,
           { line: this.lineNo },
         );
       }
-      const key = this._logicalName(rest.slice(0, colon));
-      if (!key) {
-        throw new XaiopSyntaxError("empty ? predicate key", {
-          line: this.lineNo,
-        });
-      }
-      assertName(key, this.lineNo, this.symbolKeys);
-      const want = parseValue(rest.slice(colon + 1), this.lineNo);
-      indices = [];
-      for (let i = 0; i < arr.length; i++) {
-        const el = arr[i];
-        if (
-          el &&
-          typeof el === "object" &&
-          !Array.isArray(el) &&
-          Object.prototype.hasOwnProperty.call(el, key) &&
-          valuesMatch(el[key], want)
-        ) {
-          indices.push(i);
-          if (!all) break;
-        }
-      }
-      if (indices.length === 0) {
-        throw new XaiopSyntaxError(`? matched no array elements: ${raw}`, {
-          line: this.lineNo,
-        });
-      }
     }
-    const broadcast = all || indices.length > 1;
+    const broadcast = all || forceBroadcast || indices.length > 1;
     if (broadcast) {
       this.broadcastStacks = indices.map((i) => {
         const st = this.stack.slice();
@@ -1292,6 +1370,7 @@ class Parser {
     const uniq = [...new Set(indices)].sort((a, b) => b - a);
     for (const i of uniq) {
       parentArr.splice(i, 1);
+      this._noteRemove(parentArr, i);
     }
     const landed = stacks[0].slice(0, -1);
     this.broadcastStacks = null;
@@ -1304,6 +1383,11 @@ class Parser {
    * @param {string} path
    */
   deleteAtPath(path) {
+    if (pathHasTypedSegment(path, this.symbolKeys)) {
+      const segments = splitTypedSegments(path, this.lineNo, "&", this.symbolKeys);
+      this._deleteTyped(segments);
+      return;
+    }
     const segments = splitPathSegments(path, this.lineNo, "&", this.symbolKeys);
 
     if (this.broadcastStacks) {
@@ -1466,6 +1550,1008 @@ class Parser {
             { line: this.lineNo },
           );
         }
+      }
+    }
+  }
+
+  /**
+   * @param {unknown[]} arr
+   * @param {string} rest
+   * @param {string} raw
+   * @param {boolean} all
+   * @returns {number[]}
+   */
+  _predicateIndices(arr, rest, raw, all) {
+    const colon = rest.indexOf(":");
+    if (colon === -1) {
+      throw new XaiopSyntaxError(`invalid ? selector: ${JSON.stringify(raw)}`, {
+        line: this.lineNo,
+      });
+    }
+    const key = this._logicalName(rest.slice(0, colon));
+    if (!key) {
+      throw new XaiopSyntaxError("empty ? predicate key", { line: this.lineNo });
+    }
+    assertName(key, this.lineNo, this.symbolKeys);
+    const want = parseValue(rest.slice(colon + 1), this.lineNo);
+    /** @type {number[]} */
+    const indices = [];
+    for (let i = 0; i < arr.length; i++) {
+      const el = arr[i];
+      if (
+        el &&
+        typeof el === "object" &&
+        !Array.isArray(el) &&
+        Object.prototype.hasOwnProperty.call(el, key) &&
+        valuesMatch(el[key], want)
+      ) {
+        indices.push(i);
+        if (!all) break;
+      }
+    }
+    if (indices.length === 0) {
+      throw new XaiopSyntaxError(`? matched no array elements: ${raw}`, {
+        line: this.lineNo,
+      });
+    }
+    return indices;
+  }
+
+  /** @returns {boolean} */
+  _cursorsOnArray() {
+    const stacks = this.broadcastStacks ? this.broadcastStacks : [this.stack];
+    if (!stacks.length) return false;
+    for (let i = 0; i < stacks.length; i++) {
+      const st = stacks[i];
+      if (!st.length || st[st.length - 1].kind !== "array") return false;
+    }
+    return true;
+  }
+
+  /**
+   * @param {unknown[]} arr
+   * @param {number} index
+   */
+  _addrAt(arr, index) {
+    const list = this._elemAddrs.get(arr);
+    if (!list || index < 0 || index >= list.length) return null;
+    return list[index];
+  }
+
+  /**
+   * @param {unknown[]} arr
+   * @param {string} addr
+   */
+  _addrIndex(arr, addr) {
+    const list = this._elemAddrs.get(arr);
+    if (!list) return -1;
+    const n = Math.min(list.length, arr.length);
+    for (let i = 0; i < n; i++) if (list[i] === addr) return i;
+    return -1;
+  }
+
+  /**
+   * @param {unknown[]} arr
+   * @param {string|null} [addr]
+   */
+  _notePush(arr, addr = null) {
+    const list = this._elemAddrs.get(arr);
+    if (list) {
+      list.push(addr == null ? null : addr);
+      return;
+    }
+    if (addr != null) {
+      const created = new Array(arr.length).fill(null);
+      created[arr.length - 1] = addr;
+      this._elemAddrs.set(arr, created);
+    }
+  }
+
+  /**
+   * Value is already spliced in at `index`.
+   * @param {unknown[]} arr
+   * @param {number} index
+   * @param {string|null} addr
+   */
+  _noteInsert(arr, index, addr) {
+    let list = this._elemAddrs.get(arr);
+    if (!list) {
+      if (addr != null) {
+        list = new Array(arr.length).fill(null);
+        list[index] = addr;
+        this._elemAddrs.set(arr, list);
+      }
+    } else {
+      list.splice(index, 0, addr == null ? null : addr);
+    }
+    this._shiftVia(arr, index, 1);
+  }
+
+  /**
+   * Value is already spliced out at `index`.
+   * @param {unknown[]} arr
+   * @param {number} index
+   */
+  _noteRemove(arr, index) {
+    const list = this._elemAddrs.get(arr);
+    if (list && index >= 0 && index < list.length) list.splice(index, 1);
+    this._shiftVia(arr, index, -1);
+  }
+
+  /**
+   * @param {unknown[]} arr
+   * @param {number} index
+   * @param {number} delta
+   */
+  _shiftVia(arr, index, delta) {
+    /** @type {any[][]} */
+    const stacks = [];
+    const seenStack = new Set();
+    const add = (st) => {
+      if (st && !seenStack.has(st)) {
+        seenStack.add(st);
+        stacks.push(st);
+      }
+    };
+    add(this.stack);
+    if (this.broadcastStacks) {
+      for (let i = 0; i < this.broadcastStacks.length; i++) add(this.broadcastStacks[i]);
+    }
+    const seenFrame = new Set();
+    for (let s = 0; s < stacks.length; s++) {
+      const st = stacks[s];
+      for (let i = 1; i < st.length; i++) {
+        const parent = st[i - 1];
+        const fr = st[i];
+        if (seenFrame.has(fr)) continue;
+        if (parent.kind !== "array" || parent.value !== arr) continue;
+        if (typeof fr.viaIndex !== "number") continue;
+        seenFrame.add(fr);
+        if (delta > 0) {
+          if (fr.viaIndex >= index) fr.viaIndex += delta;
+        } else if (fr.viaIndex > index) {
+          fr.viaIndex += delta;
+        }
+      }
+    }
+  }
+
+  /** @param {string} addr */
+  _appendAddressedObject(addr) {
+    if (!isValidAddress(addr)) {
+      throw new XaiopSyntaxError(`invalid element address: ${JSON.stringify(addr)}`, {
+        line: this.lineNo,
+      });
+    }
+    const stacks = this.broadcastStacks ? this.broadcastStacks : [this.stack];
+    /** @type {Map<unknown[], number>} */
+    const counts = new Map();
+    for (let i = 0; i < stacks.length; i++) {
+      const st = stacks[i];
+      const cur = st[st.length - 1];
+      if (!cur || cur.kind !== "array") {
+        throw new XaiopSyntaxError(">'addr requires an array Cursor", {
+          line: this.lineNo,
+        });
+      }
+      const arr = /** @type {unknown[]} */ (cur.value);
+      if (this._addrIndex(arr, addr) >= 0) {
+        throw new XaiopSyntaxError(`duplicate element address: ${JSON.stringify(addr)}`, {
+          line: this.lineNo,
+        });
+      }
+      counts.set(arr, (counts.get(arr) || 0) + 1);
+    }
+    for (const n of counts.values()) {
+      if (n > 1) {
+        throw new XaiopSyntaxError(`duplicate element address: ${JSON.stringify(addr)}`, {
+          line: this.lineNo,
+        });
+      }
+    }
+    const apply = () => {
+      const arr = /** @type {unknown[]} */ (this.current().value);
+      const obj = {};
+      arr.push(obj);
+      this._notePush(arr, addr);
+      this.stack.push({
+        kind: "object",
+        value: obj,
+        viaKey: null,
+        viaIndex: arr.length - 1,
+      });
+    };
+    if (this.broadcastStacks === null) apply();
+    else this.runOnCursors(apply);
+  }
+
+  /** @param {string} line */
+  _appendAddressedScalar(line) {
+    const body = line.slice(1);
+    const sp = body.indexOf(" ");
+    if (sp <= 0) {
+      throw new XaiopSyntaxError(
+        "addressed scalar requires one space after the address",
+        { line: this.lineNo },
+      );
+    }
+    const addr = body.slice(0, sp);
+    if (!isValidAddress(addr)) {
+      throw new XaiopSyntaxError(`invalid element address: ${JSON.stringify(addr)}`, {
+        line: this.lineNo,
+      });
+    }
+    const value = parseValue(body.slice(sp + 1), this.lineNo);
+    const stacks = this.broadcastStacks ? this.broadcastStacks : [this.stack];
+    /** @type {Map<unknown[], number>} */
+    const counts = new Map();
+    for (let i = 0; i < stacks.length; i++) {
+      const st = stacks[i];
+      const cur = st.length ? st[st.length - 1] : null;
+      if (!cur || cur.kind !== "array") {
+        throw new XaiopSyntaxError("'addr value requires an array Cursor", {
+          line: this.lineNo,
+        });
+      }
+      const arr = /** @type {unknown[]} */ (cur.value);
+      if (this._addrIndex(arr, addr) >= 0) {
+        throw new XaiopSyntaxError(`duplicate element address: ${JSON.stringify(addr)}`, {
+          line: this.lineNo,
+        });
+      }
+      counts.set(arr, (counts.get(arr) || 0) + 1);
+    }
+    for (const n of counts.values()) {
+      if (n > 1) {
+        throw new XaiopSyntaxError(`duplicate element address: ${JSON.stringify(addr)}`, {
+          line: this.lineNo,
+        });
+      }
+    }
+    const apply = () => {
+      const arr = /** @type {unknown[]} */ (this.current().value);
+      arr.push(value);
+      this._notePush(arr, addr);
+    };
+    if (this.broadcastStacks === null) apply();
+    else this.runOnCursors(apply);
+  }
+
+  /** @param {string} line */
+  _insertEmpty(line) {
+    this.requireNotBroadcast("+");
+    const body = line.slice(1);
+    const q = body.indexOf("'");
+    const nStr = q === -1 ? body : body.slice(0, q);
+    const addr = q === -1 ? null : body.slice(q + 1);
+    if (!isIndexSelector(nStr)) {
+      throw new XaiopSyntaxError(`invalid insert index: ${JSON.stringify(line)}`, {
+        line: this.lineNo,
+      });
+    }
+    if (addr !== null && !isValidAddress(addr)) {
+      throw new XaiopSyntaxError(`invalid element address: ${JSON.stringify(addr)}`, {
+        line: this.lineNo,
+      });
+    }
+    if (this.stack.length === 0 || this.current().kind !== "array") {
+      throw new XaiopSyntaxError("+ requires an array Cursor", { line: this.lineNo });
+    }
+    const arr = /** @type {unknown[]} */ (this.current().value);
+    const n = Number(nStr);
+    if (n > arr.length) {
+      throw new XaiopSyntaxError(`insert index out of range: ${nStr}`, {
+        line: this.lineNo,
+      });
+    }
+    if (addr !== null && this._addrIndex(arr, addr) >= 0) {
+      throw new XaiopSyntaxError(`duplicate element address: ${JSON.stringify(addr)}`, {
+        line: this.lineNo,
+      });
+    }
+    const obj = {};
+    arr.splice(n, 0, obj);
+    this._noteInsert(arr, n, addr);
+    this.stack.push({ kind: "object", value: obj, viaKey: null, viaIndex: n });
+  }
+
+  /** @param {string} line */
+  _rename(line) {
+    this.requireNotBroadcast("%");
+    const body = line.slice(1);
+    const gt = body.indexOf(">");
+    if (gt <= 0 || gt !== body.lastIndexOf(">") || gt === body.length - 1) {
+      throw new XaiopSyntaxError(`invalid rename: ${JSON.stringify(line)}`, {
+        line: this.lineNo,
+      });
+    }
+    const oldName = this._logicalName(body.slice(0, gt));
+    const newName = this._logicalName(body.slice(gt + 1));
+    assertName(oldName, this.lineNo, this.symbolKeys);
+    assertName(newName, this.lineNo, this.symbolKeys);
+    if (oldName === newName) {
+      throw new XaiopSyntaxError("rename target is the same label", {
+        line: this.lineNo,
+      });
+    }
+    if (this.stack.length === 0) {
+      throw new XaiopSyntaxError("% requires an object or fragment Cursor", {
+        line: this.lineNo,
+      });
+    }
+    const cur = this.current();
+    if (cur.kind !== "object" && cur.kind !== "fragment") {
+      throw new XaiopSyntaxError("% requires an object or fragment Cursor", {
+        line: this.lineNo,
+      });
+    }
+    const obj = /** @type {Record<string, unknown>} */ (cur.value);
+    if (!Object.prototype.hasOwnProperty.call(obj, oldName)) {
+      throw new XaiopSyntaxError(`rename source missing: ${JSON.stringify(oldName)}`, {
+        line: this.lineNo,
+      });
+    }
+    if (Object.prototype.hasOwnProperty.call(obj, newName)) {
+      throw new XaiopSyntaxError(`rename target exists: ${JSON.stringify(newName)}`, {
+        line: this.lineNo,
+      });
+    }
+    const entries = Object.entries(obj);
+    for (const k of Object.keys(obj)) delete obj[k];
+    for (let i = 0; i < entries.length; i++) {
+      const k = entries[i][0];
+      obj[k === oldName ? newName : k] = entries[i][1];
+    }
+    const stacks = this.broadcastStacks ? this.broadcastStacks : [this.stack];
+    for (let s = 0; s < stacks.length; s++) {
+      const st = stacks[s];
+      for (let i = 1; i < st.length; i++) {
+        if (st[i - 1].value === obj && st[i].viaKey === oldName) st[i].viaKey = newName;
+      }
+    }
+  }
+
+  /**
+   * @param {string} line
+   * @param {boolean} copy
+   */
+  _moveOrCopy(line, copy) {
+    this.requireNotBroadcast(copy ? "^" : "~");
+    const body = line.slice(1);
+    const parts = body.split(">>");
+    if (parts.length !== 2 || !parts[0] || !parts[1]) {
+      throw new XaiopSyntaxError("move/copy requires exactly one >>", {
+        line: this.lineNo,
+      });
+    }
+    const op = copy ? "^" : "~";
+    const srcSegs = splitTypedSegments(parts[0], this.lineNo, op, this.symbolKeys);
+    const dstSegs = splitTypedSegments(parts[1], this.lineNo, op, this.symbolKeys);
+    const src = this._resolveSource(srcSegs);
+    const plan = this._planDest(dstSegs, src, copy);
+    const carried = src.via.mode === "index" ? src.via.addr : null;
+    if (!copy && carried) {
+      if (plan.mode !== "index") {
+        throw new XaiopSyntaxError("element address requires an array slot", {
+          line: this.lineNo,
+        });
+      }
+      const exist = this._addrIndex(plan.finalParent, carried);
+      if (
+        exist >= 0 &&
+        !(plan.finalParent === src.parent && exist === src.via.index)
+      ) {
+        throw new XaiopSyntaxError(
+          `duplicate element address: ${JSON.stringify(carried)}`,
+          { line: this.lineNo },
+        );
+      }
+    }
+    plan.addr = copy ? null : carried;
+    this._commitMove(src, plan, copy);
+  }
+
+  /** @returns {{ node: unknown, kind: string }} */
+  _absRoot() {
+    if (this.docKind !== "object" && this.docKind !== "array") {
+      throw new XaiopSyntaxError(
+        "absolute path requires an object or array document",
+        { line: this.lineNo },
+      );
+    }
+    return {
+      node: this.root,
+      kind: Array.isArray(this.root) ? "array" : "object",
+    };
+  }
+
+  /**
+   * @param {TypedSeg[]} segments
+   */
+  _resolveSource(segments) {
+    const root = this._absRoot();
+    let node = root.node;
+    let kind = root.kind;
+    /** @type {{ mode: string, key?: string, index?: number, addr: string|null }|null} */
+    let via = null;
+    /** @type {unknown} */
+    let parent = null;
+    for (let i = 0; i < segments.length; i++) {
+      const last = i === segments.length - 1;
+      const resolved = resolveAgainst(segments[i], kind);
+      if (resolved.kind === "addr" && last) {
+        throw new XaiopSyntaxError("move/copy final segment cannot be an address", {
+          line: this.lineNo,
+        });
+      }
+      if (resolved.kind === "index" || resolved.kind === "addr") {
+        if (kind !== "array") {
+          throw new XaiopSyntaxError("index requires an array", { line: this.lineNo });
+        }
+        const arr = /** @type {unknown[]} */ (node);
+        const idx =
+          resolved.kind === "index"
+            ? resolved.index
+            : this._addrIndex(arr, resolved.addr);
+        if (idx < 0 || idx >= arr.length) {
+          throw new XaiopSyntaxError("move/copy source missing", { line: this.lineNo });
+        }
+        parent = arr;
+        via = { mode: "index", index: idx, addr: this._addrAt(arr, idx) };
+        node = arr[idx];
+        kind = jsonKind(node);
+        continue;
+      }
+      if (kind === "array") {
+        throw new XaiopSyntaxError("cannot descend a key through an array", {
+          line: this.lineNo,
+        });
+      }
+      if (kind !== "object") {
+        throw new XaiopSyntaxError("cannot descend through a scalar", {
+          line: this.lineNo,
+        });
+      }
+      const obj = /** @type {Record<string, unknown>} */ (node);
+      if (!Object.prototype.hasOwnProperty.call(obj, resolved.key)) {
+        throw new XaiopSyntaxError("move/copy source missing", { line: this.lineNo });
+      }
+      parent = obj;
+      via = { mode: "key", key: resolved.key, addr: null };
+      node = obj[resolved.key];
+      kind = jsonKind(node);
+    }
+    return { parent, via, value: node, kind };
+  }
+
+  /**
+   * @param {TypedSeg[]} segments
+   * @param {{ parent: any, via: any, value: unknown, kind: string }} src
+   * @param {boolean} copy
+   */
+  _planDest(segments, src, copy) {
+    const root = this._absRoot();
+    let node = root.node;
+    let kind = root.kind;
+    /** @type {any[]} */
+    const trail = [frameForValue(node, null, null)];
+    /** @type {{ parent: any, key: string, value: Record<string, unknown> }[]} */
+    const creates = [];
+    const block = !copy && src.kind !== "scalar" ? src.value : null;
+    const touch = (n) => {
+      if (block !== null && n !== null && typeof n === "object" && containsNode(block, n)) {
+        throw new XaiopSyntaxError("move into own subtree", { line: this.lineNo });
+      }
+    };
+    for (let i = 0; i < segments.length; i++) {
+      const last = i === segments.length - 1;
+      touch(node);
+      const resolved = resolveAgainst(segments[i], kind);
+      if (!last && (resolved.kind === "index" || resolved.kind === "addr")) {
+        if (kind !== "array") {
+          throw new XaiopSyntaxError("index requires an array", { line: this.lineNo });
+        }
+        const arr = /** @type {unknown[]} */ (node);
+        const idx =
+          resolved.kind === "index"
+            ? resolved.index
+            : this._addrIndex(arr, resolved.addr);
+        if (idx < 0 || idx >= arr.length) {
+          throw new XaiopSyntaxError("move/copy path missing", { line: this.lineNo });
+        }
+        const el = arr[idx];
+        const ek = jsonKind(el);
+        if (ek === "scalar") {
+          throw new XaiopSyntaxError("cannot descend through a scalar", {
+            line: this.lineNo,
+          });
+        }
+        touch(el);
+        trail.push(frameForValue(el, null, idx));
+        node = el;
+        kind = ek;
+        continue;
+      }
+      if (!last && resolved.kind === "key") {
+        if (kind === "array") {
+          throw new XaiopSyntaxError("cannot descend a key through an array", {
+            line: this.lineNo,
+          });
+        }
+        if (kind !== "object") {
+          throw new XaiopSyntaxError("cannot descend through a scalar", {
+            line: this.lineNo,
+          });
+        }
+        const obj = /** @type {Record<string, unknown>} */ (node);
+        if (!Object.prototype.hasOwnProperty.call(obj, resolved.key)) {
+          const phantom = {};
+          creates.push({ parent: obj, key: resolved.key, value: phantom });
+          trail.push(frameForValue(phantom, resolved.key, null));
+          node = phantom;
+          kind = "object";
+          continue;
+        }
+        const child = obj[resolved.key];
+        const ck = jsonKind(child);
+        if (ck === "scalar") {
+          throw new XaiopSyntaxError("cannot descend through a scalar", {
+            line: this.lineNo,
+          });
+        }
+        if (ck === "array") {
+          const next = resolveAgainst(segments[i + 1], "array");
+          if (next.kind === "key") {
+            throw new XaiopSyntaxError("cannot descend a key through an array", {
+              line: this.lineNo,
+            });
+          }
+          trail.push({ kind: "array", value: child, viaKey: resolved.key });
+          node = child;
+          kind = "array";
+          continue;
+        }
+        touch(child);
+        trail.push({ kind: "object", value: child, viaKey: resolved.key });
+        node = child;
+        kind = "object";
+        continue;
+      }
+      if (resolved.kind === "addr") {
+        throw new XaiopSyntaxError("move/copy final segment cannot be an address", {
+          line: this.lineNo,
+        });
+      }
+      if (resolved.kind === "index") {
+        if (kind !== "array") {
+          throw new XaiopSyntaxError("index requires an array", { line: this.lineNo });
+        }
+        const arr = /** @type {unknown[]} */ (node);
+        if (resolved.index > arr.length) {
+          throw new XaiopSyntaxError("move/copy index out of range", {
+            line: this.lineNo,
+          });
+        }
+        /** @type {any} */
+        const plan = {
+          creates,
+          trail,
+          finalParent: arr,
+          mode: "index",
+          index: resolved.index,
+          sameArray: false,
+          addr: null,
+        };
+        if (src.via.mode === "index" && src.parent === arr) {
+          const si = src.via.index;
+          const j = resolved.index;
+          if (j === si || j === si + 1) {
+            throw new XaiopSyntaxError("move/copy does not change position", {
+              line: this.lineNo,
+            });
+          }
+          plan.sameArray = true;
+        }
+        return plan;
+      }
+      if (kind === "array") {
+        throw new XaiopSyntaxError("cannot descend a key through an array", {
+          line: this.lineNo,
+        });
+      }
+      if (kind !== "object") {
+        throw new XaiopSyntaxError("cannot descend through a scalar", {
+          line: this.lineNo,
+        });
+      }
+      const obj = /** @type {Record<string, unknown>} */ (node);
+      if (Object.prototype.hasOwnProperty.call(obj, resolved.key)) {
+        throw new XaiopSyntaxError("move/copy target exists", { line: this.lineNo });
+      }
+      return {
+        creates,
+        trail,
+        finalParent: obj,
+        mode: "key",
+        key: resolved.key,
+        index: 0,
+        sameArray: false,
+        addr: null,
+      };
+    }
+    throw new XaiopSyntaxError("move/copy path missing", { line: this.lineNo });
+  }
+
+  /**
+   * @param {{ parent: any, via: any, value: unknown, kind: string }} src
+   * @param {any} plan
+   * @param {boolean} copy
+   */
+  _commitMove(src, plan, copy) {
+    const value = copy ? cloneJson(src.value) : src.value;
+    const addr = plan.addr;
+    if (!copy) {
+      if (src.via.mode === "key") delete src.parent[src.via.key];
+      else {
+        src.parent.splice(src.via.index, 1);
+        this._noteRemove(src.parent, src.via.index);
+      }
+    }
+    for (let i = 0; i < plan.creates.length; i++) {
+      const c = plan.creates[i];
+      c.parent[c.key] = c.value;
+    }
+    let landed = plan.index;
+    if (!copy && plan.sameArray) {
+      landed = plan.index > src.via.index ? plan.index - 1 : plan.index;
+      for (let i = 1; i < plan.trail.length; i++) {
+        const parent = plan.trail[i - 1];
+        const fr = plan.trail[i];
+        if (
+          parent.value === src.parent &&
+          typeof fr.viaIndex === "number" &&
+          fr.viaIndex > src.via.index
+        ) {
+          fr.viaIndex -= 1;
+        }
+      }
+    }
+    if (plan.mode === "key") {
+      plan.finalParent[plan.key] = value;
+      const vk = jsonKind(value);
+      this.stack =
+        vk === "scalar"
+          ? plan.trail.slice()
+          : plan.trail.concat([frameForValue(value, plan.key, null)]);
+    } else {
+      plan.finalParent.splice(landed, 0, value);
+      this._noteInsert(plan.finalParent, landed, addr);
+      this.stack = plan.trail.concat([frameForValue(value, null, landed)]);
+    }
+    this.broadcastStacks = null;
+    this.phase = "active";
+  }
+
+  /** @param {TypedSeg[]} segments */
+  _exactTyped(segments) {
+    const plan = this._planExact(segments);
+    for (let i = 0; i < plan.edits.length; i++) {
+      const e = plan.edits[i];
+      if (e.op === "root") {
+        this.root = e.value;
+        this.docKind = "object";
+        this.fragmentEntries = null;
+      } else if (e.op === "set") {
+        e.obj[e.key] = e.value;
+      }
+    }
+    this.broadcastStacks = null;
+    this.stack = plan.trail;
+    this.phase = "active";
+  }
+
+  /** @param {TypedSeg[]} segments */
+  _planExact(segments) {
+    /** @type {{ op: string, value?: any, obj?: any, key?: string }[]} */
+    const edits = [];
+    let node;
+    let kind;
+    if (this.docKind === "none") {
+      const first = resolveAgainst(segments[0], "object");
+      if (first.kind === "index" || first.kind === "addr") {
+        throw new XaiopSyntaxError("@ index requires an array", { line: this.lineNo });
+      }
+      node = {};
+      kind = "object";
+      edits.push({ op: "root", value: node });
+    } else if (this.docKind === "fragment") {
+      node = this.fragmentEntries;
+      kind = "fragment";
+    } else if (Array.isArray(this.root)) {
+      node = this.root;
+      kind = "array";
+    } else {
+      node = this.root;
+      kind = "object";
+    }
+    /** @type {any[]} */
+    const trail = [
+      {
+        kind: kind === "fragment" ? "fragment" : kind,
+        value: node,
+      },
+    ];
+    for (let i = 0; i < segments.length; i++) {
+      const last = i === segments.length - 1;
+      const resolved = resolveAgainst(segments[i], kind);
+      if (resolved.kind === "index" || resolved.kind === "addr") {
+        if (kind !== "array") {
+          throw new XaiopSyntaxError("@ index requires an array", { line: this.lineNo });
+        }
+        const arr = /** @type {unknown[]} */ (node);
+        const idx =
+          resolved.kind === "index"
+            ? resolved.index
+            : this._addrIndex(arr, resolved.addr);
+        if (idx < 0 || idx >= arr.length) {
+          throw new XaiopSyntaxError(
+            resolved.kind === "addr" ? "address not found" : "@ index out of range",
+            { line: this.lineNo },
+          );
+        }
+        const el = arr[idx];
+        trail.push(frameForValue(el, null, idx));
+        node = el;
+        kind = jsonKind(el);
+        continue;
+      }
+      if (kind === "array" || kind === "scalar") {
+        throw new XaiopSyntaxError(
+          "@path cannot descend by name while Cursor is inside an array",
+          { line: this.lineNo },
+        );
+      }
+      const obj = /** @type {Record<string, unknown>} */ (node);
+      const key = resolved.key;
+      assertName(key, this.lineNo, this.symbolKeys);
+      if (!Object.prototype.hasOwnProperty.call(obj, key)) {
+        if (!last && nextWantsArraySlot(segments[i + 1])) {
+          throw new XaiopSyntaxError("@ index requires an array", { line: this.lineNo });
+        }
+        const created = {};
+        edits.push({ op: "set", obj, key, value: created });
+        trail.push({ kind: "object", value: created, viaKey: key });
+        node = created;
+        kind = "object";
+        continue;
+      }
+      const existing = obj[key];
+      if (Array.isArray(existing)) {
+        if (!last && nextWantsArraySlot(segments[i + 1])) {
+          trail.push({ kind: "array", value: existing, viaKey: key });
+          node = existing;
+          kind = "array";
+          continue;
+        }
+        if (!last) {
+          const created = {};
+          edits.push({ op: "set", obj, key, value: created });
+          trail.push({ kind: "object", value: created, viaKey: key });
+          node = created;
+          kind = "object";
+          continue;
+        }
+        trail.push({ kind: "array", value: existing, viaKey: key });
+        node = existing;
+        kind = "array";
+        continue;
+      }
+      if (existing !== null && typeof existing === "object") {
+        trail.push({ kind: "object", value: existing, viaKey: key });
+        node = existing;
+        kind = "object";
+        continue;
+      }
+      if (!last && nextWantsArraySlot(segments[i + 1])) {
+        throw new XaiopSyntaxError("@ index requires an array", { line: this.lineNo });
+      }
+      const created = {};
+      edits.push({ op: "set", obj, key, value: created });
+      trail.push({ kind: "object", value: created, viaKey: key });
+      node = created;
+      kind = "object";
+    }
+    return { edits, trail };
+  }
+
+  /**
+   * @param {string} path
+   * @param {TypedSeg[]} segments
+   */
+  _locateTyped(path, segments) {
+    const tree = this.docKind === "fragment" ? this.fragmentEntries : this.root;
+    const rootKind =
+      this.docKind === "fragment"
+        ? "fragment"
+        : Array.isArray(tree)
+          ? "array"
+          : "object";
+    const found = fuzzyTyped(this, tree, rootKind, segments, []);
+    if (!found) {
+      throw new XaiopSyntaxError(`=path not found: ${path}`, { line: this.lineNo });
+    }
+    this.stack = found;
+    this.phase = "active";
+  }
+
+  /**
+   * @param {string} path
+   * @param {TypedSeg[]} segments
+   */
+  _broadcastTyped(path, segments) {
+    const tree = this.docKind === "fragment" ? this.fragmentEntries : this.root;
+    const rootKind =
+      this.docKind === "fragment"
+        ? "fragment"
+        : Array.isArray(tree)
+          ? "array"
+          : "object";
+    /** @type {any[][]} */
+    const matches = [];
+    collectTypedMatches(this, tree, rootKind, segments, matches, []);
+    if (matches.length === 0) {
+      throw new XaiopSyntaxError(`!path no match: ${path}`, { line: this.lineNo });
+    }
+    this.broadcastStacks = matches.map((s) => s.slice());
+    this.stack = this.broadcastStacks[0].slice();
+    this.phase = "active";
+  }
+
+  /** @param {TypedSeg[]} segments */
+  _deleteTyped(segments) {
+    if (this.broadcastStacks) {
+      const stacks = this.broadcastStacks;
+      const saved = this.stack;
+      /** @type {any[]} */
+      const plans = [];
+      for (let i = 0; i < stacks.length; i++) {
+        const st = stacks[i];
+        const cur = st.length ? st[st.length - 1] : null;
+        if (!cur || (cur.kind !== "object" && cur.kind !== "fragment" && cur.kind !== "array")) {
+          plans.push({ op: "noop" });
+          continue;
+        }
+        plans.push(this._planDelete(cur.value, cur.kind, segments));
+      }
+      this.stack = saved;
+      for (let i = 0; i < plans.length; i++) this._assertDeletePlan(plans[i]);
+      this._applyDeletePlans(plans);
+      this.stack = stacks[0].slice();
+      return;
+    }
+    if (this.docKind === "none") return;
+    if (this.docKind === "fragment") {
+      throw new XaiopSyntaxError(
+        "&path requires an object document root (fragment root is not allowed)",
+        { line: this.lineNo },
+      );
+    }
+    const kind = Array.isArray(this.root) ? "array" : "object";
+    const plan = this._planDelete(this.root, kind, segments);
+    this._assertDeletePlan(plan);
+    this._applyDeletePlans([plan]);
+  }
+
+  /**
+   * @param {unknown} node
+   * @param {string} kind
+   * @param {TypedSeg[]} segments
+   */
+  _planDelete(node, kind, segments) {
+    for (let i = 0; i < segments.length - 1; i++) {
+      const step = this._deleteStep(node, kind, segments[i]);
+      if (!step) return { op: "noop" };
+      node = step.node;
+      kind = step.kind;
+    }
+    const resolved = resolveAgainst(segments[segments.length - 1], kind);
+    if (resolved.kind === "key") {
+      if (
+        (kind !== "object" && kind !== "fragment") ||
+        !Object.prototype.hasOwnProperty.call(node, resolved.key)
+      ) {
+        return { op: "noop" };
+      }
+      const obj = /** @type {Record<string, unknown>} */ (node);
+      return { op: "delKey", obj, key: resolved.key, target: obj[resolved.key] };
+    }
+    if (kind !== "array") return { op: "noop" };
+    const arr = /** @type {unknown[]} */ (node);
+    const idx =
+      resolved.kind === "index" ? resolved.index : this._addrIndex(arr, resolved.addr);
+    if (idx < 0 || idx >= arr.length) return { op: "noop" };
+    return { op: "delIndex", arr, index: idx, target: arr[idx] };
+  }
+
+  /**
+   * @param {unknown} node
+   * @param {string} kind
+   * @param {TypedSeg} seg
+   */
+  _deleteStep(node, kind, seg) {
+    const resolved = resolveAgainst(seg, kind);
+    if (resolved.kind === "index" || resolved.kind === "addr") {
+      if (kind !== "array") return null;
+      const arr = /** @type {unknown[]} */ (node);
+      const idx =
+        resolved.kind === "index" ? resolved.index : this._addrIndex(arr, resolved.addr);
+      if (idx < 0 || idx >= arr.length) return null;
+      const el = arr[idx];
+      const ek = jsonKind(el);
+      if (ek === "scalar") return null;
+      return { node: el, kind: ek };
+    }
+    if (kind !== "object" && kind !== "fragment") return null;
+    const obj = /** @type {Record<string, unknown>} */ (node);
+    if (!Object.prototype.hasOwnProperty.call(obj, resolved.key)) return null;
+    const child = obj[resolved.key];
+    const ck = jsonKind(child);
+    if (ck === "scalar") return null;
+    return { node: child, kind: ck };
+  }
+
+  /** @param {any} plan */
+  _assertDeletePlan(plan) {
+    if (!plan || plan.op === "noop") return;
+    if (plan.target !== null && typeof plan.target === "object") {
+      this.assertDeleteNotOnCursorChain(plan.target);
+      return;
+    }
+    if (plan.op !== "delIndex") return;
+    const stacks = this.broadcastStacks ? this.broadcastStacks : [this.stack];
+    for (let s = 0; s < stacks.length; s++) {
+      const st = stacks[s];
+      for (let i = 1; i < st.length; i++) {
+        if (
+          st[i - 1].kind === "array" &&
+          st[i - 1].value === plan.arr &&
+          st[i].viaIndex === plan.index
+        ) {
+          throw new XaiopSyntaxError("&path deletes a node on the Cursor chain", {
+            line: this.lineNo,
+          });
+        }
+      }
+    }
+  }
+
+  /** @param {any[]} plans */
+  _applyDeletePlans(plans) {
+    /** @type {any[]} */
+    const dels = [];
+    for (let i = 0; i < plans.length; i++) {
+      const p = plans[i];
+      if (!p || p.op === "noop") continue;
+      let dup = false;
+      for (let j = 0; j < dels.length; j++) {
+        const q = dels[j];
+        if (p.op === "delKey" && q.op === "delKey" && q.obj === p.obj && q.key === p.key) dup = true;
+        if (p.op === "delIndex" && q.op === "delIndex" && q.arr === p.arr && q.index === p.index) {
+          dup = true;
+        }
+      }
+      if (!dup) dels.push(p);
+    }
+    dels.sort((a, b) => {
+      if (a.op === "delIndex" && b.op === "delIndex" && a.arr === b.arr) return b.index - a.index;
+      return 0;
+    });
+    for (let i = 0; i < dels.length; i++) {
+      const p = dels[i];
+      if (p.op === "delKey") delete p.obj[p.key];
+      else {
+        p.arr.splice(p.index, 1);
+        this._noteRemove(p.arr, p.index);
       }
     }
   }
@@ -1646,6 +2732,399 @@ function restOnlyEols(source, from) {
 /** Compare syntax errors ignoring the `line N:` prefix. */
 function syntaxErrorKey(err) {
   return String(err.message || "").replace(/^line \d+:\s*/, "");
+}
+
+/**
+ * @param {unknown} value
+ * @returns {'object'|'array'|'scalar'}
+ */
+function jsonKind(value) {
+  if (value === null || typeof value !== "object") return "scalar";
+  return Array.isArray(value) ? "array" : "object";
+}
+
+/**
+ * @param {unknown} value
+ * @param {string|null} viaKey
+ * @param {number|null} viaIndex
+ */
+function frameForValue(value, viaKey, viaIndex) {
+  const fr = { kind: jsonKind(value), value };
+  if (viaKey != null) fr.viaKey = viaKey;
+  if (viaIndex != null) fr.viaIndex = viaIndex;
+  return fr;
+}
+
+/** @param {string} addr */
+function isValidAddress(addr) {
+  if (!addr) return false;
+  let last = 0;
+  for (let i = 0; i < addr.length; ) {
+    const cp = addr.codePointAt(i);
+    if (cp <= 0x20 || isAddrForbidden(cp)) return false;
+    last = cp;
+    i += cp > 0xffff ? 2 : 1;
+  }
+  return last !== 0x2d;
+}
+
+/** @param {number} cp */
+function isAddrForbidden(cp) {
+  return (
+    cp === 0x3e ||
+    cp === 0x3c ||
+    cp === 0x3d ||
+    cp === 0x21 ||
+    cp === 0x26 ||
+    cp === 0x3a ||
+    cp === 0x27 ||
+    cp === 0x3f ||
+    cp === 0x23 ||
+    cp === 0x40 ||
+    cp === 0x25 ||
+    cp === 0x2b ||
+    cp === 0x7e ||
+    cp === 0x5e ||
+    cp === 0x2e
+  );
+}
+
+/** @param {string} raw @returns {{ a: number, b: number }|null} */
+function parseIndexRange(raw) {
+  const dots = raw.indexOf("..");
+  if (dots <= 0) return null;
+  if (raw.indexOf("..", dots + 2) !== -1) return null;
+  const a = raw.slice(0, dots);
+  const b = raw.slice(dots + 2);
+  if (!isIndexSelector(a) || !isIndexSelector(b)) return null;
+  return { a: Number(a), b: Number(b) };
+}
+
+/**
+ * @param {string} path
+ * @param {boolean} symbolKeys
+ */
+function pathHasTypedSegment(path, symbolKeys) {
+  if (!path) return false;
+  const parts = path.split(">");
+  for (let i = 0; i < parts.length; i++) {
+    const raw = parts[i];
+    if (!raw) continue;
+    if (symbolKeys && raw.charCodeAt(0) === 0x1f) continue;
+    const c = raw.charCodeAt(0);
+    if (c === 0x3f || c === 0x27) return true;
+  }
+  return false;
+}
+
+/**
+ * @param {string} path
+ * @param {number} lineNo
+ * @param {string} op
+ * @param {boolean} symbolKeys
+ */
+function splitTypedSegments(path, lineNo, op, symbolKeys) {
+  if (!path) {
+    throw new XaiopSyntaxError(`empty ${op} path`, { line: lineNo });
+  }
+  if (
+    path.includes(">>") ||
+    path.startsWith(">") ||
+    path.endsWith(">") ||
+    path.split(">").some((s) => s.length === 0)
+  ) {
+    throw new XaiopSyntaxError(`invalid ${op} path: ${JSON.stringify(path)}`, {
+      line: lineNo,
+    });
+  }
+  return path.split(">").map((raw) => classifyTypedSegment(raw, lineNo, op, symbolKeys));
+}
+
+/**
+ * @param {string} raw
+ * @param {number} lineNo
+ * @param {string} op
+ * @param {boolean} symbolKeys
+ */
+function classifyTypedSegment(raw, lineNo, op, symbolKeys) {
+  if (symbolKeys && raw.charCodeAt(0) === 0x1f) {
+    const key = raw.slice(1);
+    assertName(key, lineNo, true);
+    return { kind: "key", key };
+  }
+  if (raw.charCodeAt(0) === 0x3f) {
+    const rest = raw.slice(1);
+    if (!isIndexSelector(rest)) {
+      throw new XaiopSyntaxError(
+        `invalid ${op} path segment: ${JSON.stringify(raw)}`,
+        { line: lineNo },
+      );
+    }
+    return { kind: "index", index: Number(rest) };
+  }
+  if (raw.charCodeAt(0) === 0x27) return { kind: "quoted", text: raw };
+  assertName(raw, lineNo, symbolKeys);
+  return { kind: "key", key: raw };
+}
+
+/**
+ * @param {{ kind: string, key?: string, index?: number, text?: string, addr?: string }} seg
+ * @param {string} parentKind
+ */
+function resolveAgainst(seg, parentKind) {
+  if (seg.kind === "index") return seg;
+  if (seg.kind === "quoted") {
+    const addr = seg.text.slice(1);
+    if (parentKind === "array" && isValidAddress(addr)) return { kind: "addr", addr };
+    return { kind: "key", key: seg.text };
+  }
+  return seg;
+}
+
+/** @param {{ kind: string, text?: string }|null|undefined} seg */
+function nextWantsArraySlot(seg) {
+  if (!seg) return false;
+  if (seg.kind === "index") return true;
+  if (seg.kind === "quoted" && isValidAddress(seg.text.slice(1))) return true;
+  return false;
+}
+
+/**
+ * @param {unknown} root
+ * @param {unknown} target
+ */
+function containsNode(root, target) {
+  if (root === target) return true;
+  if (root === null || typeof root !== "object") return false;
+  if (Array.isArray(root)) {
+    for (let i = 0; i < root.length; i++) {
+      if (containsNode(root[i], target)) return true;
+    }
+    return false;
+  }
+  const keys = Object.keys(root);
+  for (let i = 0; i < keys.length; i++) {
+    if (containsNode(/** @type {any} */ (root)[keys[i]], target)) return true;
+  }
+  return false;
+}
+
+/**
+ * @param {any[]} trail
+ * @param {any} frame
+ */
+function trailWith(trail, frame) {
+  const last = trail.length ? trail[trail.length - 1] : null;
+  if (last && last.value === frame.value && last.kind === frame.kind) return trail;
+  return trail.concat([frame]);
+}
+
+/**
+ * @param {any} parser
+ * @param {unknown} node
+ * @param {string} nodeKind
+ * @param {any[]} segments
+ * @param {any[]} trail
+ */
+function fuzzyTyped(parser, node, nodeKind, segments, trail) {
+  if (!segments.length) return trail.length ? trail : null;
+  const head = segments[0];
+  const rest = segments.slice(1);
+  const resolvedHead = resolveAgainst(head, nodeKind);
+  if (resolvedHead.kind === "index" || resolvedHead.kind === "addr") {
+    if (nodeKind !== "array") {
+      throw new XaiopSyntaxError("= index requires an array", { line: parser.lineNo });
+    }
+    const arr = /** @type {unknown[]} */ (node);
+    const idx =
+      resolvedHead.kind === "index"
+        ? resolvedHead.index
+        : parser._addrIndex(arr, resolvedHead.addr);
+    if (idx < 0 || idx >= arr.length) {
+      throw new XaiopSyntaxError("= index out of range", { line: parser.lineNo });
+    }
+    const el = arr[idx];
+    const base = trailWith(trail, { kind: "array", value: node });
+    const elFrame = frameForValue(el, null, idx);
+    if (!rest.length) return base.concat([elFrame]);
+    const ek = jsonKind(el);
+    if (ek === "scalar") {
+      throw new XaiopSyntaxError("= index requires an array", { line: parser.lineNo });
+    }
+    return fuzzyTyped(parser, el, ek, rest, base.concat([elFrame]));
+  }
+  if (nodeKind === "array") {
+    const frame = { kind: "array", value: node };
+    for (let i = 0; i < /** @type {unknown[]} */ (node).length; i++) {
+      const el = /** @type {unknown[]} */ (node)[i];
+      if (el !== null && typeof el === "object") {
+        const hit = fuzzyTyped(
+          parser,
+          el,
+          jsonKind(el),
+          segments,
+          trailWith(trail, frame),
+        );
+        if (hit) return hit;
+      }
+    }
+    return null;
+  }
+  if (node === null || typeof node !== "object") return null;
+  const key = resolvedHead.key;
+  const frame = {
+    kind: nodeKind === "fragment" ? "fragment" : "object",
+    value: node,
+  };
+  const nextTrail = trailWith(trail, frame);
+  if (Object.prototype.hasOwnProperty.call(node, key)) {
+    const child = /** @type {any} */ (node)[key];
+    const ck = jsonKind(child);
+    if (!rest.length) {
+      if (ck === "object" || ck === "array") {
+        return nextTrail.concat([{ kind: ck, value: child, viaKey: key }]);
+      }
+      return nextTrail;
+    }
+    if (ck === "object" || ck === "array") {
+      const hit = fuzzyTyped(
+        parser,
+        child,
+        ck,
+        rest,
+        nextTrail.concat([{ kind: ck, value: child, viaKey: key }]),
+      );
+      if (hit) return hit;
+    }
+  }
+  const keys = Object.keys(node);
+  for (let i = 0; i < keys.length; i++) {
+    const child = /** @type {any} */ (node)[keys[i]];
+    if (child !== null && typeof child === "object") {
+      const hit = fuzzyTyped(parser, child, jsonKind(child), segments, nextTrail);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {any} parser
+ * @param {any} parentFrame
+ * @param {any[]} trail
+ * @param {any[]} segments
+ */
+function tryExactTyped(parser, parentFrame, trail, segments) {
+  /** @type {any[]} */
+  const stack = trail.concat([parentFrame]);
+  let node = parentFrame.value;
+  let kind = parentFrame.kind;
+  for (let i = 0; i < segments.length; i++) {
+    const last = i === segments.length - 1;
+    const resolved = resolveAgainst(segments[i], kind);
+    if (resolved.kind === "index" || resolved.kind === "addr") {
+      if (kind !== "array") return null;
+      const arr = /** @type {unknown[]} */ (node);
+      const idx =
+        resolved.kind === "index" ? resolved.index : parser._addrIndex(arr, resolved.addr);
+      if (idx < 0 || idx >= arr.length) return null;
+      const el = arr[idx];
+      stack.push(frameForValue(el, null, idx));
+      if (last) return stack;
+      const ek = jsonKind(el);
+      if (ek === "scalar") return null;
+      node = el;
+      kind = ek;
+      continue;
+    }
+    if (kind !== "object" && kind !== "fragment") return null;
+    if (!Object.prototype.hasOwnProperty.call(node, resolved.key)) return null;
+    const child = node[resolved.key];
+    const ck = jsonKind(child);
+    if (last) {
+      if (ck === "scalar") return null;
+      stack.push({ kind: ck, value: child, viaKey: resolved.key });
+      return stack;
+    }
+    if (ck === "scalar") return null;
+    stack.push({ kind: ck, value: child, viaKey: resolved.key });
+    node = child;
+    kind = ck;
+  }
+  return stack;
+}
+
+/**
+ * @param {any} parser
+ * @param {unknown} node
+ * @param {string} nodeKind
+ * @param {any[]} segments
+ * @param {any[][]} out
+ * @param {any[]} trail
+ */
+function collectTypedMatches(parser, node, nodeKind, segments, out, trail) {
+  if (node === null || typeof node !== "object") return;
+  if (Array.isArray(node) || nodeKind === "array") {
+    const frame = { kind: "array", value: node };
+    const head = segments[0];
+    const headIsSlot =
+      head.kind === "index" ||
+      (head.kind === "quoted" && isValidAddress(head.text.slice(1)));
+    if (headIsSlot) {
+      const hit = tryExactTyped(parser, frame, trail, segments);
+      if (hit) out.push(hit);
+    }
+    for (let i = 0; i < node.length; i++) {
+      const el = node[i];
+      if (el !== null && typeof el === "object") {
+        collectTypedMatches(parser, el, jsonKind(el), segments, out, trail.concat([frame]));
+      }
+    }
+    return;
+  }
+  const frame = {
+    kind: nodeKind === "fragment" ? "fragment" : "object",
+    value: node,
+  };
+  const head = segments[0];
+  const startKey = head.kind === "key" ? head.key : head.kind === "quoted" ? head.text : null;
+  const matched =
+    startKey != null && Object.prototype.hasOwnProperty.call(node, startKey)
+      ? tryExactTyped(parser, frame, trail, segments)
+      : null;
+  if (matched) {
+    out.push(matched);
+    const keys = Object.keys(node);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i] === startKey) continue;
+      const child = /** @type {any} */ (node)[keys[i]];
+      if (child !== null && typeof child === "object") {
+        collectTypedMatches(
+          parser,
+          child,
+          jsonKind(child),
+          segments,
+          out,
+          trail.concat([frame]),
+        );
+      }
+    }
+    return;
+  }
+  const keys = Object.keys(node);
+  for (let i = 0; i < keys.length; i++) {
+    const child = /** @type {any} */ (node)[keys[i]];
+    if (child !== null && typeof child === "object") {
+      collectTypedMatches(
+        parser,
+        child,
+        jsonKind(child),
+        segments,
+        out,
+        trail.concat([frame]),
+      );
+    }
+  }
 }
 
 /** @param {string} s */

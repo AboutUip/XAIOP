@@ -1361,8 +1361,8 @@ describe("history package surface", () => {
     assert.equal(Object.isFrozen(HISTORY_NODE_KIND), true);
   });
 
-  it("exports SDK_VERSION 0.18.0", () => {
-    assert.equal(SDK_VERSION, "0.18.0");
+  it("exports SDK_VERSION 0.19.0", () => {
+    assert.equal(SDK_VERSION, "0.19.0");
   });
 
   it("exports ParseHistory as a constructible class", () => {

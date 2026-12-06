@@ -20,6 +20,10 @@ LINE_KIND = {
     "ARRAY_NAMED": "array_named",
     "OBJECT_NAMED": "object_named",
     "CONTENT": "content",
+    "INSERT": "insert",
+    "MOVE": "move",
+    "COPY": "copy",
+    "RENAME": "rename",
     "UNKNOWN": "unknown",
 }
 
@@ -88,6 +92,24 @@ def classify_line(line: str) -> LineView:
         view = empty_line_view(raw, LINE_KIND["OBJECT_NAMED"])
         view.name = raw[1:]
         return view
+    # Colon keeps the 0.7 content line (`+2:x`, `~a:1`, `%a:1`).
+    if ":" not in raw:
+        if raw.startswith("+"):
+            view = empty_line_view(raw, LINE_KIND["INSERT"])
+            view.path = raw[1:]
+            return view
+        if raw.startswith("~"):
+            view = empty_line_view(raw, LINE_KIND["MOVE"])
+            view.path = raw[1:]
+            return view
+        if raw.startswith("^"):
+            view = empty_line_view(raw, LINE_KIND["COPY"])
+            view.path = raw[1:]
+            return view
+        if raw.startswith("%"):
+            view = empty_line_view(raw, LINE_KIND["RENAME"])
+            view.path = raw[1:]
+            return view
     colon = raw.find(":")
     if colon != -1:
         view = empty_line_view(raw, LINE_KIND["CONTENT"])

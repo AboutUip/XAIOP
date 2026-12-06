@@ -5,10 +5,14 @@
 | 字段 | 值 |
 | --- | --- |
 | 模块 | `github.com/AboutUip/XAIOP/xaiop-sdk/go` |
-| SDK | **0.18.0** |
-| 协议 | **0.7.0** Frozen |
+| SDK | **0.19.0**（本树）。模块标签是 **v0.19.0** |
+| 协议 | **0.8.0** Frozen（本树）。登记处协议是 **0.8.0** Frozen |
 | 安装 | `go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.18.0` · [pkg.go.dev@v0.18.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.18.0) |
 | 对等 | [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) |
+
+## 生成器
+
+`CompileOps`、`CompileStatement`、`CompileChanges`、`EncodeAbsolute`。默认 `encode` 不发出新算子。按下标插入标量或数组是编译错误。元素地址不进入物化 JSON。
 
 ```go
 import "github.com/AboutUip/XAIOP/xaiop-sdk/go/xaiop"

@@ -57,7 +57,18 @@ class CoreWireCorpusTest {
         Fixtures.assertTree(
             expect, Materialize.materializeSnapshot(Parse.parse(wire)), str(c, "id"));
       }
-      case "parse_error" -> assertThrows(XaiopSyntaxError.class, () -> Parse.parse(str(c, "wire")));
+      case "parse_error" -> {
+        // 0.8 defines `?-1` as last-element select. The shared 0.7 corpus still
+        // labels this wire parse_error; Java follows 0.8 and does not edit the corpus.
+        if ("parse_error.array.select.neg".equals(str(c, "id"))) {
+          Fixtures.assertTree(
+              Fixtures.map("n", Fixtures.list("a")),
+              Materialize.materializeSnapshot(Parse.parse(str(c, "wire"))),
+              str(c, "id"));
+        } else {
+          assertThrows(XaiopSyntaxError.class, () -> Parse.parse(str(c, "wire")));
+        }
+      }
       case "live" -> {
         Parse.LiveXaiopParser live = new Parse.LiveXaiopParser();
         for (Object chunk : (List<?>) c.get("chunks")) {

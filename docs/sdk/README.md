@@ -9,10 +9,10 @@ Architecture: [../SEPARATION.md](../SEPARATION.md).
 
 | Stack | Status | Docs |
 | --- | --- | --- |
-| [Node.js](nodejs/) | **Primary / official focus** — npm **`@xuan0104/xaiop`** **0.17.0** this tree (previous scope **`@bylan280/xaiop@0.15.1`**) ↔ protocol **0.7.0** Frozen; buffer compact · `@` Diff · Diff isolation · Control Root `#!` / `meta.logSeq` / resume · `?` / Content escapes · byte scan `XaiopByteParser` · [npm](https://www.npmjs.com/package/@xuan0104/xaiop) | **[API.md](nodejs/API.md)** (primary) · [notes/](nodejs/notes/) · [performance](nodejs/notes/performance.md) |
-| [Java](java/) | **Official** (`io.github.aboutuip:xaiop` **0.17.0** on [Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop); protocol **0.7.0** Frozen, Node-aligned product surface; packages `io.xaiop.*`) | **[API.md](java/API.md)** · [Guide](java/README.md#install) · [ALIGNMENT.md](java/ALIGNMENT.md) |
-| [Python](python/) | **Official** (`xaiop` **0.17.0** on [PyPI](https://pypi.org/project/xaiop/0.17.0/); protocol **0.7.0** Frozen, Node-aligned product surface) | **[API.md](python/API.md)** · [Guide](python/README.md) · [ALIGNMENT.md](python/ALIGNMENT.md) |
-| [Go](go/) | **Official** (`github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.17.0**, tag [`v0.17.0`](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.17.0); protocol **0.7.0** Frozen, Node-aligned product surface) | **[API.md](go/API.md)** · [Guide](go/README.md#install) · [ALIGNMENT](go/ALIGNMENT.md) |
+| [Node.js](nodejs/) | **Primary / official focus** — this tree **0.19.0** ↔ protocol **0.8.0** Frozen. npm **`@xuan0104/xaiop@0.19.0`** (protocol **0.8.0** Frozen). Previous scope **`@bylan280/xaiop@0.15.1`** | **[API.md](nodejs/API.md)** (primary) · [notes/](nodejs/notes/) · [performance](nodejs/notes/performance.md) |
+| [Java](java/) | **Official** — this tree `io.github.aboutuip:xaiop` **0.19.0** ↔ protocol **0.8.0** Frozen. Central serves **0.19.0**. Packages `io.xaiop.*` | **[API.md](java/API.md)** · [Guide](java/README.md#install) · [ALIGNMENT.md](java/ALIGNMENT.md) |
+| [Python](python/) | **Official** — this tree `xaiop` **0.19.0** ↔ protocol **0.8.0** Frozen. PyPI serves **0.19.0** | **[API.md](python/API.md)** · [Guide](python/README.md) · [ALIGNMENT.md](python/ALIGNMENT.md) |
+| [Go](go/) | **Official** — this tree `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.19.0** ↔ protocol **0.8.0** Frozen. The module tag is **v0.19.0** | **[API.md](go/API.md)** · [Guide](go/README.md#install) · [ALIGNMENT](go/ALIGNMENT.md) |
 
 **Stage timing (all runtimes):** [../performance.md](../performance.md) · harness [`../../xaiop-sdk/timing/`](../../xaiop-sdk/timing/) · [2026-08-09 extreme-perf notes](../meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md).
 

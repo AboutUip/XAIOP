@@ -13,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
- * XAIOP Java SDK entry (artifact 0.18.0 · protocol wire 0.7.0 Frozen).
+ * XAIOP Java SDK entry (artifact 0.19.0 · protocol wire 0.8.0).
  *
  * <p>Convenience facade over {@link Parse}, {@link Encode}, {@link Merge},
  * {@link DotCheckpointEngine}, and {@link XaiopStream}. Every method here is a thin delegate —
@@ -21,9 +21,9 @@ import java.util.function.Consumer;
  */
 public final class Xaiop {
   /** Wire protocol package implemented by this artifact. */
-  public static final String PROTOCOL_VERSION = "0.7.0";
+  public static final String PROTOCOL_VERSION = "0.8.0";
   /** Maven / JAR artifact version. */
-  public static final String SDK_VERSION = "0.18.0";
+  public static final String SDK_VERSION = "0.19.0";
 
   private Xaiop() {}
 

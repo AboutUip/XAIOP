@@ -7,6 +7,7 @@ import io.xaiop.compat.CompatFixId;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +16,7 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * Deterministic XAIOP parser (protocol v0.7.0 Frozen).
+ * Deterministic XAIOP parser (protocol 0.8.0, including the 0.7 line set).
  * Silent repair exists only under an explicit compatibility policy.
  *
  * <p>Faithful port of the internal {@code class Parser} from the Node.js SDK's
@@ -54,9 +55,9 @@ public final class Parser {
   static final class Frame {
     final NodeKind kind;
     final Object value;
-    final String viaKey;
+    String viaKey;
     /** Index in parent array when this frame is a direct array element; {@code -1} otherwise. */
-    final int viaIndex;
+    int viaIndex;
 
     Frame(NodeKind kind, Object value) {
       this(kind, value, null, -1);
@@ -96,6 +97,11 @@ public final class Parser {
   private final Map<CompatFixId, Boolean> compat;
   /** Decode U+001F label escapes (pair with encode {@code symbolKeys}). */
   private final boolean symbolKeys;
+  /**
+   * Element addresses, keyed by array identity. Parallel to the array; {@code null} slots have no
+   * address. Absent from materialized JSON.
+   */
+  private final IdentityHashMap<Object, ArrayList<String>> elemAddrs = new IdentityHashMap<>();
 
   public Parser(String source, Map<CompatFixId, Boolean> compat) {
     this(source, compat, false);
@@ -392,6 +398,31 @@ public final class Parser {
 
     // Content fast-path: typical nested Encode wires are mostly key:value lines.
     char head = line.charAt(0);
+    // `+ ~ ^ % '` are operators only when the line has no colon; a colon keeps 0.7 content.
+    if (head == '+' || head == '~' || head == '^' || head == '%' || head == '\'') {
+      if (line.indexOf(':') >= 0) {
+        handleContentLine(line);
+        return;
+      }
+      if (head == '+') {
+        insertEmpty(line);
+        return;
+      }
+      if (head == '~') {
+        moveOrCopy(line, false);
+        return;
+      }
+      if (head == '^') {
+        moveOrCopy(line, true);
+        return;
+      }
+      if (head == '%') {
+        renameLabel(line);
+        return;
+      }
+      appendAddressedScalar(line);
+      return;
+    }
     if (!isOperatorLineHead(head)) {
       handleContentLine(line);
       return;
@@ -499,6 +530,12 @@ public final class Parser {
         throw new XaiopSyntaxError("same-symbol stacking >> is forbidden", lineNo);
       }
       String name = line.substring(1);
+      // Array cursor + `>'addr` (no further `>`, not a `>name-`) appends an addressed object.
+      // Any other cursor keeps the 0.7 key `'…`.
+      if (name.startsWith("'") && name.indexOf('>') < 0 && cursorsOnArray()) {
+        appendAddressedObject(name.substring(1));
+        return;
+      }
       // In-line >a>b composition: allow split
       if (name.indexOf('>') >= 0) {
         List<String> parts = splitKeepEmpty(name);
@@ -688,6 +725,7 @@ public final class Parser {
       LinkedHashMap<String, Object> obj = new LinkedHashMap<>();
       List<Object> arr = (List<Object>) cur.value;
       arr.add(obj);
+      notePush(arr, null);
       stack.add(new Frame(NodeKind.OBJECT, obj, null, arr.size() - 1));
       return;
     }
@@ -721,6 +759,7 @@ public final class Parser {
     if (cur.kind == NodeKind.ARRAY) {
       List<Object> parent = (List<Object>) cur.value;
       parent.add(arr);
+      notePush(parent, null);
       stack.add(new Frame(NodeKind.ARRAY, arr, null, parent.size() - 1));
       return;
     }
@@ -800,11 +839,13 @@ public final class Parser {
       List<Object> arr = (List<Object>) cur.value;
       if (key.isEmpty()) {
         arr.add(value);
+        notePush(arr, null);
         return;
       }
       LinkedHashMap<String, Object> wrapper = new LinkedHashMap<>(4);
       wrapper.put(key, value);
       arr.add(wrapper);
+      notePush(arr, null);
       return;
     }
     Map<String, Object> obj = (Map<String, Object>) cur.value;
@@ -820,6 +861,10 @@ public final class Parser {
     }
     if (path.isEmpty()) {
       throw new XaiopSyntaxError("empty = path", lineNo);
+    }
+    if (pathHasTypedSegment(path)) {
+      locateTyped(path, splitTypedSegments(path, "="));
+      return;
     }
     Object tree = docKind == DocKind.FRAGMENT ? fragmentEntries : root;
 
@@ -884,6 +929,10 @@ public final class Parser {
   @SuppressWarnings("unchecked")
   private void exactEnter(String path) {
     requireNotBroadcast("@");
+    if (pathHasTypedSegment(path)) {
+      exactTyped(splitTypedSegments(path, "@"));
+      return;
+    }
     List<String> segments = splitPathSegments(path, lineNo, "@");
     if (docKind == DocKind.NONE) {
       ensureDocumentObjectRoot();
@@ -953,46 +1002,56 @@ public final class Parser {
     }
     boolean all = raw.charAt(0) == '*';
     String rest = all ? raw.substring(1) : raw;
-    List<Integer> indices = new ArrayList<>();
-    if (rest.isEmpty()) {
-      if (!all) {
-        throw new XaiopSyntaxError("empty ? selector", lineNo);
+    List<Integer> indices;
+    // Range is broadcast even when both ends are the same index.
+    boolean forceBroadcast = false;
+    if (all) {
+      if (rest.isEmpty()) {
+        if (arr.isEmpty()) {
+          throw new XaiopSyntaxError("? matched no array elements", lineNo);
+        }
+        indices = new ArrayList<>(arr.size());
+        for (int i = 0; i < arr.size(); i++) indices.add(i);
+      } else {
+        indices = predicateIndices(arr, rest, raw, true);
       }
+    } else if (rest.indexOf(':') >= 0) {
+      indices = predicateIndices(arr, rest, raw, false);
+    } else if ("-1".equals(rest)) {
       if (arr.isEmpty()) {
         throw new XaiopSyntaxError("? matched no array elements", lineNo);
       }
-      for (int i = 0; i < arr.size(); i++) indices.add(i);
-    } else if (!all && isIndexSelector(rest)) {
-      int i = Integer.parseInt(rest);
+      indices = List.of(arr.size() - 1);
+    } else if (isIndexSelector(rest)) {
+      int i = indexValue(rest);
       if (i >= arr.size()) {
         throw new XaiopSyntaxError("? index out of range: " + rest, lineNo);
       }
-      indices.add(i);
+      indices = List.of(i);
     } else {
-      int colon = rest.indexOf(':');
-      if (colon < 0) {
+      int[] range = parseIndexRange(rest);
+      if (range != null) {
+        if (arr.isEmpty() || range[0] > range[1] || range[1] >= arr.size()) {
+          throw new XaiopSyntaxError("? index out of range: " + rest, lineNo);
+        }
+        indices = new ArrayList<>();
+        for (int i = range[0]; i <= range[1]; i++) indices.add(i);
+        forceBroadcast = true;
+      } else if (rest.startsWith("'")) {
+        String addr = rest.substring(1);
+        if (!isValidAddress(addr)) {
+          throw new XaiopSyntaxError("invalid ? selector: " + Json.stringify(raw), lineNo);
+        }
+        int idx = addrIndex(arr, addr);
+        if (idx < 0) {
+          throw new XaiopSyntaxError("? matched no array elements: " + raw, lineNo);
+        }
+        indices = List.of(idx);
+      } else {
         throw new XaiopSyntaxError("invalid ? selector: " + Json.stringify(raw), lineNo);
       }
-      String key = logicalName(rest.substring(0, colon));
-      if (key.isEmpty()) {
-        throw new XaiopSyntaxError("empty ? predicate key", lineNo);
-      }
-      assertName(key, lineNo, symbolKeys);
-      Object want = parseValue(rest.substring(colon + 1), lineNo);
-      for (int i = 0; i < arr.size(); i++) {
-        Object el = arr.get(i);
-        if (el instanceof Map<?, ?> map
-            && map.containsKey(key)
-            && valuesMatch(map.get(key), want)) {
-          indices.add(i);
-          if (!all) break;
-        }
-      }
-      if (indices.isEmpty()) {
-        throw new XaiopSyntaxError("? matched no array elements: " + raw, lineNo);
-      }
     }
-    boolean broadcast = all || indices.size() > 1;
+    boolean broadcast = all || forceBroadcast || indices.size() > 1;
     if (broadcast) {
       broadcastStacks = new ArrayList<>();
       for (int i : indices) {
@@ -1039,6 +1098,7 @@ public final class Parser {
     uniq.addAll(indices);
     for (int i : uniq) {
       parentArr.remove(i);
+      noteRemove(parentArr, i);
     }
     List<Frame> landed = new ArrayList<>(stacks.get(0).subList(0, stacks.get(0).size() - 1));
     broadcastStacks = null;
@@ -1096,6 +1156,10 @@ public final class Parser {
    * Broadcast: relative to each Cursor. Does not move Cursor.
    */
   private void deleteAtPath(String path) {
+    if (pathHasTypedSegment(path)) {
+      deleteTyped(splitTypedSegments(path, "&"));
+      return;
+    }
     List<String> segments = splitPathSegments(path, lineNo, "&");
 
     if (broadcastStacks != null) {
@@ -1356,6 +1420,10 @@ public final class Parser {
   private void broadcastEnter(String path) {
     if (docKind == DocKind.NONE) {
       throw new XaiopSyntaxError("!path before any tree exists", lineNo);
+    }
+    if (pathHasTypedSegment(path)) {
+      broadcastTyped(path, splitTypedSegments(path, "!"));
+      return;
     }
     List<String> segments = splitPathSegments(path, lineNo, "!");
     List<List<Frame>> matches = new ArrayList<>();
@@ -1838,5 +1906,1300 @@ public final class Parser {
       return fuzzyFindInner(child, rest, childTrail, allowArrayCreateSuffix);
     }
     return null;
+  }
+
+  // --- protocol 0.8 -------------------------------------------------------
+
+  private boolean cursorsOnArray() {
+    List<List<Frame>> stacks = broadcastStacks != null ? broadcastStacks : List.of(stack);
+    if (stacks.isEmpty()) return false;
+    for (List<Frame> st : stacks) {
+      if (st.isEmpty() || st.get(st.size() - 1).kind != NodeKind.ARRAY) return false;
+    }
+    return true;
+  }
+
+  private String addrAt(List<Object> arr, int index) {
+    ArrayList<String> list = elemAddrs.get(arr);
+    if (list == null || index < 0 || index >= list.size()) return null;
+    return list.get(index);
+  }
+
+  private int addrIndex(List<Object> arr, String addr) {
+    ArrayList<String> list = elemAddrs.get(arr);
+    if (list == null) return -1;
+    int n = Math.min(list.size(), arr.size());
+    for (int i = 0; i < n; i++) {
+      if (addr.equals(list.get(i))) return i;
+    }
+    return -1;
+  }
+
+  private void notePush(List<Object> arr, String addr) {
+    ArrayList<String> list = elemAddrs.get(arr);
+    if (list != null) {
+      list.add(addr);
+      return;
+    }
+    if (addr != null) {
+      ArrayList<String> created = new ArrayList<>(arr.size());
+      for (int i = 0; i < arr.size(); i++) created.add(null);
+      created.set(arr.size() - 1, addr);
+      elemAddrs.put(arr, created);
+    }
+  }
+
+  private void noteInsert(List<Object> arr, int index, String addr) {
+    ArrayList<String> list = elemAddrs.get(arr);
+    if (list == null) {
+      if (addr != null) {
+        list = new ArrayList<>(arr.size());
+        for (int i = 0; i < arr.size(); i++) list.add(null);
+        list.set(index, addr);
+        elemAddrs.put(arr, list);
+      }
+    } else {
+      list.add(index, addr);
+    }
+    shiftVia(arr, index, 1);
+  }
+
+  private void noteRemove(List<Object> arr, int index) {
+    ArrayList<String> list = elemAddrs.get(arr);
+    if (list != null && index >= 0 && index < list.size()) list.remove(index);
+    shiftVia(arr, index, -1);
+  }
+
+  private void shiftVia(List<Object> arr, int index, int delta) {
+    List<List<Frame>> stacks = new ArrayList<>();
+    IdentityHashMap<List<Frame>, Boolean> seenStack = new IdentityHashMap<>();
+    addStack(stacks, seenStack, stack);
+    if (broadcastStacks != null) {
+      for (List<Frame> st : broadcastStacks) addStack(stacks, seenStack, st);
+    }
+    IdentityHashMap<Frame, Boolean> seenFrame = new IdentityHashMap<>();
+    for (List<Frame> st : stacks) {
+      for (int i = 1; i < st.size(); i++) {
+        Frame parent = st.get(i - 1);
+        Frame fr = st.get(i);
+        if (seenFrame.containsKey(fr)) continue;
+        if (parent.kind != NodeKind.ARRAY || parent.value != arr) continue;
+        if (fr.viaIndex < 0) continue;
+        seenFrame.put(fr, Boolean.TRUE);
+        if (delta > 0) {
+          if (fr.viaIndex >= index) fr.viaIndex += delta;
+        } else if (fr.viaIndex > index) {
+          fr.viaIndex += delta;
+        }
+      }
+    }
+  }
+
+  private static void addStack(
+      List<List<Frame>> stacks, IdentityHashMap<List<Frame>, Boolean> seen, List<Frame> st) {
+    if (st != null && !seen.containsKey(st)) {
+      seen.put(st, Boolean.TRUE);
+      stacks.add(st);
+    }
+  }
+
+  private void appendAddressedObject(String addr) {
+    if (!isValidAddress(addr)) {
+      throw new XaiopSyntaxError("invalid element address: " + Json.stringify(addr), lineNo);
+    }
+    List<List<Frame>> stacks = broadcastStacks != null ? broadcastStacks : List.of(stack);
+    IdentityHashMap<List<Object>, Integer> counts = new IdentityHashMap<>();
+    for (List<Frame> st : stacks) {
+      Frame cur = st.isEmpty() ? null : st.get(st.size() - 1);
+      if (cur == null || cur.kind != NodeKind.ARRAY) {
+        throw new XaiopSyntaxError(">'addr requires an array Cursor", lineNo);
+      }
+      @SuppressWarnings("unchecked")
+      List<Object> arr = (List<Object>) cur.value;
+      if (addrIndex(arr, addr) >= 0) {
+        throw new XaiopSyntaxError("duplicate element address: " + Json.stringify(addr), lineNo);
+      }
+      counts.put(arr, counts.getOrDefault(arr, 0) + 1);
+    }
+    for (int n : counts.values()) {
+      if (n > 1) {
+        throw new XaiopSyntaxError("duplicate element address: " + Json.stringify(addr), lineNo);
+      }
+    }
+    Op apply =
+        () -> {
+          @SuppressWarnings("unchecked")
+          List<Object> arr = (List<Object>) current().value;
+          LinkedHashMap<String, Object> obj = new LinkedHashMap<>();
+          arr.add(obj);
+          notePush(arr, addr);
+          stack.add(new Frame(NodeKind.OBJECT, obj, null, arr.size() - 1));
+        };
+    if (broadcastStacks == null) apply.run();
+    else runOnCursors(apply);
+  }
+
+  private void appendAddressedScalar(String line) {
+    String body = line.substring(1);
+    int sp = body.indexOf(' ');
+    if (sp <= 0) {
+      throw new XaiopSyntaxError("addressed scalar requires one space after the address", lineNo);
+    }
+    String addr = body.substring(0, sp);
+    if (!isValidAddress(addr)) {
+      throw new XaiopSyntaxError("invalid element address: " + Json.stringify(addr), lineNo);
+    }
+    Object value = parseValue(body.substring(sp + 1), lineNo);
+    List<List<Frame>> stacks = broadcastStacks != null ? broadcastStacks : List.of(stack);
+    IdentityHashMap<List<Object>, Integer> counts = new IdentityHashMap<>();
+    for (List<Frame> st : stacks) {
+      Frame cur = st.isEmpty() ? null : st.get(st.size() - 1);
+      if (cur == null || cur.kind != NodeKind.ARRAY) {
+        throw new XaiopSyntaxError("'addr value requires an array Cursor", lineNo);
+      }
+      @SuppressWarnings("unchecked")
+      List<Object> arr = (List<Object>) cur.value;
+      if (addrIndex(arr, addr) >= 0) {
+        throw new XaiopSyntaxError("duplicate element address: " + Json.stringify(addr), lineNo);
+      }
+      counts.put(arr, counts.getOrDefault(arr, 0) + 1);
+    }
+    for (int n : counts.values()) {
+      if (n > 1) {
+        throw new XaiopSyntaxError("duplicate element address: " + Json.stringify(addr), lineNo);
+      }
+    }
+    Op apply =
+        () -> {
+          @SuppressWarnings("unchecked")
+          List<Object> arr = (List<Object>) current().value;
+          arr.add(value);
+          notePush(arr, addr);
+        };
+    if (broadcastStacks == null) apply.run();
+    else runOnCursors(apply);
+  }
+
+  @SuppressWarnings("unchecked")
+  private void insertEmpty(String line) {
+    requireNotBroadcast("+");
+    String body = line.substring(1);
+    int q = body.indexOf('\'');
+    String nStr = q < 0 ? body : body.substring(0, q);
+    String addr = q < 0 ? null : body.substring(q + 1);
+    if (!isIndexSelector(nStr)) {
+      throw new XaiopSyntaxError("invalid insert index: " + Json.stringify(line), lineNo);
+    }
+    if (addr != null && !isValidAddress(addr)) {
+      throw new XaiopSyntaxError("invalid element address: " + Json.stringify(addr), lineNo);
+    }
+    if (stack.isEmpty() || current().kind != NodeKind.ARRAY) {
+      throw new XaiopSyntaxError("+ requires an array Cursor", lineNo);
+    }
+    List<Object> arr = (List<Object>) current().value;
+    int n = indexValue(nStr);
+    if (n > arr.size()) {
+      throw new XaiopSyntaxError("insert index out of range: " + nStr, lineNo);
+    }
+    if (addr != null && addrIndex(arr, addr) >= 0) {
+      throw new XaiopSyntaxError("duplicate element address: " + Json.stringify(addr), lineNo);
+    }
+    LinkedHashMap<String, Object> obj = new LinkedHashMap<>();
+    arr.add(n, obj);
+    noteInsert(arr, n, addr);
+    stack.add(new Frame(NodeKind.OBJECT, obj, null, n));
+  }
+
+  @SuppressWarnings("unchecked")
+  private void renameLabel(String line) {
+    requireNotBroadcast("%");
+    String body = line.substring(1);
+    int gt = body.indexOf('>');
+    if (gt <= 0 || gt != body.lastIndexOf('>') || gt == body.length() - 1) {
+      throw new XaiopSyntaxError("invalid rename: " + Json.stringify(line), lineNo);
+    }
+    String oldName = logicalName(body.substring(0, gt));
+    String newName = logicalName(body.substring(gt + 1));
+    assertName(oldName, lineNo, symbolKeys);
+    assertName(newName, lineNo, symbolKeys);
+    if (oldName.equals(newName)) {
+      throw new XaiopSyntaxError("rename target is the same label", lineNo);
+    }
+    if (stack.isEmpty()) {
+      throw new XaiopSyntaxError("% requires an object or fragment Cursor", lineNo);
+    }
+    Frame cur = current();
+    if (cur.kind != NodeKind.OBJECT && cur.kind != NodeKind.FRAGMENT) {
+      throw new XaiopSyntaxError("% requires an object or fragment Cursor", lineNo);
+    }
+    Map<String, Object> obj = (Map<String, Object>) cur.value;
+    if (!obj.containsKey(oldName)) {
+      throw new XaiopSyntaxError("rename source missing: " + Json.stringify(oldName), lineNo);
+    }
+    if (obj.containsKey(newName)) {
+      throw new XaiopSyntaxError("rename target exists: " + Json.stringify(newName), lineNo);
+    }
+    List<Map.Entry<String, Object>> entries = new ArrayList<>(obj.entrySet());
+    obj.clear();
+    for (Map.Entry<String, Object> entry : entries) {
+      obj.put(oldName.equals(entry.getKey()) ? newName : entry.getKey(), entry.getValue());
+    }
+    List<List<Frame>> stacks = broadcastStacks != null ? broadcastStacks : List.of(stack);
+    for (List<Frame> st : stacks) {
+      for (int i = 1; i < st.size(); i++) {
+        if (st.get(i - 1).value == obj && oldName.equals(st.get(i).viaKey)) {
+          st.get(i).viaKey = newName;
+        }
+      }
+    }
+  }
+
+  private void moveOrCopy(String line, boolean copy) {
+    requireNotBroadcast(copy ? "^" : "~");
+    String body = line.substring(1);
+    List<String> parts = splitLiteral(body, ">>");
+    if (parts.size() != 2 || parts.get(0).isEmpty() || parts.get(1).isEmpty()) {
+      throw new XaiopSyntaxError("move/copy requires exactly one >>", lineNo);
+    }
+    String op = copy ? "^" : "~";
+    List<TypedSeg> srcSegs = splitTypedSegments(parts.get(0), op);
+    List<TypedSeg> dstSegs = splitTypedSegments(parts.get(1), op);
+    Source src = resolveSource(srcSegs);
+    MovePlan plan = planDest(dstSegs, src, copy);
+    String carried = "index".equals(src.viaMode) ? src.addr : null;
+    if (!copy && carried != null) {
+      if (!"index".equals(plan.mode)) {
+        throw new XaiopSyntaxError("element address requires an array slot", lineNo);
+      }
+      @SuppressWarnings("unchecked")
+      List<Object> destArr = (List<Object>) plan.finalParent;
+      int exist = addrIndex(destArr, carried);
+      if (exist >= 0 && !(plan.finalParent == src.parent && exist == src.index)) {
+        throw new XaiopSyntaxError("duplicate element address: " + Json.stringify(carried), lineNo);
+      }
+    }
+    plan.addr = copy ? null : carried;
+    commitMove(src, plan, copy);
+  }
+
+  private AbsRoot absRoot() {
+    if (docKind != DocKind.OBJECT && docKind != DocKind.ARRAY) {
+      throw new XaiopSyntaxError("absolute path requires an object or array document", lineNo);
+    }
+    return new AbsRoot(root, root instanceof List ? NodeKind.ARRAY : NodeKind.OBJECT);
+  }
+
+  @SuppressWarnings("unchecked")
+  private Source resolveSource(List<TypedSeg> segments) {
+    AbsRoot rootRef = absRoot();
+    Object node = rootRef.node;
+    NodeKind kind = rootRef.kind;
+    Source via = new Source();
+    Object parent = null;
+    for (int i = 0; i < segments.size(); i++) {
+      boolean last = i == segments.size() - 1;
+      Resolved resolved = resolveAgainst(segments.get(i), kind);
+      if ("addr".equals(resolved.kind) && last) {
+        throw new XaiopSyntaxError("move/copy final segment cannot be an address", lineNo);
+      }
+      if ("index".equals(resolved.kind) || "addr".equals(resolved.kind)) {
+        if (kind != NodeKind.ARRAY) {
+          throw new XaiopSyntaxError("index requires an array", lineNo);
+        }
+        List<Object> arr = (List<Object>) node;
+        int idx = "index".equals(resolved.kind) ? resolved.index : addrIndex(arr, resolved.addr);
+        if (idx < 0 || idx >= arr.size()) {
+          throw new XaiopSyntaxError("move/copy source missing", lineNo);
+        }
+        parent = arr;
+        via.viaMode = "index";
+        via.index = idx;
+        via.addr = addrAt(arr, idx);
+        via.key = null;
+        node = arr.get(idx);
+        kind = jsonKind(node);
+        continue;
+      }
+      if (kind == NodeKind.ARRAY) {
+        throw new XaiopSyntaxError("cannot descend a key through an array", lineNo);
+      }
+      if (kind != NodeKind.OBJECT && kind != NodeKind.FRAGMENT) {
+        throw new XaiopSyntaxError("cannot descend through a scalar", lineNo);
+      }
+      Map<String, Object> obj = (Map<String, Object>) node;
+      if (!obj.containsKey(resolved.key)) {
+        throw new XaiopSyntaxError("move/copy source missing", lineNo);
+      }
+      parent = obj;
+      via.viaMode = "key";
+      via.key = resolved.key;
+      via.addr = null;
+      via.index = -1;
+      node = obj.get(resolved.key);
+      kind = jsonKind(node);
+    }
+    via.parent = parent;
+    via.value = node;
+    via.kind = kind;
+    return via;
+  }
+
+  @SuppressWarnings("unchecked")
+  private MovePlan planDest(List<TypedSeg> segments, Source src, boolean copy) {
+    AbsRoot rootRef = absRoot();
+    Object node = rootRef.node;
+    NodeKind kind = rootRef.kind;
+    MovePlan plan = new MovePlan();
+    plan.trail.add(frameForValue(node, null, -1));
+    Object block = !copy && src.kind != NodeKind.SCALAR ? src.value : null;
+    for (int i = 0; i < segments.size(); i++) {
+      boolean last = i == segments.size() - 1;
+      touchBlocked(block, node);
+      Resolved resolved = resolveAgainst(segments.get(i), kind);
+      if (!last && ("index".equals(resolved.kind) || "addr".equals(resolved.kind))) {
+        if (kind != NodeKind.ARRAY) {
+          throw new XaiopSyntaxError("index requires an array", lineNo);
+        }
+        List<Object> arr = (List<Object>) node;
+        int idx = "index".equals(resolved.kind) ? resolved.index : addrIndex(arr, resolved.addr);
+        if (idx < 0 || idx >= arr.size()) {
+          throw new XaiopSyntaxError("move/copy path missing", lineNo);
+        }
+        Object el = arr.get(idx);
+        NodeKind ek = jsonKind(el);
+        if (ek == NodeKind.SCALAR) {
+          throw new XaiopSyntaxError("cannot descend through a scalar", lineNo);
+        }
+        touchBlocked(block, el);
+        plan.trail.add(frameForValue(el, null, idx));
+        node = el;
+        kind = ek;
+        continue;
+      }
+      if (!last && "key".equals(resolved.kind)) {
+        if (kind == NodeKind.ARRAY) {
+          throw new XaiopSyntaxError("cannot descend a key through an array", lineNo);
+        }
+        if (kind != NodeKind.OBJECT && kind != NodeKind.FRAGMENT) {
+          throw new XaiopSyntaxError("cannot descend through a scalar", lineNo);
+        }
+        Map<String, Object> obj = (Map<String, Object>) node;
+        if (!obj.containsKey(resolved.key)) {
+          LinkedHashMap<String, Object> phantom = new LinkedHashMap<>();
+          KeyCreate created = new KeyCreate();
+          created.parent = obj;
+          created.key = resolved.key;
+          created.value = phantom;
+          plan.creates.add(created);
+          plan.trail.add(new Frame(NodeKind.OBJECT, phantom, resolved.key));
+          node = phantom;
+          kind = NodeKind.OBJECT;
+          continue;
+        }
+        Object child = obj.get(resolved.key);
+        NodeKind ck = jsonKind(child);
+        if (ck == NodeKind.SCALAR) {
+          throw new XaiopSyntaxError("cannot descend through a scalar", lineNo);
+        }
+        if (ck == NodeKind.ARRAY) {
+          Resolved next = resolveAgainst(segments.get(i + 1), NodeKind.ARRAY);
+          if ("key".equals(next.kind)) {
+            throw new XaiopSyntaxError("cannot descend a key through an array", lineNo);
+          }
+          plan.trail.add(new Frame(NodeKind.ARRAY, child, resolved.key));
+          node = child;
+          kind = NodeKind.ARRAY;
+          continue;
+        }
+        touchBlocked(block, child);
+        plan.trail.add(new Frame(NodeKind.OBJECT, child, resolved.key));
+        node = child;
+        kind = NodeKind.OBJECT;
+        continue;
+      }
+      if ("addr".equals(resolved.kind)) {
+        throw new XaiopSyntaxError("move/copy final segment cannot be an address", lineNo);
+      }
+      if ("index".equals(resolved.kind)) {
+        if (kind != NodeKind.ARRAY) {
+          throw new XaiopSyntaxError("index requires an array", lineNo);
+        }
+        List<Object> arr = (List<Object>) node;
+        if (resolved.index > arr.size()) {
+          throw new XaiopSyntaxError("move/copy index out of range", lineNo);
+        }
+        plan.finalParent = arr;
+        plan.mode = "index";
+        plan.index = resolved.index;
+        plan.sameArray = false;
+        if ("index".equals(src.viaMode) && src.parent == arr) {
+          int si = src.index;
+          int j = resolved.index;
+          if (j == si || j == si + 1) {
+            throw new XaiopSyntaxError("move/copy does not change position", lineNo);
+          }
+          plan.sameArray = true;
+        }
+        return plan;
+      }
+      if (kind == NodeKind.ARRAY) {
+        throw new XaiopSyntaxError("cannot descend a key through an array", lineNo);
+      }
+      if (kind != NodeKind.OBJECT && kind != NodeKind.FRAGMENT) {
+        throw new XaiopSyntaxError("cannot descend through a scalar", lineNo);
+      }
+      Map<String, Object> obj = (Map<String, Object>) node;
+      if (obj.containsKey(resolved.key)) {
+        throw new XaiopSyntaxError("move/copy target exists", lineNo);
+      }
+      plan.finalParent = obj;
+      plan.mode = "key";
+      plan.key = resolved.key;
+      plan.index = 0;
+      plan.sameArray = false;
+      return plan;
+    }
+    throw new XaiopSyntaxError("move/copy path missing", lineNo);
+  }
+
+  private void touchBlocked(Object block, Object node) {
+    if (block != null
+        && node != null
+        && (node instanceof Map || node instanceof List)
+        && containsNode(block, node)) {
+      throw new XaiopSyntaxError("move into own subtree", lineNo);
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private void commitMove(Source src, MovePlan plan, boolean copy) {
+    Object value = copy ? Json.deepClone(src.value) : src.value;
+    String addr = plan.addr;
+    if (!copy) {
+      if ("key".equals(src.viaMode)) {
+        ((Map<String, Object>) src.parent).remove(src.key);
+      } else {
+        ((List<Object>) src.parent).remove(src.index);
+        noteRemove((List<Object>) src.parent, src.index);
+      }
+    }
+    for (KeyCreate created : plan.creates) {
+      created.parent.put(created.key, created.value);
+    }
+    int landed = plan.index;
+    if (!copy && plan.sameArray) {
+      landed = plan.index > src.index ? plan.index - 1 : plan.index;
+      for (int i = 1; i < plan.trail.size(); i++) {
+        Frame parent = plan.trail.get(i - 1);
+        Frame fr = plan.trail.get(i);
+        if (parent.value == src.parent && fr.viaIndex > src.index) fr.viaIndex -= 1;
+      }
+    }
+    if ("key".equals(plan.mode)) {
+      ((Map<String, Object>) plan.finalParent).put(plan.key, value);
+      NodeKind vk = jsonKind(value);
+      stack = new ArrayList<>(plan.trail);
+      if (vk != NodeKind.SCALAR) stack.add(frameForValue(value, plan.key, -1));
+    } else {
+      ((List<Object>) plan.finalParent).add(landed, value);
+      noteInsert((List<Object>) plan.finalParent, landed, addr);
+      stack = new ArrayList<>(plan.trail);
+      stack.add(frameForValue(value, null, landed));
+    }
+    broadcastStacks = null;
+    phase = Phase.ACTIVE;
+  }
+
+  private void exactTyped(List<TypedSeg> segments) {
+    ExactPlan plan = planExact(segments);
+    for (ExactEdit edit : plan.edits) {
+      if ("root".equals(edit.op)) {
+        root = edit.value;
+        docKind = DocKind.OBJECT;
+        fragmentEntries = null;
+      } else {
+        Object prev = edit.obj.get(edit.key);
+        if (prev instanceof List<?>) elemAddrs.remove(prev);
+        edit.obj.put(edit.key, edit.value);
+      }
+    }
+    broadcastStacks = null;
+    stack = plan.trail;
+    phase = Phase.ACTIVE;
+  }
+
+  @SuppressWarnings("unchecked")
+  private ExactPlan planExact(List<TypedSeg> segments) {
+    ExactPlan plan = new ExactPlan();
+    Object node;
+    NodeKind kind;
+    if (docKind == DocKind.NONE) {
+      Resolved first = resolveAgainst(segments.get(0), NodeKind.OBJECT);
+      if ("index".equals(first.kind) || "addr".equals(first.kind)) {
+        throw new XaiopSyntaxError("@ index requires an array", lineNo);
+      }
+      node = new LinkedHashMap<String, Object>();
+      kind = NodeKind.OBJECT;
+      ExactEdit rootEdit = new ExactEdit();
+      rootEdit.op = "root";
+      rootEdit.value = node;
+      plan.edits.add(rootEdit);
+    } else if (docKind == DocKind.FRAGMENT) {
+      node = fragmentEntries;
+      kind = NodeKind.FRAGMENT;
+    } else if (root instanceof List) {
+      node = root;
+      kind = NodeKind.ARRAY;
+    } else {
+      node = root;
+      kind = NodeKind.OBJECT;
+    }
+    plan.trail.add(new Frame(kind == NodeKind.FRAGMENT ? NodeKind.FRAGMENT : kind, node));
+    for (int i = 0; i < segments.size(); i++) {
+      boolean last = i == segments.size() - 1;
+      Resolved resolved = resolveAgainst(segments.get(i), kind);
+      if ("index".equals(resolved.kind) || "addr".equals(resolved.kind)) {
+        if (kind != NodeKind.ARRAY) {
+          throw new XaiopSyntaxError("@ index requires an array", lineNo);
+        }
+        List<Object> arr = (List<Object>) node;
+        int idx = "index".equals(resolved.kind) ? resolved.index : addrIndex(arr, resolved.addr);
+        if (idx < 0 || idx >= arr.size()) {
+          throw new XaiopSyntaxError(
+              "addr".equals(resolved.kind) ? "address not found" : "@ index out of range", lineNo);
+        }
+        Object el = arr.get(idx);
+        plan.trail.add(frameForValue(el, null, idx));
+        node = el;
+        kind = jsonKind(el);
+        continue;
+      }
+      if (kind == NodeKind.ARRAY || kind == NodeKind.SCALAR) {
+        throw new XaiopSyntaxError(
+            "@path cannot descend by name while Cursor is inside an array", lineNo);
+      }
+      Map<String, Object> obj = (Map<String, Object>) node;
+      String key = resolved.key;
+      assertName(key, lineNo, symbolKeys);
+      if (!obj.containsKey(key)) {
+        if (!last && nextWantsArraySlot(segments.get(i + 1))) {
+          throw new XaiopSyntaxError("@ index requires an array", lineNo);
+        }
+        LinkedHashMap<String, Object> created = new LinkedHashMap<>();
+        ExactEdit edit = new ExactEdit();
+        edit.op = "set";
+        edit.obj = obj;
+        edit.key = key;
+        edit.value = created;
+        plan.edits.add(edit);
+        plan.trail.add(new Frame(NodeKind.OBJECT, created, key));
+        node = created;
+        kind = NodeKind.OBJECT;
+        continue;
+      }
+      Object existing = obj.get(key);
+      if (existing instanceof List<?> existingList) {
+        if (!last && nextWantsArraySlot(segments.get(i + 1))) {
+          plan.trail.add(new Frame(NodeKind.ARRAY, existingList, key));
+          node = existingList;
+          kind = NodeKind.ARRAY;
+          continue;
+        }
+        if (!last) {
+          LinkedHashMap<String, Object> created = new LinkedHashMap<>();
+          ExactEdit edit = new ExactEdit();
+          edit.op = "set";
+          edit.obj = obj;
+          edit.key = key;
+          edit.value = created;
+          plan.edits.add(edit);
+          plan.trail.add(new Frame(NodeKind.OBJECT, created, key));
+          node = created;
+          kind = NodeKind.OBJECT;
+          continue;
+        }
+        plan.trail.add(new Frame(NodeKind.ARRAY, existingList, key));
+        node = existingList;
+        kind = NodeKind.ARRAY;
+        continue;
+      }
+      if (existing instanceof Map<?, ?> existingMap) {
+        plan.trail.add(new Frame(NodeKind.OBJECT, existingMap, key));
+        node = existingMap;
+        kind = NodeKind.OBJECT;
+        continue;
+      }
+      if (!last && nextWantsArraySlot(segments.get(i + 1))) {
+        throw new XaiopSyntaxError("@ index requires an array", lineNo);
+      }
+      LinkedHashMap<String, Object> created = new LinkedHashMap<>();
+      ExactEdit edit = new ExactEdit();
+      edit.op = "set";
+      edit.obj = obj;
+      edit.key = key;
+      edit.value = created;
+      plan.edits.add(edit);
+      plan.trail.add(new Frame(NodeKind.OBJECT, created, key));
+      node = created;
+      kind = NodeKind.OBJECT;
+    }
+    return plan;
+  }
+
+  private void locateTyped(String path, List<TypedSeg> segments) {
+    Object tree = docKind == DocKind.FRAGMENT ? fragmentEntries : root;
+    NodeKind rootKind =
+        docKind == DocKind.FRAGMENT
+            ? NodeKind.FRAGMENT
+            : (tree instanceof List ? NodeKind.ARRAY : NodeKind.OBJECT);
+    List<Frame> found = fuzzyTyped(tree, rootKind, segments, new ArrayList<>());
+    if (found == null) throw new XaiopSyntaxError("=path not found: " + path, lineNo);
+    stack = found;
+    phase = Phase.ACTIVE;
+  }
+
+  private void broadcastTyped(String path, List<TypedSeg> segments) {
+    Object tree = docKind == DocKind.FRAGMENT ? fragmentEntries : root;
+    NodeKind rootKind =
+        docKind == DocKind.FRAGMENT
+            ? NodeKind.FRAGMENT
+            : (tree instanceof List ? NodeKind.ARRAY : NodeKind.OBJECT);
+    List<List<Frame>> matches = new ArrayList<>();
+    collectTypedMatches(tree, rootKind, segments, matches, new ArrayList<>());
+    if (matches.isEmpty()) throw new XaiopSyntaxError("!path no match: " + path, lineNo);
+    broadcastStacks = new ArrayList<>();
+    for (List<Frame> match : matches) broadcastStacks.add(new ArrayList<>(match));
+    stack = new ArrayList<>(broadcastStacks.get(0));
+    phase = Phase.ACTIVE;
+  }
+
+  private void deleteTyped(List<TypedSeg> segments) {
+    if (broadcastStacks != null) {
+      List<List<Frame>> stacks = broadcastStacks;
+      List<DeletePlan> plans = new ArrayList<>();
+      for (List<Frame> st : stacks) {
+        Frame cur = st.isEmpty() ? null : st.get(st.size() - 1);
+        if (cur == null
+            || (cur.kind != NodeKind.OBJECT
+                && cur.kind != NodeKind.FRAGMENT
+                && cur.kind != NodeKind.ARRAY)) {
+          plans.add(DeletePlan.noop());
+          continue;
+        }
+        plans.add(planDelete(cur.value, cur.kind, segments));
+      }
+      for (DeletePlan plan : plans) assertDeletePlan(plan);
+      applyDeletePlans(plans);
+      stack = new ArrayList<>(stacks.get(0));
+      return;
+    }
+    if (docKind == DocKind.NONE) return;
+    if (docKind == DocKind.FRAGMENT) {
+      throw new XaiopSyntaxError(
+          "&path requires an object document root (fragment root is not allowed)", lineNo);
+    }
+    NodeKind kind = root instanceof List ? NodeKind.ARRAY : NodeKind.OBJECT;
+    DeletePlan plan = planDelete(root, kind, segments);
+    assertDeletePlan(plan);
+    applyDeletePlans(List.of(plan));
+  }
+
+  @SuppressWarnings("unchecked")
+  private DeletePlan planDelete(Object node, NodeKind kind, List<TypedSeg> segments) {
+    for (int i = 0; i < segments.size() - 1; i++) {
+      DeleteStep step = deleteStep(node, kind, segments.get(i));
+      if (step == null) return DeletePlan.noop();
+      node = step.node;
+      kind = step.kind;
+    }
+    Resolved resolved = resolveAgainst(segments.get(segments.size() - 1), kind);
+    if ("key".equals(resolved.kind)) {
+      if ((kind != NodeKind.OBJECT && kind != NodeKind.FRAGMENT)
+          || !(node instanceof Map)
+          || !((Map<String, Object>) node).containsKey(resolved.key)) {
+        return DeletePlan.noop();
+      }
+      Map<String, Object> obj = (Map<String, Object>) node;
+      return DeletePlan.delKey(obj, resolved.key, obj.get(resolved.key));
+    }
+    if (kind != NodeKind.ARRAY) return DeletePlan.noop();
+    List<Object> arr = (List<Object>) node;
+    int idx = "index".equals(resolved.kind) ? resolved.index : addrIndex(arr, resolved.addr);
+    if (idx < 0 || idx >= arr.size()) return DeletePlan.noop();
+    return DeletePlan.delIndex(arr, idx, arr.get(idx));
+  }
+
+  @SuppressWarnings("unchecked")
+  private DeleteStep deleteStep(Object node, NodeKind kind, TypedSeg seg) {
+    Resolved resolved = resolveAgainst(seg, kind);
+    if ("index".equals(resolved.kind) || "addr".equals(resolved.kind)) {
+      if (kind != NodeKind.ARRAY) return null;
+      List<Object> arr = (List<Object>) node;
+      int idx = "index".equals(resolved.kind) ? resolved.index : addrIndex(arr, resolved.addr);
+      if (idx < 0 || idx >= arr.size()) return null;
+      Object el = arr.get(idx);
+      NodeKind ek = jsonKind(el);
+      if (ek == NodeKind.SCALAR) return null;
+      return new DeleteStep(el, ek);
+    }
+    if (kind != NodeKind.OBJECT && kind != NodeKind.FRAGMENT) return null;
+    Map<String, Object> obj = (Map<String, Object>) node;
+    if (!obj.containsKey(resolved.key)) return null;
+    Object child = obj.get(resolved.key);
+    NodeKind ck = jsonKind(child);
+    if (ck == NodeKind.SCALAR) return null;
+    return new DeleteStep(child, ck);
+  }
+
+  private void assertDeletePlan(DeletePlan plan) {
+    if (plan == null || "noop".equals(plan.op)) return;
+    if (plan.target instanceof Map || plan.target instanceof List) {
+      assertDeleteNotOnCursorChain(plan.target);
+      return;
+    }
+    if (!"delIndex".equals(plan.op)) return;
+    List<List<Frame>> stacks = broadcastStacks != null ? broadcastStacks : List.of(stack);
+    for (List<Frame> st : stacks) {
+      for (int i = 1; i < st.size(); i++) {
+        Frame parent = st.get(i - 1);
+        Frame fr = st.get(i);
+        if (parent.kind == NodeKind.ARRAY && parent.value == plan.arr && fr.viaIndex == plan.index) {
+          throw new XaiopSyntaxError("&path deletes a node on the Cursor chain", lineNo);
+        }
+      }
+    }
+  }
+
+  private void applyDeletePlans(List<DeletePlan> plans) {
+    List<DeletePlan> dels = new ArrayList<>();
+    for (DeletePlan plan : plans) {
+      if (plan == null || "noop".equals(plan.op)) continue;
+      boolean dup = false;
+      for (DeletePlan other : dels) {
+        if ("delKey".equals(plan.op)
+            && "delKey".equals(other.op)
+            && other.obj == plan.obj
+            && other.key.equals(plan.key)) dup = true;
+        if ("delIndex".equals(plan.op)
+            && "delIndex".equals(other.op)
+            && other.arr == plan.arr
+            && other.index == plan.index) dup = true;
+      }
+      if (!dup) dels.add(plan);
+    }
+    dels.sort(
+        (a, b) -> {
+          if ("delIndex".equals(a.op) && "delIndex".equals(b.op) && a.arr == b.arr) {
+            return Integer.compare(b.index, a.index);
+          }
+          return 0;
+        });
+    for (DeletePlan plan : dels) {
+      if ("delKey".equals(plan.op)) plan.obj.remove(plan.key);
+      else {
+        plan.arr.remove(plan.index);
+        noteRemove(plan.arr, plan.index);
+      }
+    }
+  }
+
+  private List<Integer> predicateIndices(List<Object> arr, String rest, String raw, boolean all) {
+    int colon = rest.indexOf(':');
+    if (colon < 0) {
+      throw new XaiopSyntaxError("invalid ? selector: " + Json.stringify(raw), lineNo);
+    }
+    String key = logicalName(rest.substring(0, colon));
+    if (key.isEmpty()) throw new XaiopSyntaxError("empty ? predicate key", lineNo);
+    assertName(key, lineNo, symbolKeys);
+    Object want = parseValue(rest.substring(colon + 1), lineNo);
+    List<Integer> indices = new ArrayList<>();
+    for (int i = 0; i < arr.size(); i++) {
+      Object el = arr.get(i);
+      if (el instanceof Map<?, ?> map && map.containsKey(key) && valuesMatch(map.get(key), want)) {
+        indices.add(i);
+        if (!all) break;
+      }
+    }
+    if (indices.isEmpty()) {
+      throw new XaiopSyntaxError("? matched no array elements: " + raw, lineNo);
+    }
+    return indices;
+  }
+
+  private boolean pathHasTypedSegment(String path) {
+    if (path == null || path.isEmpty()) return false;
+    for (String raw : splitKeepEmpty(path)) {
+      if (raw.isEmpty()) continue;
+      if (symbolKeys && raw.charAt(0) == '\u001f') continue;
+      char c = raw.charAt(0);
+      if (c == '?' || c == '\'') return true;
+    }
+    return false;
+  }
+
+  private List<TypedSeg> splitTypedSegments(String path, String op) {
+    if (path == null || path.isEmpty()) {
+      throw new XaiopSyntaxError("empty " + op + " path", lineNo);
+    }
+    if (path.contains(">>")
+        || path.charAt(0) == '>'
+        || path.charAt(path.length() - 1) == '>'
+        || splitKeepEmpty(path).stream().anyMatch(String::isEmpty)) {
+      throw new XaiopSyntaxError("invalid " + op + " path: " + Json.stringify(path), lineNo);
+    }
+    List<TypedSeg> out = new ArrayList<>();
+    for (String raw : splitKeepEmpty(path)) out.add(classifyTypedSegment(raw, op));
+    return out;
+  }
+
+  private TypedSeg classifyTypedSegment(String raw, String op) {
+    if (symbolKeys && !raw.isEmpty() && raw.charAt(0) == '\u001f') {
+      String key = raw.substring(1);
+      assertName(key, lineNo, true);
+      return TypedSeg.key(key);
+    }
+    if (!raw.isEmpty() && raw.charAt(0) == '?') {
+      String rest = raw.substring(1);
+      if (!isIndexSelector(rest)) {
+        throw new XaiopSyntaxError(
+            "invalid " + op + " path segment: " + Json.stringify(raw), lineNo);
+      }
+      return TypedSeg.index(indexValue(rest));
+    }
+    if (!raw.isEmpty() && raw.charAt(0) == '\'') return TypedSeg.quoted(raw);
+    assertName(raw, lineNo, symbolKeys);
+    return TypedSeg.key(raw);
+  }
+
+  private Resolved resolveAgainst(TypedSeg seg, NodeKind parentKind) {
+    if ("index".equals(seg.kind)) return Resolved.index(seg.index);
+    if ("quoted".equals(seg.kind)) {
+      String addr = seg.text.substring(1);
+      if (parentKind == NodeKind.ARRAY && isValidAddress(addr)) return Resolved.addr(addr);
+      return Resolved.key(seg.text);
+    }
+    return Resolved.key(seg.key);
+  }
+
+  private static boolean nextWantsArraySlot(TypedSeg seg) {
+    if (seg == null) return false;
+    if ("index".equals(seg.kind)) return true;
+    return "quoted".equals(seg.kind) && isValidAddress(seg.text.substring(1));
+  }
+
+  private static boolean containsNode(Object root, Object target) {
+    if (root == target) return true;
+    if (root instanceof List<?> list) {
+      for (Object item : list) {
+        if (containsNode(item, target)) return true;
+      }
+      return false;
+    }
+    if (root instanceof Map<?, ?> map) {
+      for (Object item : map.values()) {
+        if (containsNode(item, target)) return true;
+      }
+    }
+    return false;
+  }
+
+  private static List<Frame> trailWith(List<Frame> trail, Frame frame) {
+    if (!trail.isEmpty()) {
+      Frame last = trail.get(trail.size() - 1);
+      if (last.value == frame.value && last.kind == frame.kind) return trail;
+    }
+    List<Frame> out = new ArrayList<>(trail);
+    out.add(frame);
+    return out;
+  }
+
+  @SuppressWarnings("unchecked")
+  private List<Frame> fuzzyTyped(
+      Object node, NodeKind nodeKind, List<TypedSeg> segments, List<Frame> trail) {
+    if (segments.isEmpty()) return trail.isEmpty() ? null : new ArrayList<>(trail);
+    TypedSeg head = segments.get(0);
+    List<TypedSeg> rest = segments.subList(1, segments.size());
+    Resolved resolvedHead = resolveAgainst(head, nodeKind);
+    if ("index".equals(resolvedHead.kind) || "addr".equals(resolvedHead.kind)) {
+      if (nodeKind != NodeKind.ARRAY) {
+        throw new XaiopSyntaxError("= index requires an array", lineNo);
+      }
+      List<Object> arr = (List<Object>) node;
+      int idx =
+          "index".equals(resolvedHead.kind)
+              ? resolvedHead.index
+              : addrIndex(arr, resolvedHead.addr);
+      if (idx < 0 || idx >= arr.size()) {
+        throw new XaiopSyntaxError("= index out of range", lineNo);
+      }
+      Object el = arr.get(idx);
+      List<Frame> base = trailWith(trail, new Frame(NodeKind.ARRAY, node));
+      Frame elFrame = frameForValue(el, null, idx);
+      if (rest.isEmpty()) {
+        List<Frame> out = new ArrayList<>(base);
+        out.add(elFrame);
+        return out;
+      }
+      NodeKind ek = jsonKind(el);
+      if (ek == NodeKind.SCALAR) {
+        throw new XaiopSyntaxError("= index requires an array", lineNo);
+      }
+      List<Frame> next = new ArrayList<>(base);
+      next.add(elFrame);
+      return fuzzyTyped(el, ek, rest, next);
+    }
+    if (nodeKind == NodeKind.ARRAY || node instanceof List) {
+      Frame frame = new Frame(NodeKind.ARRAY, node);
+      List<Object> arr = (List<Object>) node;
+      for (Object el : arr) {
+        if (el instanceof Map || el instanceof List) {
+          List<Frame> hit = fuzzyTyped(el, jsonKind(el), segments, trailWith(trail, frame));
+          if (hit != null) return hit;
+        }
+      }
+      return null;
+    }
+    if (!(node instanceof Map)) return null;
+    Map<String, Object> obj = (Map<String, Object>) node;
+    String key = resolvedHead.key;
+    Frame frame =
+        new Frame(nodeKind == NodeKind.FRAGMENT ? NodeKind.FRAGMENT : NodeKind.OBJECT, obj);
+    List<Frame> nextTrail = trailWith(trail, frame);
+    if (obj.containsKey(key)) {
+      Object child = obj.get(key);
+      NodeKind ck = jsonKind(child);
+      if (rest.isEmpty()) {
+        if (ck == NodeKind.OBJECT || ck == NodeKind.ARRAY) {
+          List<Frame> out = new ArrayList<>(nextTrail);
+          out.add(new Frame(ck, child, key));
+          return out;
+        }
+        return new ArrayList<>(nextTrail);
+      }
+      if (ck == NodeKind.OBJECT || ck == NodeKind.ARRAY) {
+        List<Frame> deeper = new ArrayList<>(nextTrail);
+        deeper.add(new Frame(ck, child, key));
+        List<Frame> hit = fuzzyTyped(child, ck, rest, deeper);
+        if (hit != null) return hit;
+      }
+    }
+    for (Object child : obj.values()) {
+      if (child instanceof Map || child instanceof List) {
+        List<Frame> hit = fuzzyTyped(child, jsonKind(child), segments, nextTrail);
+        if (hit != null) return hit;
+      }
+    }
+    return null;
+  }
+
+  @SuppressWarnings("unchecked")
+  private List<Frame> tryExactTyped(Frame parentFrame, List<Frame> trail, List<TypedSeg> segments) {
+    List<Frame> out = new ArrayList<>(trail);
+    out.add(parentFrame);
+    Object node = parentFrame.value;
+    NodeKind kind = parentFrame.kind;
+    for (int i = 0; i < segments.size(); i++) {
+      boolean last = i == segments.size() - 1;
+      Resolved resolved = resolveAgainst(segments.get(i), kind);
+      if ("index".equals(resolved.kind) || "addr".equals(resolved.kind)) {
+        if (kind != NodeKind.ARRAY) return null;
+        List<Object> arr = (List<Object>) node;
+        int idx = "index".equals(resolved.kind) ? resolved.index : addrIndex(arr, resolved.addr);
+        if (idx < 0 || idx >= arr.size()) return null;
+        Object el = arr.get(idx);
+        out.add(frameForValue(el, null, idx));
+        if (last) return out;
+        NodeKind ek = jsonKind(el);
+        if (ek == NodeKind.SCALAR) return null;
+        node = el;
+        kind = ek;
+        continue;
+      }
+      if (kind != NodeKind.OBJECT && kind != NodeKind.FRAGMENT) return null;
+      Map<String, Object> map = (Map<String, Object>) node;
+      if (!map.containsKey(resolved.key)) return null;
+      Object child = map.get(resolved.key);
+      NodeKind ck = jsonKind(child);
+      if (last) {
+        if (ck == NodeKind.SCALAR) return null;
+        out.add(new Frame(ck, child, resolved.key));
+        return out;
+      }
+      if (ck == NodeKind.SCALAR) return null;
+      out.add(new Frame(ck, child, resolved.key));
+      node = child;
+      kind = ck;
+    }
+    return out;
+  }
+
+  @SuppressWarnings("unchecked")
+  private void collectTypedMatches(
+      Object node,
+      NodeKind nodeKind,
+      List<TypedSeg> segments,
+      List<List<Frame>> out,
+      List<Frame> trail) {
+    if (!(node instanceof Map) && !(node instanceof List)) return;
+    if (node instanceof List || nodeKind == NodeKind.ARRAY) {
+      Frame frame = new Frame(NodeKind.ARRAY, node);
+      TypedSeg head = segments.get(0);
+      boolean headIsSlot =
+          "index".equals(head.kind)
+              || ("quoted".equals(head.kind) && isValidAddress(head.text.substring(1)));
+      if (headIsSlot) {
+        List<Frame> hit = tryExactTyped(frame, trail, segments);
+        if (hit != null) out.add(hit);
+      }
+      List<Frame> childTrail = new ArrayList<>(trail);
+      childTrail.add(frame);
+      for (Object el : (List<Object>) node) {
+        if (el instanceof Map || el instanceof List) {
+          collectTypedMatches(el, jsonKind(el), segments, out, childTrail);
+        }
+      }
+      return;
+    }
+    Map<String, Object> obj = (Map<String, Object>) node;
+    Frame frame =
+        new Frame(nodeKind == NodeKind.FRAGMENT ? NodeKind.FRAGMENT : NodeKind.OBJECT, obj);
+    TypedSeg head = segments.get(0);
+    String startKey =
+        "key".equals(head.kind) ? head.key : "quoted".equals(head.kind) ? head.text : null;
+    List<Frame> matched =
+        startKey != null && obj.containsKey(startKey) ? tryExactTyped(frame, trail, segments) : null;
+    List<Frame> childTrail = new ArrayList<>(trail);
+    childTrail.add(frame);
+    if (matched != null) {
+      out.add(matched);
+      for (Map.Entry<String, Object> entry : obj.entrySet()) {
+        if (entry.getKey().equals(startKey)) continue;
+        Object child = entry.getValue();
+        if (child instanceof Map || child instanceof List) {
+          collectTypedMatches(child, jsonKind(child), segments, out, childTrail);
+        }
+      }
+      return;
+    }
+    for (Object child : obj.values()) {
+      if (child instanceof Map || child instanceof List) {
+        collectTypedMatches(child, jsonKind(child), segments, out, childTrail);
+      }
+    }
+  }
+
+  private static int indexValue(String s) {
+    try {
+      if (s.length() > 18) return Integer.MAX_VALUE;
+      long n = Long.parseLong(s);
+      if (n < 0 || n > Integer.MAX_VALUE) return Integer.MAX_VALUE;
+      return (int) n;
+    } catch (NumberFormatException e) {
+      return Integer.MAX_VALUE;
+    }
+  }
+
+  private static int[] parseIndexRange(String raw) {
+    int dots = raw.indexOf("..");
+    if (dots <= 0) return null;
+    if (raw.indexOf("..", dots + 2) >= 0) return null;
+    String a = raw.substring(0, dots);
+    String b = raw.substring(dots + 2);
+    if (!isIndexSelector(a) || !isIndexSelector(b)) return null;
+    return new int[] {indexValue(a), indexValue(b)};
+  }
+
+  static boolean isValidAddress(String addr) {
+    if (addr == null || addr.isEmpty()) return false;
+    int last = 0;
+    for (int i = 0; i < addr.length(); ) {
+      int cp = addr.codePointAt(i);
+      if (cp <= 0x20 || isAddrForbidden(cp)) return false;
+      last = cp;
+      i += Character.charCount(cp);
+    }
+    return last != '-';
+  }
+
+  private static boolean isAddrForbidden(int cp) {
+    return cp == '>'
+        || cp == '<'
+        || cp == '='
+        || cp == '!'
+        || cp == '&'
+        || cp == ':'
+        || cp == '\''
+        || cp == '?'
+        || cp == '#'
+        || cp == '@'
+        || cp == '%'
+        || cp == '+'
+        || cp == '~'
+        || cp == '^'
+        || cp == '.';
+  }
+
+  private static NodeKind jsonKind(Object value) {
+    if (value instanceof List<?>) return NodeKind.ARRAY;
+    if (value instanceof Map<?, ?>) return NodeKind.OBJECT;
+    return NodeKind.SCALAR;
+  }
+
+  private static Frame frameForValue(Object value, String viaKey, int viaIndex) {
+    return new Frame(jsonKind(value), value, viaKey, viaIndex);
+  }
+
+  private static List<String> splitLiteral(String s, String sep) {
+    List<String> out = new ArrayList<>();
+    int start = 0;
+    int at;
+    while ((at = s.indexOf(sep, start)) >= 0) {
+      out.add(s.substring(start, at));
+      start = at + sep.length();
+    }
+    out.add(s.substring(start));
+    return out;
+  }
+
+  private static final class TypedSeg {
+    final String kind;
+    final String key;
+    final int index;
+    final String text;
+
+    private TypedSeg(String kind, String key, int index, String text) {
+      this.kind = kind;
+      this.key = key;
+      this.index = index;
+      this.text = text;
+    }
+
+    static TypedSeg key(String key) {
+      return new TypedSeg("key", key, -1, null);
+    }
+
+    static TypedSeg index(int index) {
+      return new TypedSeg("index", null, index, null);
+    }
+
+    static TypedSeg quoted(String text) {
+      return new TypedSeg("quoted", null, -1, text);
+    }
+  }
+
+  private static final class Resolved {
+    final String kind;
+    final String key;
+    final int index;
+    final String addr;
+
+    private Resolved(String kind, String key, int index, String addr) {
+      this.kind = kind;
+      this.key = key;
+      this.index = index;
+      this.addr = addr;
+    }
+
+    static Resolved key(String key) {
+      return new Resolved("key", key, -1, null);
+    }
+
+    static Resolved index(int index) {
+      return new Resolved("index", null, index, null);
+    }
+
+    static Resolved addr(String addr) {
+      return new Resolved("addr", null, -1, addr);
+    }
+  }
+
+  private static final class Source {
+    Object parent;
+    String viaMode;
+    String key;
+    int index = -1;
+    String addr;
+    Object value;
+    NodeKind kind;
+  }
+
+  private static final class KeyCreate {
+    Map<String, Object> parent;
+    String key;
+    Map<String, Object> value;
+  }
+
+  private static final class MovePlan {
+    final List<KeyCreate> creates = new ArrayList<>();
+    final List<Frame> trail = new ArrayList<>();
+    Object finalParent;
+    String mode;
+    int index;
+    String key;
+    boolean sameArray;
+    String addr;
+  }
+
+  private static final class AbsRoot {
+    final Object node;
+    final NodeKind kind;
+
+    AbsRoot(Object node, NodeKind kind) {
+      this.node = node;
+      this.kind = kind;
+    }
+  }
+
+  private static final class ExactEdit {
+    String op;
+    Object value;
+    Map<String, Object> obj;
+    String key;
+  }
+
+  private static final class ExactPlan {
+    final List<ExactEdit> edits = new ArrayList<>();
+    final List<Frame> trail = new ArrayList<>();
+  }
+
+  private static final class DeletePlan {
+    final String op;
+    final Map<String, Object> obj;
+    final String key;
+    final List<Object> arr;
+    final int index;
+    final Object target;
+
+    private DeletePlan(
+        String op, Map<String, Object> obj, String key, List<Object> arr, int index, Object target) {
+      this.op = op;
+      this.obj = obj;
+      this.key = key;
+      this.arr = arr;
+      this.index = index;
+      this.target = target;
+    }
+
+    static DeletePlan noop() {
+      return new DeletePlan("noop", null, null, null, -1, null);
+    }
+
+    static DeletePlan delKey(Map<String, Object> obj, String key, Object target) {
+      return new DeletePlan("delKey", obj, key, null, -1, target);
+    }
+
+    static DeletePlan delIndex(List<Object> arr, int index, Object target) {
+      return new DeletePlan("delIndex", null, null, arr, index, target);
+    }
+  }
+
+  private static final class DeleteStep {
+    final Object node;
+    final NodeKind kind;
+
+    DeleteStep(Object node, NodeKind kind) {
+      this.node = node;
+      this.kind = kind;
+    }
   }
 }

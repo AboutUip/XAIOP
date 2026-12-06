@@ -20,6 +20,10 @@ export const LINE_KIND = Object.freeze({
   ARRAY_NAMED: "array_named",
   OBJECT_NAMED: "object_named",
   CONTENT: "content",
+  INSERT: "insert",
+  MOVE: "move",
+  COPY: "copy",
+  RENAME: "rename",
   UNKNOWN: "unknown",
 });
 
@@ -119,6 +123,29 @@ export function classifyLine(line) {
     const view = emptyLineView(raw, LINE_KIND.OBJECT_NAMED);
     view.name = raw.slice(1);
     return view;
+  }
+  // Colon keeps the 0.7 content line (`+2:x`, `~a:1`, `%a:1`).
+  if (raw.indexOf(":") === -1) {
+    if (raw.startsWith("+")) {
+      const view = emptyLineView(raw, LINE_KIND.INSERT);
+      view.path = raw.slice(1);
+      return view;
+    }
+    if (raw.startsWith("~")) {
+      const view = emptyLineView(raw, LINE_KIND.MOVE);
+      view.path = raw.slice(1);
+      return view;
+    }
+    if (raw.startsWith("^")) {
+      const view = emptyLineView(raw, LINE_KIND.COPY);
+      view.path = raw.slice(1);
+      return view;
+    }
+    if (raw.startsWith("%")) {
+      const view = emptyLineView(raw, LINE_KIND.RENAME);
+      view.path = raw.slice(1);
+      return view;
+    }
   }
   const colon = raw.indexOf(":");
   if (colon !== -1) {

@@ -18,8 +18,8 @@ class XaiopTest {
 
   @Test
   void protocolAndSdkVersions() {
-    assertEquals("0.7.0", Xaiop.PROTOCOL_VERSION);
-    assertEquals("0.18.0", Xaiop.SDK_VERSION);
+    assertEquals("0.8.0", Xaiop.PROTOCOL_VERSION);
+    assertEquals("0.19.0", Xaiop.SDK_VERSION);
   }
 
   @Test

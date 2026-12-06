@@ -2,16 +2,20 @@
 
 [English](API.md) · [简体中文](API.zh-CN.md)
 
-**协议版本**: v0.7.0 Frozen  
-**SDK 版本**: **0.18.0**  
+**协议版本**: v0.8.0 Frozen（本树）。登记处协议是 v0.8.0 Frozen  
+**SDK 版本**: **0.19.0**（本树）。PyPI 上的版本是 **0.19.0**  
 **运行时**: **Python ≥ 3.10**  
 **包名**: `xaiop`  
 **代码**: [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/)（`src/xaiop/`）  
 **对等矩阵**: [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · **Node 产品选择目录**: [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md)（可选对照；非跨语言强制） · **封存索引**: [../../meta/releases.zh-CN.md](../../meta/releases.zh-CN.md)
 
-> 稳定版，在可观察语义层面与 Node **0.18.0** 对齐（无 browser）。见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)。
+> 本树 **0.19.0**，协议 **0.8.0** Frozen（无 browser）。PyPI 上的版本是 **0.19.0**。见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)。
 
 ---
+
+## 生成器
+
+`compile_ops`、`compile_statement`、`compile_changes`、`encode_absolute`。默认 `encode` 不发出新算子。按下标插入标量或数组是编译错误。元素地址不进入物化 JSON。
 
 ## 0. 运行时范围与入口
 
@@ -28,7 +32,7 @@
 | 浏览器包（`xaiop/browser`） | **无** — 不在范围内（与 Java 相同） |
 | 同步优先的公共 API | **是** — 默认阻塞；异步显式（`push_async`，`send` / `done` 返回的 `Future`） |
 | 可选 extras | `[http]` → `httpx`；`[ws]` → `websockets` |
-| 线语义 | 与 Node / Java 同一协议包 **0.7.0** Frozen |
+| 线语义 | 与 Node / Java 同一协议包：本树 **0.8.0** Frozen；登记处协议是 **0.8.0** Frozen |
 
 ### 惯用法（Node → Python）
 

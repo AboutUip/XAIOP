@@ -88,6 +88,15 @@ function isOperatorHead(cp) {
   );
 }
 
+/** `+ ~ ^ % '` join the line-start set. A colon on that line is still content. */
+function isDeferredOpHead(cp) {
+  return cp === 43 || cp === 126 || cp === 94 || cp === 37 || cp === 39;
+}
+
+function isLineStartByte(cp) {
+  return isOperatorHead(cp) || isDeferredOpHead(cp);
+}
+
 function isSdkControlLine(line) {
   return line.length >= 2 && line.charCodeAt(0) === 35 && line.charCodeAt(1) === 33;
 }
@@ -961,7 +970,12 @@ export class XaiopByteParser {
         return;
       }
       const cp = ch.codePointAt(0);
-      this.state = isOperatorHead(cp) ? "struct" : "key";
+      if (isDeferredOpHead(cp)) {
+        // Same key/colon scan as 0.7 so `+2:x` and `'k:v` stay content events.
+        this.state = "key";
+        return;
+      }
+      this.state = isLineStartByte(cp) ? "struct" : "key";
       return;
     }
     if (eol) {
@@ -1700,6 +1714,7 @@ function lineShape(line) {
 function isContentLine(line) {
   if (!line) return false;
   const head = line.charCodeAt(0);
+  if (isDeferredOpHead(head)) return line.indexOf(":") !== -1;
   if (isOperatorHead(head)) return false;
   return line.indexOf(":") !== -1;
 }

@@ -5,8 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Package | `@xuan0104/xaiop` (npm) |
-| SDK | **0.17.0** (TypeScript) |
-| Protocol package | **0.7.0** Frozen |
+| SDK | **0.19.0** (TypeScript) |
+| Protocol package | **0.8.0** Frozen |
 | Runtime | Node.js ≥ 18 (default entry); browsers → `@xuan0104/xaiop/browser` |
 | Code | [../../../xaiop-sdk/nodejs/](../../../xaiop-sdk/nodejs/) (`src/` → `dist/`) |
 
@@ -29,7 +29,7 @@ import { parseSync, encodeSync } from "@xuan0104/xaiop/core";        // isomorph
 
 ## Install
 
-Previous npm scope `@bylan280/xaiop` stopped at **0.15.1**. This package is **`@xuan0104/xaiop` 0.17.0**.
+Previous npm scope `@bylan280/xaiop` stopped at **0.15.1**. This package is **`@xuan0104/xaiop` 0.19.0**.
 
 ```bash
 npm install @xuan0104/xaiop

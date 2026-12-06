@@ -34,8 +34,8 @@ function countDotLines(wire) {
   return wire.split(/\r?\n/).filter((l) => l === ".").length;
 }
 
-test("protocol version 0.7.0 Content escape", () => {
-  assert.equal(PROTOCOL_VERSION, "0.7.0");
+test("protocol version 0.8.0 Content escape", () => {
+  assert.equal(PROTOCOL_VERSION, "0.8.0");
 });
 
 test("static + free encodeSync / encode / encodeAsync agree", async () => {

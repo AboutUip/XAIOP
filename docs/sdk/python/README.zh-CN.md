@@ -7,18 +7,18 @@
 | 包名 | `xaiop` |
 | 轨道 | **官方产品 SDK** |
 | 协议 | **0.7.0** Frozen（`PROTOCOL_VERSION`） |
-| SDK | `0.17.0`（`SDK_VERSION`） |
+| SDK | `0.19.0`（`SDK_VERSION`） |
 | 代码 | [../../../xaiop-sdk/python/](../../../xaiop-sdk/python/) |
 | **API 参考** | **[API.zh-CN.md](API.zh-CN.md)**（权威表面） |
 | 对等 | **[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)** |
 
-官方端口对齐 Node `xaiop` **0.17.0** 产品面（无 browser）。线文协议为 **0.7.0** Frozen。
+官方端口对齐 Node `xaiop` **0.19.0** 产品面（无 browser）。线文协议为 **0.8.0** Frozen。
 
 完整 Python API（parse / encode / engine / stream / WS / control / types）见 **[API.zh-CN.md](API.zh-CN.md)**。
 
 ## 状态
 
-**0.17.0** 已上 [PyPI](https://pypi.org/project/xaiop/0.17.0/)。产品面在可观察语义层面与 Node **0.17.0** 对齐（见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)）。
+**0.19.0** 已上 [PyPI](https://pypi.org/project/xaiop/0.19.0/)。产品面在可观察语义层面与 Node **0.19.0** 对齐（见 [ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md)）。
 
 ## 公共 API（节选）
 

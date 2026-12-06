@@ -21,6 +21,8 @@ from .parse import LiveParser, parse_value
 BYTE_MODE = {"WALK": "walk", "ADDRESSABLE": "addressable"}
 SINK_MODE = {"APPEND": "append", "REPLACE": "replace", "CLONE": "clone"}
 _ADDRESS_HEADS = set("=@!?&")
+# `+ ~ ^ % '` join the line-start set. A colon on that line is still content.
+_DEFERRED_HEADS = frozenset("+~^%'")
 _WS = re.compile(r"\s")
 # Stop at the nearest delimiter. A newline search that runs to EOL, then a
 # second search for "\", repeats the tail once per Content escape.
@@ -78,7 +80,14 @@ def _line_shape(line: str) -> str:
 
 
 def _is_content_line(line: str) -> bool:
-    return bool(line) and not _operator_head(line[0]) and ":" in line
+    if not line:
+        return False
+    head = line[0]
+    if _deferred_op_head(head):
+        return ":" in line
+    if _operator_head(head):
+        return False
+    return ":" in line
 
 
 def _sanitize_name(name: str) -> str:
@@ -273,6 +282,14 @@ def _strip_line_prefix(message: str) -> str:
 
 def _operator_head(ch: str) -> bool:
     return ch in "><=!&#.-@?"
+
+
+def _deferred_op_head(ch: str) -> bool:
+    return ch in _DEFERRED_HEADS
+
+
+def _line_start_byte(ch: str) -> bool:
+    return _operator_head(ch) or _deferred_op_head(ch)
 
 
 def _control_line(line: str) -> bool:
@@ -967,7 +984,11 @@ class XaiopByteParser:
                 self._open_content()
                 self.state = "gap"
                 return
-            self.state = "struct" if _operator_head(ch) else "key"
+            if _deferred_op_head(ch):
+                # Same key/colon scan as 0.7 so `+2:x` and `'k:v` stay content events.
+                self.state = "key"
+                return
+            self.state = "struct" if _line_start_byte(ch) else "key"
             return
         if eol:
             if ch == "\r":

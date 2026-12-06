@@ -1,0 +1,1046 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "insert.append-and-enter",
+      "kind": "parse",
+      "wire": ">\n>arr-\n:a\n:b\n+2\nk:1\n",
+      "expect": { "arr": ["a", "b", { "k": 1 }] },
+      "cursor": [{ "path": ["arr", 2], "kind": "object", "length": -1 }]
+    },
+    {
+      "id": "insert.at-zero",
+      "kind": "parse",
+      "wire": ">\n>arr-\n:a\n:b\n+0\nk:1\n",
+      "expect": { "arr": [{ "k": 1 }, "a", "b"] }
+    },
+    {
+      "id": "insert.middle",
+      "kind": "parse",
+      "wire": ">\n>arr-\n:a\n:b\n+1\nk:1\n",
+      "expect": { "arr": ["a", { "k": 1 }, "b"] }
+    },
+    {
+      "id": "insert.empty-array",
+      "kind": "parse",
+      "wire": "-\n+0\nk:1\n",
+      "expect": [{ "k": 1 }]
+    },
+    {
+      "id": "insert.with-address",
+      "kind": "parse",
+      "wire": ">\n>arr-\n:a\n:b\n+1'item\nk:1\n<\n?'item\nhit:1\n",
+      "expect": { "arr": ["a", { "k": 1, "hit": 1 }, "b"] }
+    },
+    {
+      "id": "insert.out-of-range",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n:a\n+2\n"
+    },
+    {
+      "id": "insert.leading-zero",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n:a\n+02\n"
+    },
+    {
+      "id": "insert.not-array",
+      "kind": "rollback",
+      "prefix": ">\nk:1\n",
+      "line": "+0",
+      "expect": { "k": 1 },
+      "cursor": [{ "path": [], "kind": "object", "length": -1 }]
+    },
+    {
+      "id": "insert.not-plus-n-value",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n+1 value\n"
+    },
+    {
+      "id": "content.plus-count",
+      "kind": "parse",
+      "wire": ">\n+count:1\n+2:x\n",
+      "expect": { "+count": 1, "+2": "x" }
+    },
+    {
+      "id": "move.same-array",
+      "kind": "parse",
+      "wire": "-\n:a\n:b\n:c\n~?0>>?2\n",
+      "expect": ["b", "a", "c"],
+      "cursor": [{ "path": [1], "kind": "scalar", "length": -1 }]
+    },
+    {
+      "id": "move.scalar-onto-key-stands-on-object",
+      "kind": "parse",
+      "wire": ">\n>arr-\n:a\n:b\n<\n>dest\n<\n~arr>?1>>dest>slot\nk:1\n",
+      "expect": { "arr": ["a"], "dest": { "slot": "b", "k": 1 } }
+    },
+    {
+      "id": "move.object-enters-value",
+      "kind": "parse",
+      "wire": ">\n>arr-\n>\nid:a\n<\n<\n>dest\n<\n~arr>?0>>dest>obj\nn:2\n",
+      "expect": { "arr": [], "dest": { "obj": { "id": "a", "n": 2 } } }
+    },
+    {
+      "id": "move.single-gt",
+      "kind": "parse_error",
+      "wire": ">\na:1\n~a>b\n"
+    },
+    {
+      "id": "move.target-exists",
+      "kind": "rollback",
+      "prefix": ">\n>a\nx:1\n<\n>b\ny:1\n<\n",
+      "line": "~a>>b>y",
+      "expect": { "a": { "x": 1 }, "b": { "y": 1 } },
+      "cursor": [{ "path": [], "kind": "object", "length": -1 }]
+    },
+    {
+      "id": "move.same-index",
+      "kind": "parse_error",
+      "wire": "-\n:a\n:b\n~?0>>?0\n"
+    },
+    {
+      "id": "move.next-index",
+      "kind": "parse_error",
+      "wire": "-\n:a\n:b\n~?0>>?1\n"
+    },
+    {
+      "id": "move.into-subtree",
+      "kind": "rollback",
+      "prefix": ">\n>box-\n>\nid:a\n<\n<\n",
+      "line": "~box>?0>>box>?0>kid",
+      "expect": { "box": [{ "id": "a" }] }
+    },
+    {
+      "id": "move.array-then-key",
+      "kind": "rollback",
+      "prefix": ">\n>arr-\n:a\n<\nk:1\n",
+      "line": "~k>>arr>child",
+      "expect": { "arr": ["a"], "k": 1 }
+    },
+    {
+      "id": "move.fragment",
+      "kind": "rollback",
+      "prefix": "a:1\n",
+      "line": "~a>>b",
+      "expect": { "a": 1 }
+    },
+    {
+      "id": "move.to-front",
+      "kind": "parse",
+      "wire": "-\n:a\n:b\n:c\n~?2>>?0\n",
+      "expect": ["c", "a", "b"]
+    },
+    {
+      "id": "copy.into-descendant",
+      "kind": "parse",
+      "wire": ">\n>box-\n>\nid:a\n<\n<\n^box>?0>>box>?0>kid\nn:2\n",
+      "expect": { "box": [{ "id": "a", "kid": { "id": "a", "n": 2 } }] }
+    },
+    {
+      "id": "copy.drops-address",
+      "kind": "parse",
+      "wire": ">\n>src-\n>'a\nn:1\n<\n^src>>dst\n.\n@src\n?'a\nhit:1\n",
+      "expect": { "src": [{ "n": 1, "hit": 1 }], "dst": [{ "n": 1 }] }
+    },
+    {
+      "id": "copy.dest-has-no-address",
+      "kind": "parse_error",
+      "wire": ">\n>src-\n>'a\nn:1\n<\n^src>>dst\n.\n@dst\n?'a\n"
+    },
+    {
+      "id": "path.index-at",
+      "kind": "parse",
+      "wire": ">\n>orders-\nid:a\nid:b\nid:c\n.\n@orders>?2\nx:1\n",
+      "expect": { "orders": [{ "id": "a" }, { "id": "b" }, { "id": "c", "x": 1 }] }
+    },
+    {
+      "id": "path.key-not-index",
+      "kind": "parse",
+      "wire": ">\n>orders-\nid:a\n.\n@orders>2\nx:1\n",
+      "expect": { "orders": { "2": { "x": 1 } } }
+    },
+    {
+      "id": "path.locate-index",
+      "kind": "parse",
+      "wire": ">\n>wrap\n>orders-\nid:a\nid:b\nid:c\n=orders>?2\nx:1\n",
+      "expect": { "wrap": { "orders": [{ "id": "a" }, { "id": "b" }, { "id": "c", "x": 1 }] } }
+    },
+    {
+      "id": "path.broadcast-index",
+      "kind": "parse",
+      "wire": ">\n>orders-\nid:a\nid:b\nid:c\n.\n!orders>?2\nx:1\n",
+      "expect": { "orders": [{ "id": "a" }, { "id": "b" }, { "id": "c", "x": 1 }] }
+    },
+    {
+      "id": "path.delete-index",
+      "kind": "parse",
+      "wire": ">\n>orders-\n:a\n:b\n.\n&orders>?0\nz:1\n",
+      "expect": { "orders": ["b"], "z": 1 }
+    },
+    {
+      "id": "path.delete-key-not-index",
+      "kind": "parse",
+      "wire": ">\n>orders-\n:a\n:b\n.\n&orders>0\nz:1\n",
+      "expect": { "orders": ["a", "b"], "z": 1 }
+    },
+    {
+      "id": "path.delete-oob-noop",
+      "kind": "parse",
+      "wire": ">\n>orders-\n:a\n.\n&orders>?5\nz:1\n",
+      "expect": { "orders": ["a"], "z": 1 }
+    },
+    {
+      "id": "path.at-oob",
+      "kind": "rollback",
+      "prefix": ">\n>orders-\n:a\n<\n",
+      "line": "@orders>?5",
+      "expect": { "orders": ["a"] }
+    },
+    {
+      "id": "path.at-does-not-create-for-index",
+      "kind": "rollback",
+      "prefix": ">\nk:1\n",
+      "line": "@missing>?0",
+      "expect": { "k": 1 },
+      "cursor": [{ "path": [], "kind": "object", "length": -1 }]
+    },
+    {
+      "id": "path.bad-question",
+      "kind": "parse_error",
+      "wire": ">\n>orders-\n:a\n.\n@orders>?2x\n"
+    },
+    {
+      "id": "path.leading-zero",
+      "kind": "parse_error",
+      "wire": ">\n>orders-\n:a\n.\n@orders>?01\n"
+    },
+    {
+      "id": "path.root-index",
+      "kind": "parse",
+      "wire": "-\nid:a\nid:b\n.\n@?1\nx:1\n",
+      "expect": [{ "id": "a" }, { "id": "b", "x": 1 }]
+    },
+    {
+      "id": "path.symbol-key-question",
+      "kind": "parse",
+      "symbolKeys": true,
+      "wire": ">\n@\u001f?2\nk:1\n",
+      "expect": { "?2": { "k": 1 } }
+    },
+    {
+      "id": "rename.same-value-stays",
+      "kind": "parse",
+      "wire": ">\n>holder\n>child\nn:1\n<\n%child>kid\nx:1\n",
+      "expect": { "holder": { "kid": { "n": 1 }, "x": 1 } },
+      "cursor": [{ "path": ["holder"], "kind": "object", "length": -1 }]
+    },
+    {
+      "id": "rename.target-exists",
+      "kind": "rollback",
+      "prefix": ">\n>holder\na:1\nb:2\n",
+      "line": "%a>b",
+      "expect": { "holder": { "a": 1, "b": 2 } }
+    },
+    {
+      "id": "rename.not-object",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n:a\n%a>b\n"
+    },
+    {
+      "id": "select.range-inclusive",
+      "kind": "parse",
+      "wire": ">\n>rows-\n>\nn:0\n<\n>\nn:1\n<\n>\nn:2\n<\n>\nn:3\n<\n?1..2\nhit:true\n",
+      "expect": {
+        "rows": [
+          { "n": 0 },
+          { "n": 1, "hit": true },
+          { "n": 2, "hit": true },
+          { "n": 3 }
+        ]
+      }
+    },
+    {
+      "id": "select.range-singleton-broadcast-write",
+      "kind": "parse",
+      "wire": ">\n>rows-\n>\nn:0\n<\n>\nn:1\n<\n?1..1\nhit:true\n",
+      "expect": { "rows": [{ "n": 0 }, { "n": 1, "hit": true }] }
+    },
+    {
+      "id": "select.range-then-bare-amp",
+      "kind": "parse",
+      "wire": ">\n>arr-\n:a\n:b\n:c\n:d\n:e\n?1..3\n&\n:z\n",
+      "expect": { "arr": ["a", "e", "z"] }
+    },
+    {
+      "id": "select.range-reversed",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n:a\n:b\n?1..0\n"
+    },
+    {
+      "id": "select.range-oob",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n:a\n?0..3\n"
+    },
+    {
+      "id": "select.range-empty",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n?0..0\n"
+    },
+    {
+      "id": "select.last",
+      "kind": "parse",
+      "wire": ">\n>rows-\n>\nn:0\n<\n>\nn:1\n<\n?-1\nhit:true\n",
+      "expect": { "rows": [{ "n": 0 }, { "n": 1, "hit": true }] }
+    },
+    {
+      "id": "select.last-empty",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n?-1\n"
+    },
+    {
+      "id": "address.not-in-json",
+      "kind": "parse",
+      "wire": ">\n>arr-\n>'item\nk:1\n",
+      "expect": { "arr": [{ "k": 1 }] }
+    },
+    {
+      "id": "address.object-cursor-is-key",
+      "kind": "parse",
+      "wire": ">\n>'item\nk:1\n",
+      "expect": { "'item": { "k": 1 } }
+    },
+    {
+      "id": "address.scalar-append",
+      "kind": "parse",
+      "wire": ">\n>arr-\n'n 1\n's hello world\n",
+      "expect": { "arr": [1, "hello world"] },
+      "cursor": [{ "path": ["arr"], "kind": "array", "length": 2 }]
+    },
+    {
+      "id": "address.colon-string",
+      "kind": "parse",
+      "wire": ">\n>arr-\n:'item value\n:'item\n",
+      "expect": { "arr": ["'item value", "'item"] }
+    },
+    {
+      "id": "address.predicate-not-address",
+      "kind": "parse",
+      "wire": ">\n>arr-\n>\n'id:a\n<\n>\n'id:b\n<\n?'id:a\nx:1\n",
+      "expect": { "arr": [{ "'id": "a", "x": 1 }, { "'id": "b" }] }
+    },
+    {
+      "id": "address.select-by-address",
+      "kind": "parse",
+      "wire": ">\n>arr-\n>'item\nid:a\n<\n?'item\nx:1\n",
+      "expect": { "arr": [{ "id": "a", "x": 1 }] }
+    },
+    {
+      "id": "address.predicate-by-field",
+      "kind": "parse",
+      "wire": ">\n>arr-\n>\nid:a\n<\n>\nid:b\n<\n?id:a\nx:1\n",
+      "expect": { "arr": [{ "id": "a", "x": 1 }, { "id": "b" }] }
+    },
+    {
+      "id": "address.duplicate",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n>'item\n<\n>'item\n"
+    },
+    {
+      "id": "address.reuse-after-delete",
+      "kind": "parse",
+      "wire": ">\n>arr-\n>'item\nn:1\n<\n?0\n&\n>'item\nn:2\n",
+      "expect": { "arr": [{ "n": 2 }] }
+    },
+    {
+      "id": "address.select-after-delete",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n>'item\nn:1\n<\n?0\n&\n?'item\n"
+    },
+    {
+      "id": "address.follows-insert",
+      "kind": "parse",
+      "wire": ">\n>arr-\n>'keep\nn:1\n<\n:z\n+0\nm:1\n<\n?'keep\nhit:1\n",
+      "expect": { "arr": [{ "m": 1 }, { "n": 1, "hit": 1 }, "z"] }
+    },
+    {
+      "id": "address.follows-delete",
+      "kind": "parse",
+      "wire": ">\n>arr-\n:gone\n>'keep\nn:1\n<\n?0\n&\n?'keep\nhit:1\n",
+      "expect": { "arr": [{ "n": 1, "hit": 1 }] }
+    },
+    {
+      "id": "address.two-arrays",
+      "kind": "parse",
+      "wire": ">\n>a-\n>'item\nn:1\n<\n<\n>b-\n>'item\nn:2\n<\n.\n@b\n?'item\nx:1\n",
+      "expect": { "a": [{ "n": 1 }], "b": [{ "n": 2, "x": 1 }] }
+    },
+    {
+      "id": "address.at-path",
+      "kind": "parse",
+      "wire": ">\n>arr-\n>'item\nn:1\n<\n.\n@arr>'item\nx:1\n",
+      "expect": { "arr": [{ "n": 1, "x": 1 }] }
+    },
+    {
+      "id": "address.scalar-not-array",
+      "kind": "rollback",
+      "prefix": ">\nk:1\n",
+      "line": "'item 1",
+      "expect": { "k": 1 }
+    },
+    {
+      "id": "address.scalar-no-space",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n'item\n"
+    },
+    {
+      "id": "broadcast.insert",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n>\nk:1\n<\n>\nk:2\n<\n?*\n+0\n"
+    },
+    {
+      "id": "broadcast.move",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n>\nk:1\n<\n?*\n~a>>b\n"
+    },
+    {
+      "id": "broadcast.copy",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n>\nk:1\n<\n?*\n^a>>b\n"
+    },
+    {
+      "id": "broadcast.rename",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n>\nk:1\n<\n?*\n%k>z\n"
+    },
+    {
+      "id": "broadcast.range-then-insert",
+      "kind": "parse_error",
+      "wire": ">\n>arr-\n:a\n:b\n:c\n?0..1\n+0\n"
+    },
+    {
+      "id": "gen.append.object",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n",
+      "expectWire": "@arr\n>\nk:1\n",
+      "expect": { "arr": [{ "k": 1 }] },
+      "named": {
+        "op": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.append.object-nested",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n",
+      "expectWire": "@arr\n>\nk:1\n>child\nn:2\n<\n>items-\n:a\n>\ng:3\n<\n<\n",
+      "expect": { "arr": [{ "k": 1, "child": { "n": 2 }, "items": ["a", { "g": 3 }] }] },
+      "named": {
+        "op": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": {
+          "object": [
+            { "key": "k", "value": { "scalar": 1 } },
+            { "key": "child", "value": { "object": [{ "key": "n", "value": { "scalar": 2 } }] } },
+            {
+              "key": "items",
+              "value": {
+                "array": [
+                  { "scalar": "a" },
+                  { "object": [{ "key": "g", "value": { "scalar": 3 } }] }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "statement": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": {
+          "object": [
+            { "key": "k", "value": { "scalar": 1 } },
+            { "key": "child", "value": { "object": [{ "key": "n", "value": { "scalar": 2 } }] } },
+            {
+              "key": "items",
+              "value": {
+                "array": [
+                  { "scalar": "a" },
+                  { "object": [{ "key": "g", "value": { "scalar": 3 } }] }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "event": {
+        "verb": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": {
+          "object": [
+            { "key": "k", "value": { "scalar": 1 } },
+            { "key": "child", "value": { "object": [{ "key": "n", "value": { "scalar": 2 } }] } },
+            {
+              "key": "items",
+              "value": {
+                "array": [
+                  { "scalar": "a" },
+                  { "object": [{ "key": "g", "value": { "scalar": 3 } }] }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gen.append.object-address",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n",
+      "expectWire": "@arr\n>'item\nk:1\n",
+      "expect": { "arr": [{ "k": 1 }] },
+      "named": {
+        "op": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "address": "item",
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "address": "item",
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "address": "item",
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.append.scalar",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n",
+      "expectWire": "@arr\n:1\n",
+      "expect": { "arr": [1] },
+      "named": {
+        "op": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": { "scalar": 1 }
+      },
+      "statement": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": { "scalar": 1 }
+      },
+      "event": {
+        "verb": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "value": { "scalar": 1 }
+      }
+    },
+    {
+      "id": "gen.append.scalar-address",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n",
+      "expectWire": "@arr\n'n 1\n",
+      "expect": { "arr": [1] },
+      "named": {
+        "op": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "address": "n",
+        "value": { "scalar": 1 }
+      },
+      "statement": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "address": "n",
+        "value": { "scalar": 1 }
+      },
+      "event": {
+        "verb": "append",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "address": "n",
+        "value": { "scalar": 1 }
+      }
+    },
+    {
+      "id": "gen.append.scalars",
+      "kind": "generate",
+      "expectWire": "@box\n>\nn:null\nt:true\nf:false\ns: true\ne:a\\nb\n",
+      "expect": { "box": { "n": null, "t": true, "f": false, "s": "true", "e": "a\nb" } },
+      "named": {
+        "op": "append",
+        "path": [{ "kind": "key", "key": "box" }],
+        "value": {
+          "object": [
+            { "key": "n", "value": { "scalar": null } },
+            { "key": "t", "value": { "scalar": true } },
+            { "key": "f", "value": { "scalar": false } },
+            { "key": "s", "value": { "scalar": "true" } },
+            { "key": "e", "value": { "scalar": "a\nb" } }
+          ]
+        }
+      },
+      "statement": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "box" }],
+        "value": {
+          "object": [
+            { "key": "n", "value": { "scalar": null } },
+            { "key": "t", "value": { "scalar": true } },
+            { "key": "f", "value": { "scalar": false } },
+            { "key": "s", "value": { "scalar": "true" } },
+            { "key": "e", "value": { "scalar": "a\nb" } }
+          ]
+        }
+      },
+      "event": {
+        "verb": "append",
+        "path": [{ "kind": "key", "key": "box" }],
+        "value": {
+          "object": [
+            { "key": "n", "value": { "scalar": null } },
+            { "key": "t", "value": { "scalar": true } },
+            { "key": "f", "value": { "scalar": false } },
+            { "key": "s", "value": { "scalar": "true" } },
+            { "key": "e", "value": { "scalar": "a\nb" } }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gen.append.symbol-key",
+      "kind": "generate",
+      "symbolKeys": true,
+      "expectWire": "@\u001f?k\n>\nn:1\n",
+      "expect": { "?k": { "n": 1 } },
+      "named": {
+        "op": "append",
+        "path": [{ "kind": "key", "key": "?k" }],
+        "value": { "object": [{ "key": "n", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "?k" }],
+        "value": { "object": [{ "key": "n", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "append",
+        "path": [{ "kind": "key", "key": "?k" }],
+        "value": { "object": [{ "key": "n", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.insert-at.object",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n:a\n:b\n",
+      "expectWire": "@arr\n+1\nk:1\n",
+      "expect": { "arr": ["a", { "k": 1 }, "b"] },
+      "named": {
+        "op": "insert_at",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 1,
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "insert_at",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 1,
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 1,
+        "value": { "object": [{ "key": "k", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.insert-at.object-address",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n:z\n",
+      "expectWire": "@arr\n+0'item\nm:1\n",
+      "expect": { "arr": [{ "m": 1 }, "z"] },
+      "named": {
+        "op": "insert_at",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "address": "item",
+        "value": { "object": [{ "key": "m", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "insert_at",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "address": "item",
+        "value": { "object": [{ "key": "m", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "address": "item",
+        "value": { "object": [{ "key": "m", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.insert-at.scalar",
+      "kind": "generate",
+      "error": true,
+      "named": {
+        "op": "insert_at",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "value": { "scalar": 1 }
+      },
+      "statement": {
+        "verb": "insert_at",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "value": { "scalar": 1 }
+      },
+      "event": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "value": { "scalar": 1 }
+      }
+    },
+    {
+      "id": "gen.insert-at.array",
+      "kind": "generate",
+      "error": true,
+      "named": {
+        "op": "insert_at",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "value": { "array": [{ "scalar": 1 }] }
+      },
+      "statement": {
+        "verb": "insert_at",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "value": { "array": [{ "scalar": 1 }] }
+      },
+      "event": {
+        "verb": "insert",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "index": 0,
+        "value": { "array": [{ "scalar": 1 }] }
+      }
+    },
+    {
+      "id": "gen.update",
+      "kind": "generate",
+      "prefix": ">\n>holder\nn:1\n",
+      "expectWire": "@holder\nx:1\n",
+      "expect": { "holder": { "n": 1, "x": 1 } },
+      "named": {
+        "op": "update",
+        "path": [{ "kind": "key", "key": "holder" }],
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "update",
+        "path": [{ "kind": "key", "key": "holder" }],
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "set",
+        "path": [{ "kind": "key", "key": "holder" }],
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.update.index",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n>\nid:a\n<\n",
+      "expectWire": "@arr\n?0\nx:1\n",
+      "expect": { "arr": [{ "id": "a", "x": 1 }] },
+      "named": {
+        "op": "update",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "index", "index": 0 },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "update",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "index", "index": 0 },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "set",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "index", "index": 0 },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.update.field",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n>\nid:a\n<\n>\nid:b\n<\n",
+      "expectWire": "@arr\n?id:a\nx:1\n",
+      "expect": { "arr": [{ "id": "a", "x": 1 }, { "id": "b" }] },
+      "named": {
+        "op": "update",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "field", "key": "id", "value": "a" },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "update",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "field", "key": "id", "value": "a" },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "set",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "field", "key": "id", "value": "a" },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.update.range",
+      "kind": "generate",
+      "prefix": ">\n>rows-\n>\nn:0\n<\n>\nn:1\n<\n>\nn:2\n<\n>\nn:3\n<\n",
+      "expectWire": "@rows\n?1..2\nhit:true\n",
+      "expect": {
+        "rows": [{ "n": 0 }, { "n": 1, "hit": true }, { "n": 2, "hit": true }, { "n": 3 }]
+      },
+      "named": {
+        "op": "update",
+        "path": [{ "kind": "key", "key": "rows" }],
+        "select": { "kind": "range", "start": 1, "end": 2 },
+        "value": { "object": [{ "key": "hit", "value": { "scalar": true } }] }
+      },
+      "statement": {
+        "verb": "update",
+        "path": [{ "kind": "key", "key": "rows" }],
+        "select": { "kind": "range", "start": 1, "end": 2 },
+        "value": { "object": [{ "key": "hit", "value": { "scalar": true } }] }
+      },
+      "event": {
+        "verb": "set",
+        "path": [{ "kind": "key", "key": "rows" }],
+        "select": { "kind": "range", "start": 1, "end": 2 },
+        "value": { "object": [{ "key": "hit", "value": { "scalar": true } }] }
+      }
+    },
+    {
+      "id": "gen.update.last",
+      "kind": "generate",
+      "prefix": ">\n>rows-\n>\nn:0\n<\n>\nn:1\n<\n",
+      "expectWire": "@rows\n?-1\nhit:true\n",
+      "expect": { "rows": [{ "n": 0 }, { "n": 1, "hit": true }] },
+      "named": {
+        "op": "update",
+        "path": [{ "kind": "key", "key": "rows" }],
+        "select": { "kind": "last" },
+        "value": { "object": [{ "key": "hit", "value": { "scalar": true } }] }
+      },
+      "statement": {
+        "verb": "update",
+        "path": [{ "kind": "key", "key": "rows" }],
+        "select": { "kind": "last" },
+        "value": { "object": [{ "key": "hit", "value": { "scalar": true } }] }
+      },
+      "event": {
+        "verb": "set",
+        "path": [{ "kind": "key", "key": "rows" }],
+        "select": { "kind": "last" },
+        "value": { "object": [{ "key": "hit", "value": { "scalar": true } }] }
+      }
+    },
+    {
+      "id": "gen.update.address",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n>'item\nid:a\n<\n",
+      "expectWire": "@arr\n?'item\nx:1\n",
+      "expect": { "arr": [{ "id": "a", "x": 1 }] },
+      "named": {
+        "op": "update",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "address", "address": "item" },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      },
+      "statement": {
+        "verb": "update",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "address", "address": "item" },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      },
+      "event": {
+        "verb": "set",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "address", "address": "item" },
+        "value": { "object": [{ "key": "x", "value": { "scalar": 1 } }] }
+      }
+    },
+    {
+      "id": "gen.delete",
+      "kind": "generate",
+      "prefix": ">\n>holder\nn:1\nx:1\n",
+      "expectWire": "&holder>x\n",
+      "expect": { "holder": { "n": 1 } },
+      "named": {
+        "op": "delete",
+        "path": [{ "kind": "key", "key": "holder" }, { "kind": "key", "key": "x" }]
+      },
+      "statement": {
+        "verb": "delete",
+        "path": [{ "kind": "key", "key": "holder" }, { "kind": "key", "key": "x" }]
+      },
+      "event": {
+        "verb": "delete",
+        "path": [{ "kind": "key", "key": "holder" }, { "kind": "key", "key": "x" }]
+      }
+    },
+    {
+      "id": "gen.delete.index",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n:a\n:b\n<\n",
+      "expectWire": "&arr>?0\n",
+      "expect": { "arr": ["b"] },
+      "named": {
+        "op": "delete",
+        "path": [{ "kind": "key", "key": "arr" }, { "kind": "index", "index": 0 }]
+      },
+      "statement": {
+        "verb": "delete",
+        "path": [{ "kind": "key", "key": "arr" }, { "kind": "index", "index": 0 }]
+      },
+      "event": {
+        "verb": "delete",
+        "path": [{ "kind": "key", "key": "arr" }, { "kind": "index", "index": 0 }]
+      }
+    },
+    {
+      "id": "gen.delete.select",
+      "kind": "generate",
+      "prefix": ">\n>arr-\n:a\n:b\n",
+      "expectWire": "@arr\n?0\n&\n",
+      "expect": { "arr": ["b"] },
+      "named": {
+        "op": "delete",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "index", "index": 0 }
+      },
+      "statement": {
+        "verb": "delete",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "index", "index": 0 }
+      },
+      "event": {
+        "verb": "delete",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "index", "index": 0 }
+      }
+    },
+    {
+      "id": "gen.rename",
+      "kind": "generate",
+      "prefix": ">\n>holder\n>child\nn:1\n<\n",
+      "expectWire": "@holder\n%child>kid\n",
+      "expect": { "holder": { "kid": { "n": 1 } } },
+      "named": {
+        "op": "rename",
+        "path": [{ "kind": "key", "key": "holder" }],
+        "old": "child",
+        "new": "kid"
+      },
+      "statement": {
+        "verb": "rename",
+        "path": [{ "kind": "key", "key": "holder" }],
+        "old": "child",
+        "new": "kid"
+      },
+      "event": {
+        "verb": "rename",
+        "path": [{ "kind": "key", "key": "holder" }],
+        "old": "child",
+        "new": "kid"
+      }
+    },
+    {
+      "id": "gen.move",
+      "kind": "generate",
+      "prefix": "-\n:a\n:b\n:c\n",
+      "expectWire": "~?0>>?2\n",
+      "expect": ["b", "a", "c"],
+      "named": {
+        "op": "move",
+        "path": [{ "kind": "index", "index": 0 }],
+        "to": [{ "kind": "index", "index": 2 }]
+      },
+      "statement": {
+        "verb": "move",
+        "path": [{ "kind": "index", "index": 0 }],
+        "to": [{ "kind": "index", "index": 2 }]
+      },
+      "event": {
+        "verb": "move",
+        "path": [{ "kind": "index", "index": 0 }],
+        "to": [{ "kind": "index", "index": 2 }]
+      }
+    },
+    {
+      "id": "gen.copy",
+      "kind": "generate",
+      "prefix": ">\na:1\n",
+      "expectWire": "^a>>b\n",
+      "expect": { "a": 1, "b": 1 },
+      "named": {
+        "op": "copy",
+        "path": [{ "kind": "key", "key": "a" }],
+        "to": [{ "kind": "key", "key": "b" }]
+      },
+      "statement": {
+        "verb": "copy",
+        "path": [{ "kind": "key", "key": "a" }],
+        "to": [{ "kind": "key", "key": "b" }]
+      },
+      "event": {
+        "verb": "copy",
+        "path": [{ "kind": "key", "key": "a" }],
+        "to": [{ "kind": "key", "key": "b" }]
+      }
+    },
+    {
+      "id": "gen.select",
+      "kind": "generate",
+      "expectWire": "",
+      "expect": {},
+      "named": {
+        "op": "select",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "index", "index": 0 }
+      },
+      "statement": {
+        "verb": "select",
+        "path": [{ "kind": "key", "key": "arr" }],
+        "select": { "kind": "index", "index": 0 }
+      }
+    },
+    {
+      "id": "gen.absolute",
+      "kind": "generate",
+      "absolute": { "a": 1, "b": { "c": "x" } },
+      "expectWire": ".\na:1\n.\n@b\nc:x\n",
+      "expect": { "a": 1, "b": { "c": "x" } }
+    }
+  ]
+}

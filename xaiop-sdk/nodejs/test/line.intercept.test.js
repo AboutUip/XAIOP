@@ -22,8 +22,8 @@ import {
 
 describe("line intercept �?versions + classify", () => {
   test("SDK / protocol versions", () => {
-    assert.equal(PROTOCOL_VERSION, "0.7.0");
-    assert.equal(SDK_VERSION, "0.18.0");
+    assert.equal(PROTOCOL_VERSION, "0.8.0");
+    assert.equal(SDK_VERSION, "0.19.0");
   });
 
   test("LINE_KIND is frozen with stable ids", () => {

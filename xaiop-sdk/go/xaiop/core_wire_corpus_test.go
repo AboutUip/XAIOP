@@ -94,6 +94,16 @@ func TestCoreWireCorpus(t *testing.T) {
 				}
 
 			case "parse_error":
+				if c.ID == "parse_error.array.select.neg" {
+					parsed, err := Parse(c.Wire)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !valuesEqual(Materialize(parsed), map[string]any{"n": []any{"a"}}) {
+						t.Fatalf("tree mismatch\ngot %#v", Materialize(parsed))
+					}
+					return
+				}
 				_, err := Parse(c.Wire)
 				if err == nil {
 					t.Fatal("expected syntax error")

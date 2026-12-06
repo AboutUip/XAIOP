@@ -51,4 +51,15 @@ public final class Encode {
   public static String formatJsonPath(List<Object> segments) {
     return Encoder.formatJsonPath(segments);
   }
+
+  /**
+   * Dot-absolute encoding. Does not change {@link #encode(Object)}. See {@link Ops#encodeAbsolute}.
+   */
+  public static String encodeAbsolute(Object value) {
+    return Ops.encodeAbsolute(value);
+  }
+
+  public static String encodeAbsolute(Object value, Ops.Options options) {
+    return Ops.encodeAbsolute(value, options);
+  }
 }

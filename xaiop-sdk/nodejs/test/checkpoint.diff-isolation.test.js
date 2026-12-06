@@ -13,8 +13,8 @@ import {
  * Also: `emitDiff: false` without `onChunk` must not throw.
  */
 describe("checkpoint Diff isolation (D1 + D2 + emitDiff)", () => {
-  test("SDK_VERSION is 0.18.0", () => {
-    assert.equal(SDK_VERSION, "0.18.0");
+  test("SDK_VERSION is 0.19.0", () => {
+    assert.equal(SDK_VERSION, "0.19.0");
   });
 
   test("onChunk Diff mutation does not touch committedSnapshot", () => {

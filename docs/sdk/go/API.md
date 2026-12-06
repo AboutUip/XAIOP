@@ -5,10 +5,14 @@
 | Field | Value |
 | --- | --- |
 | Module | `github.com/AboutUip/XAIOP/xaiop-sdk/go` |
-| SDK | **0.18.0** |
-| Protocol | **0.7.0** Frozen |
+| SDK | **0.19.0** (this tree). The module tag is **v0.19.0** |
+| Protocol | **0.8.0** Frozen (this tree). Registries serve protocol **0.8.0** Frozen |
 | Install | `go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.18.0` · [pkg.go.dev@v0.18.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.18.0) |
 | Parity | [ALIGNMENT.md](ALIGNMENT.md) |
+
+## Generator
+
+`CompileOps`, `CompileStatement`, `CompileChanges`, `EncodeAbsolute`. Default `encode` does not emit the new operators. Inserting a scalar or an array by subscript is a compile error. Element addresses are not part of materialized JSON.
 
 Import the facade:
 

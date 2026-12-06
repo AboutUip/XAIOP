@@ -85,6 +85,7 @@ If editors open a newer package as Draft, those Draft documents **MUST** use the
 
 | Protocol package | Status | Notes |
 | --- | --- | --- |
+| `0.8.0` | **Frozen** | Locked 2026-12-06. Text in [../protocol-0.8/README.md](../protocol-0.8/README.md). Implemented by SDK **0.19.0**. No further cursor operators |
 | `0.7.0` | **Frozen** | Locked 2026-11-20: Content `\n`/`\r`/`\\` (always on) + Label U+001F dialect |
 | `0.6.0` | **Frozen** | Prior sealed wire (`#` custom annotation transmission) |
 | `0.5.0` | **Frozen** (historical) | `&path` delete; do not rewrite; cite by version |

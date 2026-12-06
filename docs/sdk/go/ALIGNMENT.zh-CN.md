@@ -5,11 +5,13 @@
 | 字段 | 值 |
 | --- | --- |
 | 文档 | 现行对等矩阵（Go 官方端口） |
-| Go 模块 | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · SDK **0.17.0** |
-| Node 包 | `@xuan0104/xaiop` **0.17.0**（已发布） |
-| 协议线文 | **0.7.0** Frozen（`xaiop.ProtocolVersion`） |
+| Go 模块 | `github.com/AboutUip/XAIOP/xaiop-sdk/go` · 本树 SDK **0.19.0**。模块标签是 **v0.19.0** |
+| Node 包 | `@xuan0104/xaiop` · 本树 SDK **0.19.0**。登记处是 **0.19.0** |
+| 协议线文 | **0.8.0** Frozen（本树；`xaiop.ProtocolVersion`）。登记处协议是 **0.8.0** Frozen |
 | 规范性 | **否** — 产品对等清单 |
 | 权威 | Node 参考实现 + [../behavioral-contract.zh-CN.md](../behavioral-contract.zh-CN.md) |
+
+本树 SDK **0.19.0** 对协议 **0.8.0** Frozen，与 Node 的 protocol-0.8 夹具 `expectWire` 字节一致。
 
 **指南：** [README.zh-CN.md](README.zh-CN.md) · **API：** [API.zh-CN.md](API.zh-CN.md) · **代码：** [../../../xaiop-sdk/go/](../../../xaiop-sdk/go/)  
 **无** browser 入口（同 Java / Python）。
@@ -20,10 +22,10 @@
 
 | 栈 | 包 / 模块 | SDK | 协议 | 状态 |
 | --- | --- | --- | --- | --- |
-| Node.js（主） | `@xuan0104/xaiop` | **0.17.0** | **0.7.0** Frozen | 参考 |
-| Java（官方） | `io.github.aboutuip:xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
-| Python（官方） | `xaiop` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
-| Go（官方端口） | `github.com/AboutUip/XAIOP/xaiop-sdk/go` | **0.17.0** | **0.7.0** Frozen | 已对齐 |
+| Node.js（主） | `@xuan0104/xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 参考 |
+| Java（官方） | `io.github.aboutuip:xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 已对齐 |
+| Python（官方） | `xaiop` | **0.19.0**（本树） | **0.8.0** Frozen | 已对齐 |
+| Go（官方端口） | `github.com/AboutUip/XAIOP/xaiop-sdk/go` | **0.19.0**（本树） | **0.8.0** Frozen | 已对齐 |
 
 ---
 

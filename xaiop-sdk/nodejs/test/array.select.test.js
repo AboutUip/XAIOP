@@ -87,6 +87,12 @@ test("?* then & deletes all elements", () => {
   });
 });
 
+test("?-1 selects the last element", () => {
+  assert.deepEqual(parseSync(wire(">", ">n-", ":a", ":b", ".", "@n", "?-1", "&")), {
+    n: ["a"],
+  });
+});
+
 test("?2 scalar then &", () => {
   assert.deepEqual(parseSync(wire(">", ">n-", ":a", ":b", ":c", ".", "@n", "?1", "&")), {
     n: ["a", "c"],
@@ -153,7 +159,10 @@ test("? errors", () => {
     wire(">", ">n-", ".", "@n", "?*"),
     wire(">", ">n-", ":a", ".", "@n", "?01"),
     wire(">", ">n-", ":a", ".", "@n", "?00"),
-    wire(">", ">n-", ":a", ".", "@n", "?-1"),
+    wire(">", ">n-", ".", "@n", "?-1"),
+    wire(">", ">n-", ":a", ".", "@n", "?-2"),
+    wire(">", ">n-", ":a", ".", "@n", "?-0"),
+    wire(">", ">n-", ":a", ".", "@n", "?-01"),
     wire(">", ">n-", ":a", ".", "@n", "?*2"),
     wire(">", ">n-", ":a", ".", "@n", "?:x"),
     wire(">", ">n-", ":a", ".", "@n", "?0", "k:v"),

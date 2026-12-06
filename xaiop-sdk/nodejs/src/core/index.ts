@@ -19,6 +19,22 @@ export {
   XaiopEncodeError,
 } from "./encode.js";
 export {
+  OP_KIND,
+  compileChanges,
+  compileOps,
+  compileStatement,
+  encodeAbsolute,
+} from "./compile.js";
+export type {
+  JsonSlot,
+  XaiopChange,
+  XaiopElement,
+  XaiopOp,
+  XaiopSegment,
+  XaiopSelect,
+  XaiopStatement,
+} from "./compile.js";
+export {
   PROTOCOL_VERSION,
   SDK_VERSION,
   XaiopEngine,
