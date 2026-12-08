@@ -17,7 +17,7 @@ Hub for three **coupled but isolated** normative trees — see **[SEPARATION.md]
 **SDK stage timing / extreme-perf (2026-08-09):** [performance.md](performance.md) · [meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md](meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md).  
 **Prior release notes:** [meta/release-notes-2026-08-27-sdk-0.16.0.md](meta/release-notes-2026-08-27-sdk-0.16.0.md) (SDK **0.16.0**, superseded before publish) · [meta/release-notes-2026-08-08-go-0.15.1.md](meta/release-notes-2026-08-08-go-0.15.1.md) (Go **0.15.1**) · [meta/release-notes-2026-08-08-python-0.15.1.md](meta/release-notes-2026-08-08-python-0.15.1.md) (Python **0.15.1**) · [meta/release-notes-2026-08-05-0.15.1.md](meta/release-notes-2026-08-05-0.15.1.md) (Node **0.15.1**) · [meta/release-notes-2026-08-05-0.15.0.md](meta/release-notes-2026-08-05-0.15.0.md) (Node **0.15.0**) · [meta/release-notes-2026-08-05-0.14.3.md](meta/release-notes-2026-08-05-0.14.3.md) (Node **0.14.3**) · [meta/release-notes-2026-08-05-0.14.2.md](meta/release-notes-2026-08-05-0.14.2.md) (Node **0.14.2**) · [meta/release-notes-2026-08-05-0.14.1.md](meta/release-notes-2026-08-05-0.14.1.md) (Node **0.14.1**) · [meta/release-notes-2026-08-05.md](meta/release-notes-2026-08-05.md) (Node **0.14.0** Control Root) · [meta/release-notes-2026-08-04.md](meta/release-notes-2026-08-04.md) (Node **0.13.0** · Java **0.5.0** · Skills discontinued as a product; source remains under [`../skills/`](../skills/)).
 
-**Browse live:** `cd views && npm run dev` → [http://127.0.0.1:5173/docs/](http://127.0.0.1:5173/docs/) ([Docsify](https://docsify.js.org) over this tree, same origin as the lab). Sidebar: `python docs/archive/gen-sidebar.py`.
+**Browse:** this tree is plain Markdown — read it on GitHub or in any Markdown viewer. Sidebar: `python docs/archive/gen-sidebar.py`. (`views/` is the official landing page, not a docs browser.)
 
 ```text
 protocol  →  practice  →  sdk  →  meta
@@ -90,7 +90,7 @@ Start with the [English summary](papers/xaiop-cursor-construction-wire.md) or th
 
 [meta/](meta/) · [overview/](overview/) · [terminology/](terminology/) · [requirements/](requirements/) · [conformance/](conformance/) · [archive/](archive/) · [metrics/](metrics/) (data snapshots; recipes in sealed archive)
 
-**Browse this tree locally:** `cd views && npm run dev` → http://127.0.0.1:5173/docs/ (Docsify; edit markdown, refresh).
+**Browse this tree locally:** any Markdown viewer works; `views/` no longer serves a docs browser.
 
 ---
 

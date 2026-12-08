@@ -5,65 +5,24 @@
 </p>
 
 <p align="center">
-  <strong>XAIOP</strong><br/>
-  <sub>Streaming, line-oriented <em>cursor-construction</em> wire · programs <em>materialize</em> JSON deterministically.</sub><br/>
-  <sub><em>Legacy naming:</em> "eXtensible AI Output Protocol" — not the definition of scope or primary use case.</sub>
+  <strong>A streaming, line-oriented wire for building structured data one cursor step at a time.</strong><br/>
+  <sub>The writer walks a cursor; the program holds the tree and materializes JSON — including mid-stream phases.</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AboutUip/XAIOP"><img alt="Protocol" src="https://img.shields.io/badge/protocol-v0.7.0_Frozen-14b8a6?style=flat-square&labelColor=0b1220" /></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-38bdf8?style=flat-square&labelColor=0b1220" /></a>
-  <img alt="Cursor IR" src="https://img.shields.io/badge/wire-cursor--IR-f59e0b?style=flat-square&labelColor=0b1220" />
-  <img alt="Streaming" src="https://img.shields.io/badge/stream-phase--native-0ea5e9?style=flat-square&labelColor=0b1220" />
-  <img alt="Node SDK" src="https://img.shields.io/badge/SDK-Node.js_0.18.0-22c55e?style=flat-square&labelColor=0b1220" />
-  <img alt="Java SDK" src="https://img.shields.io/badge/SDK-Java_0.18.0-22c55e?style=flat-square&labelColor=0b1220" />
-  <img alt="Python SDK" src="https://img.shields.io/badge/SDK-Python_0.18.0-22c55e?style=flat-square&labelColor=0b1220" />
-  <img alt="Go SDK" src="https://img.shields.io/badge/SDK-Go_0.18.0-22c55e?style=flat-square&labelColor=0b1220" />
+  <a href="docs/protocol-0.8/"><img alt="Protocol 0.8.0 Frozen" src="https://img.shields.io/badge/protocol-0.8.0_Frozen-14b8a6?style=flat-square&labelColor=0b1220" /></a>
+  <a href="docs/meta/releases.md"><img alt="SDK 0.19.0" src="https://img.shields.io/badge/SDK-0.19.0-22c55e?style=flat-square&labelColor=0b1220" /></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-38bdf8?style=flat-square&labelColor=0b1220" /></a>
+  <a href="docs/"><img alt="Documentation index" src="https://img.shields.io/badge/docs-index-64748b?style=flat-square&labelColor=0b1220" /></a>
 </p>
 
-<p align="center">
-  <sub>Sealed protocol versions are <strong>immutable</strong> — <a href="docs/meta/releases.md">releases</a> · <a href="docs/meta/status-and-versioning.md">META-VER</a></sub>
-</p>
-
-<p align="center">
-  <a href="README.md"><img alt="English" src="https://img.shields.io/badge/lang-English-0ea5e9?style=flat-square&labelColor=0b1220" /></a>
-  <a href="README.zh-CN.md"><img alt="Simplified Chinese" src="https://img.shields.io/badge/lang-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-64748b?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/overview/introduction.md"><img alt="Introduction" src="https://img.shields.io/badge/docs-Introduction-14b8a6?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/protocol/syntax.md"><img alt="Protocol docs" src="https://img.shields.io/badge/docs-Protocol-14b8a6?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/practice/"><img alt="Practice docs" src="https://img.shields.io/badge/docs-Practice-f59e0b?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/sdk/"><img alt="SDK docs" src="https://img.shields.io/badge/docs-SDK-22c55e?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/papers/xaiop-cursor-construction-wire.md"><img alt="Paper" src="https://img.shields.io/badge/docs-Paper-f59e0b?style=flat-square&labelColor=0b1220" /></a>
-</p>
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 
 ---
 
-> **Paper (2026-08-31):** [**XAIOP: A Cursor-Construction Wire Protocol for Bidirectional True-Streaming Structured Data — Design, Implementation and Evaluation**](docs/papers/xaiop-cursor-construction-wire.md)  
-> English summary · [简体中文全文](docs/papers/xaiop-cursor-construction-wire.zh-CN.md) — protocol design, phase materialization, four-language implementation, five-scheme evaluation, bidirectional WebSocket sessions, truncation recovery, and the archived LLM structured-output experiment. *Informative research; the sealed protocol text remains normative.*
+## XAIOP in 30 seconds
 
----
-
-<p align="center">
-  Any conforming <strong>Generator</strong> emits enter / leave / locate / reset / delete instructions.<br/>
-  Programs materialize JSON — including mid-stream <code>.</code> phases.<br/>
-  <sub>Not a service-to-service JSON bus · not a universal JSON evolution layer (prefer keyed / named paths — <a href="docs/practice/keyed-state-modeling.md">keyed modeling</a>).</sub><br/>
-  <sub>Tools · WS sessions · encode pipelines are <em>usage scenarios</em>, not the wire definition.</sub>
-</p>
-
----
-
-### The problem with one-shot finished structures
-
-Traditional JSON/XML ask a writer for a finished, globally correct tree in one pass — brace pairing and depth bookkeeping. That is a **memory** test for long or incremental output.
-
-XAIOP asks for a sequence of **cursor construction** steps. The SDK **materializes** JSON. Structure is line-oriented; position is a cursor; `.` bounds stream phases. By default there is **no silent repair**.
-
-Writers are any conforming Generator — programs, `encode` tooling, skeleton WebSocket push.
-
-→ [Introduction](docs/overview/introduction.md) · [Design principles](docs/overview/design-principles.md) · [Separation](docs/SEPARATION.md)
-
----
-
-### On the wire
+A generator does not have to emit a finished, globally correct JSON tree. It emits **cursor construction steps**, one per line, and the SDK materializes the JSON.
 
 ```text
 >
@@ -82,7 +41,7 @@ name:alice
 <
 ```
 
-Materializes as:
+materializes as:
 
 ```json
 {
@@ -92,35 +51,185 @@ Materializes as:
 }
 ```
 
-[Syntax](docs/protocol/syntax.md) · [Full fixture](docs/examples/complex.xaiop) · [Node demo](demos/nodejs/) · [Python demo](demos/python/)
+| Line | Meaning |
+| --- | --- |
+| `>` / `>name` / `>name-` | enter an object / a named child / a named array |
+| `<` | pop one level |
+| `key:value` / `:value` | a property / an array item |
+| `.` | reset the cursor to the root — this closes a stream phase |
+
+Full fixture: [complex.xaiop](docs/examples/complex.xaiop) → [complex.expected.json](docs/examples/complex.expected.json)
+
+## Why not just write JSON
+
+| One-shot finished structure | Cursor construction |
+| --- | --- |
+| The writer must pair braces and track depth across the whole document | Each line is a local next step; nothing to pair |
+| A long output becomes a memory test | A long output is a sequence of small steps |
+| Partial output is usually not consumable | `.` phases are consumable mid-stream |
+| A malformed tail can invalidate the whole document | Parse is deterministic — no silent repair by default |
+
+The generator can be anything: a program, an `encode` pipeline, a WebSocket push — or a model.
+
+## Four doors
+
+| If you are… | Go to |
+| --- | --- |
+| implementing or auditing the wire | [1. Protocol](#protocol) |
+| shipping an application on an SDK | [2. SDK](#sdk) |
+| looking for a scenario you can use today | [3. Scenarios](#scenarios) |
+| evaluating the design or the history | [4. Research and history](#research) |
 
 ---
 
-### Paths
+<a id="protocol"></a>
 
-- **Introduction** — [docs/overview/introduction.md](docs/overview/introduction.md)
-- **Protocol (wire only)** — [docs/protocol/](docs/protocol/) · [separation](docs/SEPARATION.md) · [releases](docs/meta/releases.md) · [META-VER](docs/meta/status-and-versioning.md)
-- **Practice** — [docs/practice/](docs/practice/) · [streaming](docs/practice/streaming-transport.md) · [skeleton WS](docs/practice/skeleton-stream.md)
-- **SDKs** — [docs/sdk/](docs/sdk/) · [parity contract](docs/sdk/behavioral-contract.md) · [code](xaiop-sdk/) · [stage timing](xaiop-sdk/timing/)
-  - **Node.js** `xaiop` **0.18.0** — **[API](docs/sdk/nodejs/API.md)** · [notes](docs/sdk/nodejs/notes/) · [`XaiopWs`](docs/sdk/nodejs/notes/ws-session.md) · [code](xaiop-sdk/nodejs/) · [demo](demos/nodejs/)
-  - **Java** `io.github.aboutuip:xaiop` **0.18.0** ([Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop)) — [API](docs/sdk/java/) · [install](docs/sdk/java/README.md#install) · [ALIGNMENT](docs/sdk/java/ALIGNMENT.md) · [code](xaiop-sdk/java/)
-  - **Python** `xaiop` **0.18.0** — [API](docs/sdk/python/API.md) · [ALIGNMENT](docs/sdk/python/ALIGNMENT.md) · [code](xaiop-sdk/python/) · [demo](demos/python/)
-  - **Go** `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.18.0** ([pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.18.0)) — [API](docs/sdk/go/API.md) · [install](docs/sdk/go/README.md#install) · [ALIGNMENT](docs/sdk/go/ALIGNMENT.md) · [code](xaiop-sdk/go/) · [demo](demos/go/)
-- **Papers** — [docs/papers/](docs/papers/) — [XAIOP cursor-construction wire paper](docs/papers/xaiop-cursor-construction-wire.md) (English summary · [简体中文全文](docs/papers/xaiop-cursor-construction-wire.zh-CN.md)) — **informative** research, not the wire
-- **Plugins** — [plugins/](plugins/) — **optional, non-authoritative** editor hosts (not the wire; see [docs/SEPARATION.md](docs/SEPARATION.md) §0). First host: [VS Code / Cursor](plugins/vscode-xaiop/) — presentation / lint UI / live inspect / encode UX only
-- **Preview docs** — same origin as lab: `cd views && npm run dev` → [http://127.0.0.1:5173/docs/](http://127.0.0.1:5173/docs/) (Docsify over `docs/`; shared dark theme)
-- **Lab UI** — [views/](views/) → [http://127.0.0.1:5173/](http://127.0.0.1:5173/) — playground / live stream / API markdown render
-- **Sealed archives** — [docs/archive/](docs/archive/) (LLM emit / metrics recipes deliberately out of live hubs)
+## 1. Protocol (for implementers)
 
-Official product SDKs (**Node · Java · Python · Go** `0.18.0`, protocol **0.7.0** Frozen): parse · stream · encode · merge · history · WS · Control Root · typeCheck · intercept / Annotation Span (no browser package on Java/Python/Go). Node remains the primary reference; Java/Python/Go are aligned at observable-semantics level. English docs are authoritative; `*.zh-CN.md` mirrors ship throughout. Parity: [java/ALIGNMENT](docs/sdk/java/ALIGNMENT.md) · [python/ALIGNMENT](docs/sdk/python/ALIGNMENT.md) · [go/ALIGNMENT](docs/sdk/go/ALIGNMENT.md).
+**Current package: 0.8.0 Frozen**, sealed 2026-12-06.
 
-**Announcement (2026-08-04):** Skills are **no longer provided** as an official product; source remains downloadable from [`skills/`](skills/) as a **retained protocol digest** (aligned to **0.6.0**; not a sealed deliverable). Full notes: [docs/meta/release-notes-2026-08-04.md](docs/meta/release-notes-2026-08-04.md).
+| Document | Decides |
+| --- | --- |
+| [protocol-0.8/syntax.md](docs/protocol-0.8/syntax.md) | what one line is |
+| [protocol-0.8/hierarchy.md](docs/protocol-0.8/hierarchy.md) | the tree, the cursor, path segments, element addresses |
 
----
+0.8.0 does not rewrite 0.7.0. The sealed 0.7.0 text stays in [docs/protocol/](docs/protocol/), and Content typing, line endings and streaming keep their sealed 0.7.0 meaning. What 0.8.0 adds is a **closed** set of cursor operators — sealing adds no further operator:
 
-<p align="center">
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-38bdf8?style=flat-square&labelColor=0b1220" /></a>
-  <img alt="Frozen" src="https://img.shields.io/badge/protocol-Frozen_v0.7.0-14b8a6?style=flat-square&labelColor=0b1220" />
-  <a href="docs/meta/releases.md"><img alt="Releases" src="https://img.shields.io/badge/docs-releases-64748b?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/"><img alt="Docs" src="https://img.shields.io/badge/docs-index-64748b?style=flat-square&labelColor=0b1220" /></a>
-</p>
+| Line | Effect |
+| --- | --- |
+| `+n`, `+n'addr` | insert an empty object at index `n` |
+| `>'addr` | append an empty object to the array and bind an element address |
+| `'addr value` | append a scalar to the array and bind an element address |
+| `~src>>dst` | move a value along absolute paths |
+| `^src>>dst` | deep-copy a value along absolute paths |
+| `%old>new` | rename a key on the current object |
+| `?-1` | enter the last element (the only negative index) |
+| `?a..b` | closed index range, broadcast |
+| `?'addr` | enter the element bound to that address |
+
+Element addresses live in parser memory only — they never appear in materialized JSON.
+
+Rules worth knowing before you implement:
+
+- Parsers are **not** required to repair or guess malformed input; there is no silent repair by default.
+- Once an operator's checks pass, a later failure does not roll back what that line already wrote.
+- A conformance claim must cite a package version — "Conforms to XAIOP protocol package 0.8.0 (Frozen)", never "the latest Frozen".
+
+Also: [what XAIOP is](docs/overview/introduction.md) · [design principles](docs/overview/design-principles.md) · [terminology](docs/terminology/glossary.md) · [requirements](docs/requirements/functional-requirements.md) · [conformance](docs/conformance/conformance.md) · [authority chain](docs/SEPARATION.md)
+
+<a id="sdk"></a>
+
+## 2. SDK (for application developers)
+
+This tree ships **0.19.0** for four runtimes, all implementing protocol **0.8.0 Frozen**. Node.js is the primary reference; Java, Python and Go are aligned at observable-semantics level. Registry status: [docs/meta/releases.md](docs/meta/releases.md).
+
+| Runtime | Install | Package |
+| --- | --- | --- |
+| Node.js ≥ 18 | `npm install @xuan0104/xaiop` | [npm](https://www.npmjs.com/package/@xuan0104/xaiop) |
+| Java | `io.github.aboutuip:xaiop:0.19.0` | [Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop) |
+| Python | `pip install xaiop` | [PyPI](https://pypi.org/project/xaiop/0.19.0/) |
+| Go | `go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.19.0` | [pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.19.0) |
+
+First call, Node.js:
+
+```js
+import { parseSync, encodeSync, XaiopStream } from "@xuan0104/xaiop";
+
+parseSync(">\na:1\n");        // wire → { a: 1 }
+encodeSync({ a: 1, b: 2 });   // JSON → wire, one `.` phase per top-level key
+
+const stream = new XaiopStream(url, { cover: false });
+stream.onChunk((diff) => { /* that phase's JSON */ });
+await stream.send({ transport: "http" });
+```
+
+The same first step elsewhere: Java `Xaiop.parse(...)` / `Xaiop.encode(...)` · Python `parse_sync(...)` / `encode_sync(...)` · Go `xaiop.Parse(...)` / `xaiop.Encode(...)`.
+
+Surface: parse (including byte scan) · encode · merge · engine store · streaming with phase Diff · WebSocket sessions · Control Root (`#!` session / resume / ack / snapshot) · typeCheck · line intercept · Annotation Span · opt-in seats · compatibility mode.
+
+| Entry | Environment |
+| --- | --- |
+| `@xuan0104/xaiop` | Node.js — full surface, including `XaiopWs` listen and connect |
+| `@xuan0104/xaiop/browser` | browsers — client subset, phase Diff supported, connect only |
+| `@xuan0104/xaiop/core` | isomorphic wire core, no network I/O |
+
+Java, Python and Go have no browser package.
+
+| Stack | Docs | Code | Parity |
+| --- | --- | --- | --- |
+| Node.js | [API](docs/sdk/nodejs/API.md) | [xaiop-sdk/nodejs](xaiop-sdk/nodejs/) | primary |
+| Java | [guide](docs/sdk/java/README.md#install) · [API](docs/sdk/java/API.md) | [xaiop-sdk/java](xaiop-sdk/java/) | [ALIGNMENT](docs/sdk/java/ALIGNMENT.md) |
+| Python | [guide](docs/sdk/python/README.md) · [API](docs/sdk/python/API.md) | [xaiop-sdk/python](xaiop-sdk/python/) | [ALIGNMENT](docs/sdk/python/ALIGNMENT.md) |
+| Go | [guide](docs/sdk/go/README.md#install) · [API](docs/sdk/go/API.md) | [xaiop-sdk/go](xaiop-sdk/go/) | [ALIGNMENT](docs/sdk/go/ALIGNMENT.md) |
+
+Cross-stack: [behavioral contract](docs/sdk/behavioral-contract.md) · [conformance harness](xaiop-sdk/conformance/) · [stage timing](docs/performance.md)
+
+<a id="scenarios"></a>
+
+## 3. Scenarios you can build today
+
+| Scenario | Use it when | Guide |
+| --- | --- | --- |
+| Streaming transport | you carry wire over HTTP / SSE / WebSocket and need framing rules, and phase Diff vs committed Snapshot vs final Snapshot | [streaming-transport](docs/practice/streaming-transport.md) |
+| Skeleton stream over WebSocket | a long-lived session pushes agreed top-level keys as each one becomes ready — Node produces, browsers consume | [skeleton-stream](docs/practice/skeleton-stream.md) |
+| Keyed state modeling | you need locate / broadcast / delete on rows — prefer keyed maps, or `?` when the snapshot must stay a JSON array | [keyed-state-modeling](docs/practice/keyed-state-modeling.md) |
+
+Run something:
+
+```bash
+# Node demo needs a built SDK once per clone: cd xaiop-sdk/nodejs && npm install && npm run build:ts
+node demos/nodejs/demo.js docs/examples/complex.xaiop
+python demos/python/demo.py docs/examples/complex.xaiop
+cd demos/go && go run .
+```
+
+Official landing page (React + Vite, dark only):
+
+```bash
+cd views && npm install && npm run dev
+# → http://127.0.0.1:5173/
+```
+
+Editor tooling: [plugins/](plugins/) holds optional hosts (first: [VS Code / Cursor](plugins/vscode-xaiop/)) for presentation, lint UI, live inspect and encode UX. They are non-authoritative — a plugin never defines the wire.
+
+<a id="research"></a>
+
+## 4. Research and history
+
+- [Paper](docs/papers/xaiop-cursor-construction-wire.md) — *XAIOP: A Cursor-Construction Wire Protocol for Bidirectional True-Streaming Structured Data*. Informative research, not the wire; it studies protocol 0.6.0 Frozen, and the [Chinese full text](docs/papers/xaiop-cursor-construction-wire.zh-CN.md) is the manuscript of record.
+- [Sealed archives](docs/archive/) — snapshots kept out of the live path, including the LLM emit practice pack.
+- [Releases](docs/meta/releases.md) · [revisions](docs/meta/revisions.md) · [release notes](docs/meta/release-notes-2026-12-06-sdk-0.19.0.md)
+- [skills/](skills/) — discontinued as a product on 2026-08-04; the source stays as a retained protocol digest aligned to 0.6.0.
+
+## What XAIOP is not
+
+- Not a replacement for JSON as the data format between deterministic programs.
+- Not a universal patch or evolution language for arbitrary JSON documents.
+- "eXtensible AI Output Protocol" is legacy naming — it does not define the scope or the primary use case.
+- Demos, this landing page and editor plugins are tooling; they are never evidence of wire meaning.
+
+## Versions and sealing
+
+| | Version | Where |
+| --- | --- | --- |
+| Protocol (current) | **0.8.0 Frozen**, sealed 2026-12-06 | [docs/protocol-0.8/](docs/protocol-0.8/) |
+| Protocol (previous) | 0.7.0 Frozen | [docs/protocol/](docs/protocol/) |
+| SDK | **0.19.0** — Node.js · Java · Python · Go | [xaiop-sdk/](xaiop-sdk/) |
+
+Sealed means immutable: a sealed package version never changes meaning, and any later wire change needs a new version number. Rules: [status and versioning](docs/meta/status-and-versioning.md).
+
+## Repository map
+
+| Path | Contents |
+| --- | --- |
+| [docs/](docs/) | protocol (0.7.0 sealed) · protocol-0.8 (current) · practice · sdk · meta · papers · archive · examples |
+| [xaiop-sdk/](xaiop-sdk/) | nodejs · java · python · go · conformance · timing |
+| [demos/](demos/) | nodejs · python · go |
+| [views/](views/) | Official landing page (React + Vite, dark only) |
+| [plugins/](plugins/) | optional, non-authoritative editor hosts |
+| [skills/](skills/) | retained protocol digest (not a product) |
+| [resources/](resources/) | logo and test screenshots |
+
+## License
+
+[MIT](LICENSE) © 2026 小萱baibai

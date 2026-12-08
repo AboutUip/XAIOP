@@ -5,65 +5,24 @@
 </p>
 
 <p align="center">
-  <strong>XAIOP</strong><br/>
-  <sub>流式、按行<em>游标构造</em>线协议 · 程序确定性<em>物化</em>为 JSON。</sub><br/>
-  <sub><em>遗留命名：</em>「eXtensible AI Output Protocol」——不构成范围或主用例定义。</sub>
+  <strong>一种按行流式传输的线协议：一步一步用游标构造结构化数据。</strong><br/>
+  <sub>写者移动游标，程序持有整棵树并物化为 JSON —— 包括流到一半的相位。</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AboutUip/XAIOP"><img alt="协议" src="https://img.shields.io/badge/protocol-v0.7.0_Frozen-14b8a6?style=flat-square&labelColor=0b1220" /></a>
-  <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/badge/license-MIT-38bdf8?style=flat-square&labelColor=0b1220" /></a>
-  <img alt="游标 IR" src="https://img.shields.io/badge/wire-cursor--IR-f59e0b?style=flat-square&labelColor=0b1220" />
-  <img alt="流式相位" src="https://img.shields.io/badge/stream-phase--native-0ea5e9?style=flat-square&labelColor=0b1220" />
-  <img alt="Node SDK" src="https://img.shields.io/badge/SDK-Node.js_0.18.0-22c55e?style=flat-square&labelColor=0b1220" />
-  <img alt="Java SDK" src="https://img.shields.io/badge/SDK-Java_0.18.0-22c55e?style=flat-square&labelColor=0b1220" />
-  <img alt="Python SDK" src="https://img.shields.io/badge/SDK-Python_0.18.0-22c55e?style=flat-square&labelColor=0b1220" />
-  <img alt="Go SDK" src="https://img.shields.io/badge/SDK-Go_0.18.0-22c55e?style=flat-square&labelColor=0b1220" />
+  <a href="docs/protocol-0.8/"><img alt="协议 0.8.0 Frozen" src="https://img.shields.io/badge/protocol-0.8.0_Frozen-14b8a6?style=flat-square&labelColor=0b1220" /></a>
+  <a href="docs/meta/releases.zh-CN.md"><img alt="SDK 0.19.0" src="https://img.shields.io/badge/SDK-0.19.0-22c55e?style=flat-square&labelColor=0b1220" /></a>
+  <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/license-MIT-38bdf8?style=flat-square&labelColor=0b1220" /></a>
+  <a href="docs/"><img alt="文档索引" src="https://img.shields.io/badge/docs-index-64748b?style=flat-square&labelColor=0b1220" /></a>
 </p>
 
-<p align="center">
-  <sub>已封存协议版本<strong>不可变</strong> — <a href="docs/meta/releases.zh-CN.md">发布索引</a> · <a href="docs/meta/status-and-versioning.zh-CN.md">META-VER</a></sub>
-</p>
-
-<p align="center">
-  <a href="README.md"><img alt="English" src="https://img.shields.io/badge/lang-English-64748b?style=flat-square&labelColor=0b1220" /></a>
-  <a href="README.zh-CN.md"><img alt="简体中文" src="https://img.shields.io/badge/lang-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-0ea5e9?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/overview/introduction.zh-CN.md"><img alt="引言" src="https://img.shields.io/badge/docs-%E5%BC%95%E8%A8%80-14b8a6?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/protocol/syntax.zh-CN.md"><img alt="协议文档" src="https://img.shields.io/badge/docs-%E5%8D%8F%E8%AE%AE-14b8a6?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/practice/"><img alt="实践文档" src="https://img.shields.io/badge/docs-%E5%AE%9E%E8%B7%B5-f59e0b?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/sdk/"><img alt="SDK 文档" src="https://img.shields.io/badge/docs-SDK-22c55e?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/papers/xaiop-cursor-construction-wire.zh-CN.md"><img alt="论文" src="https://img.shields.io/badge/docs-%E8%AE%BA%E6%96%87-f59e0b?style=flat-square&labelColor=0b1220" /></a>
-</p>
+<p align="center"><a href="README.md">English</a> · 简体中文</p>
 
 ---
 
-> **论文（2026-08-31）：** [**XAIOP：面向双向真流式结构化数据传输的游标构造线协议——设计、实现与评估**](docs/papers/xaiop-cursor-construction-wire.zh-CN.md)  
-> 简体中文全文 · [English summary](docs/papers/xaiop-cursor-construction-wire.md) — 协议设计、相位物化、四语言实现、五方案评估、WebSocket 双向会话、截断恢复与封存的 LLM 结构化输出实验。*参考性研究；规范仍以封存协议文本为准。*
+## 30 秒看懂 XAIOP
 
----
-
-<p align="center">
-  任意符合规范的 <strong>Generator</strong> 发出进入 / 回退 / 定位 / 重置 / 删除指令。<br/>
-  程序物化为 JSON —— 含中途 <code>.</code> 相位。<br/>
-  <sub>不是服务间 JSON 总线 · 也不是通用 JSON 演化层（优先键控 / 具名路径 — <a href="docs/practice/keyed-state-modeling.zh-CN.md">键控建模</a>）。</sub><br/>
-  <sub>工具 · WS 会话 · encode 管线为<em>使用场景</em>，不是线定义。</sub>
-</p>
-
----
-
-### 一次性完整结构的问题
-
-传统 JSON/XML 要求写者一次性吐出全局正确的整树——括号配对与深度记账。对长输出或增量输出，这是**记忆**考验。
-
-XAIOP 要求写一串**游标构造**步骤，由 SDK **物化**为 JSON。结构按行；位置是游标；`.` 界定流式相位。默认**不静默修复**。
-
-写者是任意符合规范的 Generator——程序、`encode` 工具链、骨架 WebSocket 推送。
-
-→ [引言](docs/overview/introduction.zh-CN.md) · [设计原则](docs/overview/design-principles.zh-CN.md) · [隔离说明](docs/SEPARATION.zh-CN.md)
-
----
-
-### 线上长这样
+写者不必一次性吐出全局正确的 JSON 整树。它只需要按行发出**游标构造步骤**，由 SDK 物化出 JSON。
 
 ```text
 >
@@ -92,35 +51,185 @@ name:alice
 }
 ```
 
-[文法](docs/protocol/syntax.zh-CN.md) · [完整样例](docs/examples/complex.xaiop) · [Node 演示](demos/nodejs/) · [Python 演示](demos/python/)
+| 行 | 含义 |
+| --- | --- |
+| `>` / `>name` / `>name-` | 进入对象 / 具名子节点 / 具名数组 |
+| `<` | 回退一层 |
+| `key:value` / `:value` | 一个属性 / 一个数组元素 |
+| `.` | 游标重置回根 —— 同时结束一个流式相位 |
+
+完整样例：[complex.xaiop](docs/examples/complex.xaiop) → [complex.expected.json](docs/examples/complex.expected.json)
+
+## 为什么不直接写 JSON
+
+| 一次性完整结构 | 游标构造 |
+| --- | --- |
+| 写者要在整篇文档上配对括号、记账深度 | 每一行都是局部的下一步，没有东西需要配对 |
+| 长输出变成记忆考验 | 长输出只是一串小步骤 |
+| 半成品通常不可消费 | `.` 相位在流中途就可消费 |
+| 尾部写坏可能让整篇作废 | 解析是确定性的 —— 默认不静默修复 |
+
+写者可以是任何东西：程序、`encode` 工具链、WebSocket 推送，也可以是模型。
+
+## 四个入口
+
+| 你是… | 去 |
+| --- | --- |
+| 要实现或审查这条线协议 | [1. 协议](#protocol) |
+| 要基于 SDK 做应用 | [2. SDK](#sdk) |
+| 想找一个今天就能用的场景 | [3. 场景](#scenarios) |
+| 想评估这套设计或了解历史 | [4. 研究与历史](#research) |
 
 ---
 
-### 路径
+<a id="protocol"></a>
 
-- **引言** — [docs/overview/introduction.zh-CN.md](docs/overview/introduction.zh-CN.md)
-- **协议（仅线格式）** — [docs/protocol/](docs/protocol/) · [隔离说明](docs/SEPARATION.zh-CN.md) · [发布索引](docs/meta/releases.zh-CN.md) · [META-VER](docs/meta/status-and-versioning.zh-CN.md)
-- **实践** — [docs/practice/](docs/practice/) · [流式传输](docs/practice/streaming-transport.zh-CN.md) · [骨架 WS](docs/practice/skeleton-stream.zh-CN.md)
-- **SDK** — [docs/sdk/](docs/sdk/) · [对等契约](docs/sdk/behavioral-contract.zh-CN.md) · [代码](xaiop-sdk/) · [阶段计时](xaiop-sdk/timing/)
-  - **Node.js** `xaiop` **0.18.0** — **[API](docs/sdk/nodejs/API.zh-CN.md)** · [notes](docs/sdk/nodejs/notes/) · [`XaiopWs`](docs/sdk/nodejs/notes/ws-session.zh-CN.md) · [代码](xaiop-sdk/nodejs/) · [演示](demos/nodejs/)
-  - **Java** `io.github.aboutuip:xaiop` **0.18.0**（[Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop)）— [API](docs/sdk/java/) · [安装](docs/sdk/java/README.zh-CN.md#安装) · [ALIGNMENT](docs/sdk/java/ALIGNMENT.zh-CN.md) · [代码](xaiop-sdk/java/)
-  - **Python** `xaiop` **0.18.0** — [API](docs/sdk/python/API.zh-CN.md) · [ALIGNMENT](docs/sdk/python/ALIGNMENT.zh-CN.md) · [代码](xaiop-sdk/python/) · [演示](demos/python/)
-  - **Go** `github.com/AboutUip/XAIOP/xaiop-sdk/go` **0.18.0**（[pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.18.0)）— [API](docs/sdk/go/API.zh-CN.md) · [安装](docs/sdk/go/README.zh-CN.md#安装) · [ALIGNMENT](docs/sdk/go/ALIGNMENT.zh-CN.md) · [代码](xaiop-sdk/go/) · [演示](demos/go/)
-- **论文** — [docs/papers/](docs/papers/) — [XAIOP 游标构造线论文](docs/papers/xaiop-cursor-construction-wire.zh-CN.md)（简体中文全文 · [English summary](docs/papers/xaiop-cursor-construction-wire.md)）— **参考性**研究，不是线定义
-- **插件** — [plugins/](plugins/) — **可选、非权威**编辑器宿主（不是线定义；见 [docs/SEPARATION.zh-CN.md](docs/SEPARATION.zh-CN.md) §0）。首个宿主：[VS Code / Cursor](plugins/vscode-xaiop/) — 仅呈现 / lint UI / 实时查阅 / encode UX
-- **文档预览** — 与实验 UI 同站：`cd views && npm run dev` → [http://127.0.0.1:5173/docs/](http://127.0.0.1:5173/docs/)（Docsify 读 `docs/`；深色主题与 Lab 共用）
-- **实验 UI** — [views/](views/) → [http://127.0.0.1:5173/](http://127.0.0.1:5173/) — playground / 直播流 / API 正文渲染
-- **目标封存** — [docs/archive/](docs/archive/)（LLM 发射 / 评测口径刻意不放进现行枢纽）
+## 1. 协议（给实现者）
 
-官方产品 SDK（**Node · Java · Python · Go** `0.18.0`，协议 **0.7.0** Frozen）：parse · stream · encode · merge · history · WS · 控制根 · typeCheck · 行拦截 / Annotation Span（Java/Python/Go 无 browser 包）。Node 为参考实现；Java/Python/Go 在可观察语义层面对齐。英文文档为权威文本；仓库内配有 `*.zh-CN.md` 镜像。对等：[java/ALIGNMENT](docs/sdk/java/ALIGNMENT.zh-CN.md) · [python/ALIGNMENT](docs/sdk/python/ALIGNMENT.zh-CN.md) · [go/ALIGNMENT](docs/sdk/go/ALIGNMENT.zh-CN.md)。
+**当前包：0.8.0 Frozen**，封存于 2026-12-06。
 
-**公告（2026-08-04）：** Skill **不再**以官方产品形态继续提供；源码仍可从 [`skills/`](skills/) 下载，作为**保留的协议摘要**（已对齐 **0.6.0**；非封存发行物）。完整说明：[docs/meta/release-notes-2026-08-04.zh-CN.md](docs/meta/release-notes-2026-08-04.zh-CN.md)。
+| 文档 | 决定什么 |
+| --- | --- |
+| [protocol-0.8/syntax.zh-CN.md](docs/protocol-0.8/syntax.zh-CN.md) | 一行是什么 |
+| [protocol-0.8/hierarchy.zh-CN.md](docs/protocol-0.8/hierarchy.zh-CN.md) | 树、游标、路径片段、元素地址 |
 
----
+0.8.0 不改写 0.7.0。0.7.0 的封存文本仍在 [docs/protocol/](docs/protocol/)，Content 类型、行结束与流式语义保持 0.7.0 的封存含义。0.8.0 新增的是一组**封闭**的游标算子 —— 封存不再增加任何算子：
 
-<p align="center">
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-38bdf8?style=flat-square&labelColor=0b1220" /></a>
-  <img alt="Frozen" src="https://img.shields.io/badge/protocol-Frozen_v0.7.0-14b8a6?style=flat-square&labelColor=0b1220" />
-  <a href="docs/meta/releases.zh-CN.md"><img alt="发布" src="https://img.shields.io/badge/docs-releases-64748b?style=flat-square&labelColor=0b1220" /></a>
-  <a href="docs/"><img alt="文档" src="https://img.shields.io/badge/docs-%E7%B4%A2%E5%BC%95-64748b?style=flat-square&labelColor=0b1220" /></a>
-</p>
+| 行 | 效果 |
+| --- | --- |
+| `+n`、`+n'addr` | 在索引 `n` 处插入一个空对象 |
+| `>'addr` | 在数组末尾追加空对象，并绑定元素地址 |
+| `'addr value` | 在数组末尾追加标量，并绑定元素地址 |
+| `~src>>dst` | 按绝对路径移动一个值 |
+| `^src>>dst` | 按绝对路径深拷贝一个值 |
+| `%old>new` | 重命名当前对象上的键 |
+| `?-1` | 进入最后一个元素（唯一允许的负索引） |
+| `?a..b` | 闭区间索引，广播 |
+| `?'addr` | 进入绑定了该地址的元素 |
+
+元素地址只存在于解析器内存中 —— 永远不会出现在物化出的 JSON 里。
+
+动手实现前值得知道的几条规则：
+
+- 解析器**不**被要求修复或猜测非法输入；默认没有静默修复。
+- 算子的检查一旦通过，之后的失败不会回滚该行已经写入的内容。
+- 一致性声明必须写明包版本 —— 「符合 XAIOP 协议包 0.8.0（Frozen）」，而不是「最新的 Frozen」。
+
+延伸：[XAIOP 是什么](docs/overview/introduction.zh-CN.md) · [设计原则](docs/overview/design-principles.zh-CN.md) · [术语表](docs/terminology/glossary.zh-CN.md) · [需求](docs/requirements/functional-requirements.zh-CN.md) · [一致性](docs/conformance/conformance.zh-CN.md) · [权威链](docs/SEPARATION.zh-CN.md)
+
+<a id="sdk"></a>
+
+## 2. SDK（给应用开发者）
+
+本仓库为四种运行时提供 **0.19.0**，均实现协议 **0.8.0 Frozen**。Node.js 是主要参考实现；Java、Python、Go 在可观察语义层面对齐。仓库外发布状态见 [docs/meta/releases.zh-CN.md](docs/meta/releases.zh-CN.md)。
+
+| 运行时 | 安装 | 包 |
+| --- | --- | --- |
+| Node.js ≥ 18 | `npm install @xuan0104/xaiop` | [npm](https://www.npmjs.com/package/@xuan0104/xaiop) |
+| Java | `io.github.aboutuip:xaiop:0.19.0` | [Maven Central](https://central.sonatype.com/artifact/io.github.aboutuip/xaiop) |
+| Python | `pip install xaiop` | [PyPI](https://pypi.org/project/xaiop/0.19.0/) |
+| Go | `go get github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.19.0` | [pkg.go.dev](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-sdk/go@v0.19.0) |
+
+第一次调用（Node.js）：
+
+```js
+import { parseSync, encodeSync, XaiopStream } from "@xuan0104/xaiop";
+
+parseSync(">\na:1\n");        // 线格式 → { a: 1 }
+encodeSync({ a: 1, b: 2 });   // JSON → 线格式，每个顶层键一个 `.` 相位
+
+const stream = new XaiopStream(url, { cover: false });
+stream.onChunk((diff) => { /* 该相位的 JSON */ });
+await stream.send({ transport: "http" });
+```
+
+其他语言的第一步：Java `Xaiop.parse(...)` / `Xaiop.encode(...)` · Python `parse_sync(...)` / `encode_sync(...)` · Go `xaiop.Parse(...)` / `xaiop.Encode(...)`。
+
+能力面：parse（含字节扫描）· encode · merge · engine 存储 · 带相位 Diff 的流式消费 · WebSocket 会话 · 控制根（`#!` session / resume / ack / snapshot）· typeCheck · 行拦截 · Annotation Span · 可选 seats · 兼容模式。
+
+| 入口 | 运行环境 |
+| --- | --- |
+| `@xuan0104/xaiop` | Node.js —— 完整能力，含 `XaiopWs` listen 与 connect |
+| `@xuan0104/xaiop/browser` | 浏览器 —— 客户端子集，支持相位 Diff，只能 connect |
+| `@xuan0104/xaiop/core` | 同构线核心，无网络 I/O |
+
+Java、Python、Go 没有浏览器包。
+
+| 技术栈 | 文档 | 代码 | 对等 |
+| --- | --- | --- | --- |
+| Node.js | [API](docs/sdk/nodejs/API.zh-CN.md) | [xaiop-sdk/nodejs](xaiop-sdk/nodejs/) | 主实现 |
+| Java | [指南](docs/sdk/java/README.zh-CN.md#安装) · [API](docs/sdk/java/API.zh-CN.md) | [xaiop-sdk/java](xaiop-sdk/java/) | [ALIGNMENT](docs/sdk/java/ALIGNMENT.zh-CN.md) |
+| Python | [指南](docs/sdk/python/README.zh-CN.md) · [API](docs/sdk/python/API.zh-CN.md) | [xaiop-sdk/python](xaiop-sdk/python/) | [ALIGNMENT](docs/sdk/python/ALIGNMENT.zh-CN.md) |
+| Go | [指南](docs/sdk/go/README.zh-CN.md#安装) · [API](docs/sdk/go/API.zh-CN.md) | [xaiop-sdk/go](xaiop-sdk/go/) | [ALIGNMENT](docs/sdk/go/ALIGNMENT.zh-CN.md) |
+
+跨栈：[行为契约](docs/sdk/behavioral-contract.zh-CN.md) · [一致性测试台](xaiop-sdk/conformance/) · [阶段计时](docs/performance.zh-CN.md)
+
+<a id="scenarios"></a>
+
+## 3. 今天就能用的场景
+
+| 场景 | 什么时候用 | 指南 |
+| --- | --- | --- |
+| 流式传输 | 要把线格式搬上 HTTP / SSE / WebSocket，需要分帧规则，以及相位 Diff / 已提交快照 / 最终快照的区分 | [streaming-transport](docs/practice/streaming-transport.zh-CN.md) |
+| WebSocket 骨架流 | 长连接会话里，约定好的顶层键谁先就绪谁先推 —— Node 生产、浏览器消费 | [skeleton-stream](docs/practice/skeleton-stream.zh-CN.md) |
+| 键控状态建模 | 要对「行」做定位 / 广播 / 删除 —— 优先用键控 map；必须保持 JSON 数组时用 `?` | [keyed-state-modeling](docs/practice/keyed-state-modeling.zh-CN.md) |
+
+跑起来看看：
+
+```bash
+# Node 演示每个 clone 需先构建一次 SDK：cd xaiop-sdk/nodejs && npm install && npm run build:ts
+node demos/nodejs/demo.js docs/examples/complex.xaiop
+python demos/python/demo.py docs/examples/complex.xaiop
+cd demos/go && go run .
+```
+
+官方落地页（React + Vite，仅深色）：
+
+```bash
+cd views && npm install && npm run dev
+# → http://127.0.0.1:5173/
+```
+
+编辑器工具：[plugins/](plugins/) 是可选宿主（首个：[VS Code / Cursor](plugins/vscode-xaiop/)），只做呈现、lint UI、实时查阅与 encode 交互。它们不具权威性 —— 插件永远不定义线格式。
+
+<a id="research"></a>
+
+## 4. 研究与历史
+
+- [论文](docs/papers/xaiop-cursor-construction-wire.zh-CN.md) ——《XAIOP：面向双向真流式结构化数据传输的游标构造线协议》。参考性研究，不是线定义；其研究对象是协议 0.6.0 Frozen，[简体中文全文](docs/papers/xaiop-cursor-construction-wire.zh-CN.md)为文稿原文，另有 [English summary](docs/papers/xaiop-cursor-construction-wire.md)。
+- [封存归档](docs/archive/) —— 刻意不放进现行路径的快照，含 LLM 发射实践包。
+- [发布索引](docs/meta/releases.zh-CN.md) · [修订史](docs/meta/revisions.zh-CN.md) · [发布说明](docs/meta/release-notes-2026-12-06-sdk-0.19.0.zh-CN.md)
+- [skills/](skills/) —— 2026-08-04 起不再作为官方产品提供；源码作为保留的协议摘要留在仓库里，对齐 0.6.0。
+
+## XAIOP 不是什么
+
+- 不是确定性程序之间数据交换格式的 JSON 替代品。
+- 不是面向任意 JSON 文档的通用补丁 / 演化语言。
+- 「eXtensible AI Output Protocol」是遗留命名 —— 它不定义范围，也不定义主要用例。
+- 演示、本落地页与编辑器插件都是工具，永远不构成线格式含义的证据。
+
+## 版本与封存
+
+| | 版本 | 位置 |
+| --- | --- | --- |
+| 协议（当前） | **0.8.0 Frozen**，封存于 2026-12-06 | [docs/protocol-0.8/](docs/protocol-0.8/) |
+| 协议（上一个） | 0.7.0 Frozen | [docs/protocol/](docs/protocol/) |
+| SDK | **0.19.0** —— Node.js · Java · Python · Go | [xaiop-sdk/](xaiop-sdk/) |
+
+封存即不可变：已封存的包版本永不改变含义，后续任何线格式变更都必须换新版本号。规则见 [状态与版本](docs/meta/status-and-versioning.zh-CN.md)。
+
+## 仓库地图
+
+| 路径 | 内容 |
+| --- | --- |
+| [docs/](docs/) | protocol（0.7.0 封存）· protocol-0.8（当前）· practice · sdk · meta · papers · archive · examples |
+| [xaiop-sdk/](xaiop-sdk/) | nodejs · java · python · go · conformance · timing |
+| [demos/](demos/) | nodejs · python · go |
+| [views/](views/) | 官方落地页（React + Vite，仅深色） |
+| [plugins/](plugins/) | 可选、非权威的编辑器宿主 |
+| [skills/](skills/) | 保留的协议摘要（非产品） |
+| [resources/](resources/) | 标识与测试截图 |
+
+## 许可
+
+[MIT](LICENSE) © 2026 小萱baibai

@@ -17,7 +17,7 @@
 **SDK 阶段计时 / 极限性能（2026-08-09）：** [performance.zh-CN.md](performance.zh-CN.md) · [meta/release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md](meta/release-notes-2026-08-09-sdk-extreme-perf-internal.zh-CN.md)。  
 **先前发行说明：** [meta/release-notes-2026-08-27-sdk-0.16.0.zh-CN.md](meta/release-notes-2026-08-27-sdk-0.16.0.zh-CN.md)（SDK **0.16.0**，上架前被 0.17.0 接替）· [meta/release-notes-2026-08-08-go-0.15.1.zh-CN.md](meta/release-notes-2026-08-08-go-0.15.1.zh-CN.md)（Go **0.15.1**）· [meta/release-notes-2026-08-08-python-0.15.1.zh-CN.md](meta/release-notes-2026-08-08-python-0.15.1.zh-CN.md)（Python **0.15.1**）· [meta/release-notes-2026-08-05-0.15.1.zh-CN.md](meta/release-notes-2026-08-05-0.15.1.zh-CN.md)（Node **0.15.1**）· [meta/release-notes-2026-08-05-0.15.0.zh-CN.md](meta/release-notes-2026-08-05-0.15.0.zh-CN.md)（Node **0.15.0**）· [meta/release-notes-2026-08-05-0.14.3.zh-CN.md](meta/release-notes-2026-08-05-0.14.3.zh-CN.md)（Node **0.14.3**）· [meta/release-notes-2026-08-05-0.14.2.zh-CN.md](meta/release-notes-2026-08-05-0.14.2.zh-CN.md)（Node **0.14.2**）· [meta/release-notes-2026-08-05-0.14.1.zh-CN.md](meta/release-notes-2026-08-05-0.14.1.zh-CN.md)（Node **0.14.1**）· [meta/release-notes-2026-08-05.zh-CN.md](meta/release-notes-2026-08-05.zh-CN.md)（Node **0.14.0** 控制根）· [meta/release-notes-2026-08-04.zh-CN.md](meta/release-notes-2026-08-04.zh-CN.md)（Node **0.13.0** · Java **0.5.0** · Skill 不再作为产品提供；源码仍在 [`../skills/`](../skills/)）。
 
-**在线浏览：** `cd views && npm run dev` → [http://127.0.0.1:5173/docs/](http://127.0.0.1:5173/docs/)（[Docsify](https://docsify.js.org) 直接读本树，与 Lab 同端口）。侧栏：`python docs/archive/gen-sidebar.py`。
+**在线浏览：** 本树就是纯 Markdown —— 在 GitHub 或任意 Markdown 阅读器里看即可。侧栏：`python docs/archive/gen-sidebar.py`。（`views/` 现在是官方落地页，不再是文档浏览器。）
 
 ```text
 协议 (protocol)  →  practice  →  sdk  →  meta
@@ -90,7 +90,7 @@ LLM 发射 / 评测口径已迁入目标封存：[archive/practice-llm-emit-2026
 
 [meta/](meta/) · [overview/](overview/) · [terminology/](terminology/) · [requirements/](requirements/) · [conformance/](conformance/) · [archive/](archive/) · [metrics/](metrics/)（数据快照；评测口径见封存包）
 
-**本地预览整棵 `docs/`：** `cd views && npm run dev` → http://127.0.0.1:5173/docs/（Docsify；改 md 刷新即可）。
+**本地预览整棵 `docs/`：** 任意 Markdown 阅读器即可；`views/` 不再提供文档浏览器。
 
 ---
 
