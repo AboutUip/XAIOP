@@ -1,37 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>XAIOP — Developer Documentation</title>
-    <script>
-      (function () {
-        try {
-          var themeKey = "xaiop-docs-theme";
-          var p = localStorage.getItem(themeKey);
-          var dark =
-            p === "dark" ||
-            (p !== "light" &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches);
-          var t = dark ? "dark" : "light";
-          document.documentElement.dataset.theme = t;
-          document.documentElement.style.colorScheme = t;
-
-          var localeKey = "xaiop-docs-locale";
-          var loc = localStorage.getItem(localeKey);
-          if (loc !== "en" && loc !== "zh") {
-            loc = (navigator.language || "").toLowerCase().startsWith("zh")
-              ? "zh"
-              : "en";
-          }
-          document.documentElement.lang = loc === "zh" ? "zh-CN" : "en";
-        } catch (e) {}
-      })();
-    </script>
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05070c" />
+    <title>XAIOP — 按行流式构造结构化数据的线协议</title>
+    <meta
+      name="description"
+      content="XAIOP 是一种按行流式传输的游标构造线协议：写者移动游标，程序持有整棵树并物化为 JSON。协议 0.8.0 Frozen · SDK 0.19.0（Node.js / Java / Python / Go）。"
+    />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
