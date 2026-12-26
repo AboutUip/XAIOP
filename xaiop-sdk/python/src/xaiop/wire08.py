@@ -15,6 +15,9 @@ from .clone import clone_json
 from .errors import XaiopSyntaxError
 
 _parse_mod: Any = None
+# Wire label whitespace matches ECMAScript's whitespace and line terminators;
+# U+001F is a label escape, not whitespace on the wire.
+_LABEL_WHITESPACE = re.compile(r"[\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]")
 
 
 def _p() -> Any:
@@ -27,8 +30,8 @@ def _p() -> Any:
 
 
 def assert_wire_name(name: str, line_no: int, symbol_keys: bool = False) -> None:
-    """Same label rule Node uses. 0.7 paths keep Python's stricter ``assert_name``."""
-    if not name or re.search(r"\s", name) or ":" in name:
+    """Validate a decoded name in a structural 0.8 line."""
+    if not name or _LABEL_WHITESPACE.search(name) or ":" in name:
         raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)
     if not symbol_keys and ("@" in name or "&" in name):
         raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)

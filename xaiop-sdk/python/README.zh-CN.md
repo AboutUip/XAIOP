@@ -6,6 +6,8 @@
 对等：[../../docs/sdk/python/ALIGNMENT.zh-CN.md](../../docs/sdk/python/ALIGNMENT.zh-CN.md)  
 演示：[../../demos/python/](../../demos/python/)
 
+相位订阅：[`XaiopSelector`](../../docs/sdk/python/API.zh-CN.md#xaiopselector)
+
 ## 安装
 
 ```bash

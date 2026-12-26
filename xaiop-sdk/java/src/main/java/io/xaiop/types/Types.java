@@ -7,6 +7,7 @@ import io.xaiop.control.ControlFrames;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -145,7 +146,7 @@ public final class Types {
       throw new IllegalArgumentException(
           "expected type name at " + Json.stringify(s.substring(i)));
     }
-    String name = s.substring(start, i).toLowerCase();
+    String name = s.substring(start, i).toLowerCase(Locale.ROOT);
     i = skipWs(s, i);
     if (i < s.length() && s.charAt(i) == '<') {
       i++;
@@ -441,21 +442,21 @@ public final class Types {
       double dv = d.doubleValue();
       if (dv != Math.rint(dv)) return false;
       long asLong = (long) dv;
-      return asLong == dv && Math.abs(asLong) <= MAX_SAFE_INTEGER;
+      return asLong == dv && asLong >= -MAX_SAFE_INTEGER && asLong <= MAX_SAFE_INTEGER;
     }
     if (n instanceof Float f) {
       if (!Float.isFinite(f)) return false;
       double dv = f.doubleValue();
       if (dv != Math.rint(dv)) return false;
       long asLong = (long) dv;
-      return asLong == dv && Math.abs(asLong) <= MAX_SAFE_INTEGER;
+      return asLong == dv && asLong >= -MAX_SAFE_INTEGER && asLong <= MAX_SAFE_INTEGER;
     }
     if (n instanceof Long l) {
-      return Math.abs(l) <= MAX_SAFE_INTEGER;
+      return l >= -MAX_SAFE_INTEGER && l <= MAX_SAFE_INTEGER;
     }
     if (n instanceof Integer) return true;
     // Short/Byte etc.
     long l = n.longValue();
-    return Math.abs(l) <= MAX_SAFE_INTEGER && n.doubleValue() == l;
+    return l >= -MAX_SAFE_INTEGER && l <= MAX_SAFE_INTEGER && n.doubleValue() == l;
   }
 }

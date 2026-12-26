@@ -20,6 +20,7 @@
     "dump:go-product": "go run -C ../go ./cmd/dump-goldens --fixtures ../conformance/fixtures --out ../conformance/out/go-product.ndjson",
     "compare:go": "node compare.mjs out/node.ndjson out/go-product.ndjson",
     "golden:go": "npm run build:node && npm run dump:node && npm run dump:go-product && npm run compare:go",
-    "golden:python": "npm run build:node && npm run dump:node && npm run dump:python-product && npm run compare:python"
+    "golden:python": "npm run build:node && npm run dump:node && npm run dump:python-product && npm run compare:python",
+    "selector": "npm run build:node && node selector/run.mjs"
   }
 }

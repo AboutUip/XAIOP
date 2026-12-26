@@ -15,6 +15,7 @@ Python ↔ Go **核心线文**（STRICT 协议轨，**非**产品黄金）：[`c
 | `../go/cmd/dump-goldens` | Go 产品 NDJSON |
 | `compare.mjs` | 树/Diff 深相等；线文字节相等 |
 | `core-wire/` | Python ↔ Go STRICT 语料 |
+| [`selector/cases.json`](selector/cases.json) | 各 SDK 共用的相位订阅语料。路径用字符串键和数字下标；事件 `index` 对应从 0 开始的订阅顺序，`missing: true` 区别于 `value: null`。 |
 | `fuzz/` | 变异 fuzz |
 | `out/` | 生成物（gitignore） |
 
@@ -33,6 +34,10 @@ Python ↔ Go **核心线文**（STRICT 协议轨，**非**产品黄金）：[`c
 `complex` · `stream-phases`（`stream:phases`）· `overwrite-id` · `delete-phases` · `at-array-d2` · `bang-broadcast` · `d1-named-enter` · `locate-equals` · `hash-ignore` · `at-exact`
 
 ## 本地运行
+
+### 相位订阅一致性
+
+在 `xaiop-sdk/conformance` 运行 `npm run selector`。入口会编译 Node SDK，并运行各语言的测试，检查同一份有序期望事件。也可指定语言，例如 `npm run selector -- node python`。请先安装所选 SDK 的测试依赖。
 
 ### Node ↔ Java
 

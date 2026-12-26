@@ -66,6 +66,12 @@ Stack detail: [nodejs/README.md](nodejs/README.md) (Compatibility mode · Compat
 
 ---
 
+### Phase selection (`XaiopSelector`)
+
+Register exact paths before the first nonempty input. A string segment is an object key and a nonnegative safe integer is an original array index. `all` is the default and runs the full 0.8 document parser; `data` is the explicitly selected construction subset (including plain-key `@`). For an accepted input, the raw selection equals the value at that path in the full parse of the same prefix. The data path validates skipped input without buffering whole skipped payloads or converting them to values.
+
+Publish at each `.` and at EOF if an uncommitted phase remains. Deliver present values in registration order, including unchanged values and explicit `null`. Report disappearance separately from a value. `first` stops only after successful delivery; constant verification compares raw validated values before any mapper, using binary64 numeric equality, while delivery uses the SDK's native number representation. Each callback receives an isolated snapshot. Handler APIs are runtime-specific; unhandled subscription failures and wire failures close the selector. Shared event fixtures and runner: [`selector/`](../../xaiop-sdk/conformance/selector/).
+
 ## 3. Document shapes (parse)
 
 | Input | Strict result |

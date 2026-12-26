@@ -21,7 +21,7 @@ Java ships **one JAR**. There is **no** `xaiop/browser` / `xaiop/core` subpath s
 
 | Package | Surface |
 | --- | --- |
-| `io.xaiop` | Facade `Xaiop`, `Parse`, `Encode`, `Merge`, `XaiopEngine`, options, errors, `DotPolicy` |
+| `io.xaiop` | Facade `Xaiop`, `Parse`, `XaiopSelector`, `Encode`, `Merge`, `XaiopEngine`, options, errors, `DotPolicy` |
 | `io.xaiop.compat` | `CompatPolicy`, `CompatFixId` (×8) |
 | `io.xaiop.stream` | `DotCheckpointEngine`, `ParseHistory`, `XaiopStream`, `LineIntercept`, `AnnotationSpan`, `PhaseEncode`, `Materialize`, `Transport` |
 | `io.xaiop.ws` | `XaiopWs` listen + connect, `XaiopWsHub`, `XaiopWsConnection` |
@@ -55,7 +55,7 @@ Java ships **one JAR**. There is **no** `xaiop/browser` / `xaiop/core` subpath s
 0. [Runtime scope and packages](#0-runtime-scope-and-packages)
 1. [Quick start](#1-quick-start)
 2. [Core concepts](#2-core-concepts)
-3. [Parse API](#3-parse-api)
+3. [Parse API](#3-parse-api) (incl. [§3.5 Phase subscriptions](#35-xaiopselector))
 4. [Encode API](#4-encode-api)
 5. [Engine API](#5-engine-api) (incl. [§5.5 Type checking](#55-type-checking-instance))
 6. [Streaming API](#6-streaming-api) (incl. [§6.4 Line intercept](#64-line-intercept-onlineintercept) · [§6.5 Annotation Span](#65-annotation-span-onannotationspan) · phase `meta.seq`)
@@ -339,6 +339,51 @@ push(String) / push(byte[]) / finish() / value()
 `push` and `finish` return that call's events, then drop them from `events()` unless `retainEvents()` was called. `on` watches its path. `onEvent` keeps the whole document. With no watch, the returned batch and `value()` match a full parse.
 
 `mode` is `"walk"` or `"addressable"`. The fourth constructor argument `recover` is `"off"` (default), `"structure"`, or `"guess"`, with the same meaning as Node §3.4. `append` receives text only. `replace` / `clone` receive commits only. The path must match exactly. `clone` uses `Json.deepClone`.
+
+### 3.5 `XaiopSelector`
+
+Subscribe to exact paths before feeding a strict XAIOP document. The selector delivers the committed values after each `.` and commits a pending final phase in `finish()`.
+
+```java
+import io.xaiop.XaiopSelector;
+import io.xaiop.XaiopSelector.Context;
+import io.xaiop.XaiopSelector.Operators;
+import io.xaiop.XaiopSelector.SubscriptionOptions;
+import io.xaiop.XaiopSelector.Take;
+import java.util.List;
+
+var selector = new XaiopSelector(new XaiopSelector.Options(Operators.DATA, false));
+selector.subscribe(List.of("meta", "requestId"),
+    SubscriptionOptions.of((id, context) -> System.out.println("request: " + id))
+        .type("string").take(Take.FIRST));
+selector.subscribe(List.of("profile", "name"),
+    SubscriptionOptions.mapped((value, context) -> ((String) value).trim(),
+        (String name, Context context) -> System.out.println(context.phase() + ": " + name))
+        .type("string").onMissing(context -> System.out.println("name removed")));
+selector.push(">\n>meta\nrequestId:req-1\n.\n@profile\nname:Ada  ").finish();
+```
+
+| Entry point | Contract |
+| --- | --- |
+| `new XaiopSelector()` / `new XaiopSelector(new Options(operators, symbolKeys))` | `Operators.ALL` is the default and uses the full strict 0.8 executor. `Operators.DATA` opts into the subset below. `symbolKeys` is off by default and uses the same dialect as `Parse.parse`. |
+| `subscribe(List<?> path, SubscriptionOptions<T> options)` | Register before the first non-empty push. Strings are object keys; `byte`, `short`, `int`, and `long` indexes must be non-negative and at most `2^53−1`. For example, `"1"` is a key and `1` is an actual array index. `List.of()` selects the root (the entries map for a fragment). |
+| `push(String)` / `push(byte[])` / `push(byte[], offset, length)` / `finish()` | Synchronous, return the same selector. Use one input form per stream. Supports arbitrary chunks, strict UTF-8 bytes, an initial BOM, LF, CRLF and CR. Pass document text after separating any transport frames. |
+
+The last write within a phase wins. Present values are delivered in registration order every phase, including unchanged values and actual `null`. Once a path has passed the input checks, its disappearance calls `onMissing` once; a never-present path is silent. `finish()` does not redeliver an already committed phase. The immutable context provides `path()`, one-based `phase()` and `line()`, and `boundary()` (`Boundary.DOT` or `Boundary.EOF`).
+
+| Subscription option | Semantics |
+| --- | --- |
+| `type(...)` | Validate input without coercion. Accepts a type expression (`string`, `int`, `array<object<id:int>>`), `CanonicalType` such as `Types.TYPE.INT`, or a non-empty `List` of alternatives. `number` means finite numeric value; `boolean` is an alias for `bool`. `n:42` is numeric; `n: 42` is a string. |
+| `take(Take.FIRST)` | Retire after the first successful delivery. The default is `Take.ALL`. `DATA` releases payloads no longer needed by any subscription. |
+| `constantVerify()` | Compare each phase with the first raw value that passed validation, before mapping. Object key order does not matter; array order does. Changes and disappearance report `constant`. Cannot be combined with `Take.FIRST`. |
+| `SubscriptionOptions.of(onValue)` / `.mapped(mapper, onValue)` | The required handler receives a value and context; the optional mapper runs after checks. Container results are mutable, isolated snapshots. The raw value follows the Java SDK tree types (`Integer` / `Long` / `Double` for numbers). |
+| `onMissing(handler)` / `onError(handler)` | Optional. Returning normally from `onError` handles that subscription's `type`, `constant` or `handler` error, allowing the phase to continue. An unhandled error or an exception in `onError` closes the selector. Wire errors bypass `onError`. |
+
+Callbacks run synchronously on the feeding thread; do not reenter the selector. Mappers returning `CompletionStage` or `Future` fail as `handler` errors. Wire syntax errors use `XaiopSyntaxError`. `XaiopSelectorError.code` is `unsupported-operator`, `utf8`, `type`, `constant`, `handler`, `busy`, or `closed`; subscription errors also carry `path`, `phase`, and `line`, and handler failures preserve `getCause()`. A fatal wire error closes the selector; previously delivered values remain valid. An invalid UTF-8 decoding window delivers none of that window's valid prefix.
+
+**Data operators:** `>`, `-`, `>name`, `>name-`, `>a>b`, `<`, `<name`, `.`, `#…`, `key:value`, `:value`, and ordinary key-only `@path`. An `@path` can reenter an existing named array to append. Typed `@` segments, selection, broadcast, fuzzy lookup, deletion, insertion, move, copy, rename, and element-address construction require `ALL`. Operator-shaped Content such as `%a:1` is still Content. `DATA` rejects unsupported operators rather than switching modes.
+
+**Performance:** `ALL` retains the complete executor state and snapshots only requested values. `DATA` compiles paths, preserves named container shape and raw array indexes, and checks UTF-8 and escapes on ignored Content without buffering or converting its value. Whole-tree selections, large selected subtrees, and constant checks require memory for the data they use. Run `mvn -Dtest=XaiopSelectorTest test` from `xaiop-sdk/java` for the shared corpus and sparse allocation / bounded-heap regressions.
 
 ---
 

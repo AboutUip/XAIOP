@@ -114,6 +114,15 @@ export {
   decideGuess,
   decideStructure,
 } from "./byte-parse.js";
+export { XaiopSelector } from "./selector.js";
+export type {
+  XaiopSelectionContext,
+  XaiopSelectorOptions,
+  XaiopSelectorPath,
+  XaiopSelectorType,
+  XaiopSubscriptionOptions,
+} from "./selector.js";
+export { XaiopSelectorError, type XaiopSelectorErrorCode } from "./selector-error.js";
 export {
   applyAnnotationSpans,
   encodeAsSiblingLines,

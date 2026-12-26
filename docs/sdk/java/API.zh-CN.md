@@ -21,7 +21,7 @@ Java 仅交付 **一个 JAR**。**没有** `xaiop/browser` / `xaiop/core` 子路
 
 | 包 | 表面 |
 | --- | --- |
-| `io.xaiop` | 门面 `Xaiop`、`Parse`、`Encode`、`Merge`、`XaiopEngine`、选项、错误、`DotPolicy` |
+| `io.xaiop` | 门面 `Xaiop`、`Parse`、`XaiopSelector`、`Encode`、`Merge`、`XaiopEngine`、选项、错误、`DotPolicy` |
 | `io.xaiop.compat` | `CompatPolicy`、`CompatFixId`（×8） |
 | `io.xaiop.stream` | `DotCheckpointEngine`、`ParseHistory`、`XaiopStream`、`LineIntercept`、`AnnotationSpan`、`PhaseEncode`、`Materialize`、`Transport` |
 | `io.xaiop.ws` | `XaiopWs` listen + connect、`XaiopWsHub`、`XaiopWsConnection` |
@@ -55,7 +55,7 @@ Java 仅交付 **一个 JAR**。**没有** `xaiop/browser` / `xaiop/core` 子路
 0. [运行时范围与包](#0-运行时范围与包)
 1. [快速开始](#1-快速开始)
 2. [核心概念](#2-核心概念)
-3. [解析 API](#3-解析-api)
+3. [解析 API](#3-解析-api)（含 [§3.5 按相位选择订阅](#35-xaiopselector)）
 4. [编码 API](#4-编码-api)
 5. [引擎 API](#5-引擎-api)（含 [§5.5 类型检查](#55-类型检查实例)）
 6. [流式 API](#6-流式-api)（含 [§6.4 行拦截](#64-行拦截-onlineintercept) · [§6.5 Annotation Span](#65-annotation-span-onannotationspan) · 相位 `meta.seq`）
@@ -339,6 +339,51 @@ push(String) / push(byte[]) / finish() / value()
 `push` 和 `finish` 返回这一次的事件，然后从 `events()` 丢掉，除非调用过 `retainEvents()`。`on` 订阅自己的路径。`onEvent` 保留整份文档。没有订阅时，返回的这一批和 `value()` 与全量解析相同。
 
 `mode` 为 `"walk"` 或 `"addressable"`。第四个构造参数 `recover` 为 `"off"`（默认）、`"structure"` 或 `"guess"`，语义同 Node §3.4。`append` 只收文本，`replace` / `clone` 只收提交。路径必须整段相等。`clone` 使用 `Json.deepClone`。
+
+### 3.5 `XaiopSelector`
+
+读流前注册精确路径。选择器在每个 `.` 交付已提交的订阅结果，最后一相没有 `.` 时由 `finish()` 提交。
+
+```java
+import io.xaiop.XaiopSelector;
+import io.xaiop.XaiopSelector.Context;
+import io.xaiop.XaiopSelector.Operators;
+import io.xaiop.XaiopSelector.SubscriptionOptions;
+import io.xaiop.XaiopSelector.Take;
+import java.util.List;
+
+var selector = new XaiopSelector(new XaiopSelector.Options(Operators.DATA, false));
+selector.subscribe(List.of("meta", "requestId"),
+    SubscriptionOptions.of((id, context) -> System.out.println("request: " + id))
+        .type("string").take(Take.FIRST));
+selector.subscribe(List.of("profile", "name"),
+    SubscriptionOptions.mapped((value, context) -> ((String) value).trim(),
+        (String name, Context context) -> System.out.println(context.phase() + ": " + name))
+        .type("string").onMissing(context -> System.out.println("name removed")));
+selector.push(">\n>meta\nrequestId:req-1\n.\n@profile\nname:Ada  ").finish();
+```
+
+| 入口 | 约定 |
+| --- | --- |
+| `new XaiopSelector()` / `new XaiopSelector(new Options(operators, symbolKeys))` | 默认 `Operators.ALL`，执行完整 0.8 严格算子。`Operators.DATA` 显式启用下文的构造子集。`symbolKeys` 默认关闭，含义同 `Parse.parse`。 |
+| `subscribe(List<?> path, SubscriptionOptions<T> options)` | 第一次非空 `push` 前注册。字符串表示对象键；`byte`、`short`、`int`、`long` 表示原始数组下标（非负且不超过 `2^53−1`）。`"1"` 是键，`1` 是下标。`List.of()` 订阅根，片段根交付其键值 Map。 |
+| `push(String)` / `push(byte[])` / `push(byte[], offset, length)` / `finish()` | 同步并返回同一选择器。每条流只使用一种输入形式。支持任意分片、严格 UTF-8、初始 BOM、LF、CRLF 和 CR。传输帧应事先拆出。 |
+
+同一相位以后写为准。每相按注册顺序交付存在的值，即使值未改变或为真实的 `null`。此前通过输入检查的路径消失时，调用一次 `onMissing`；从未存在的路径不触发回调。`finish()` 不重复交付已经提交的相位。只读上下文提供 `path()`、从 `1` 开始的 `phase()`、`line()` 和 `boundary()`（`Boundary.DOT` 或 `Boundary.EOF`）。
+
+| 订阅选项 | 语义 |
+| --- | --- |
+| `type(...)` | 检查输入类型，不做转换。接受类型表达式（`string`、`int`、`array<object<id:int>>`）、`CanonicalType`（如 `Types.TYPE.INT`）或它们的非空联合 `List`。`number` 表示有限数值，`boolean` 等同 `bool`。`n:42` 是数字，`n: 42` 是字符串。 |
+| `take(Take.FIRST)` | 首次成功交付后结束该订阅，默认 `Take.ALL`。`DATA` 释放其他订阅不再需要的值。 |
+| `constantVerify()` | 以第一个通过检查的原始相位值为基准，在映射前比较。对象按键和值比较，数组按顺序比较。值变化或消失报 `constant`。不能与 `Take.FIRST` 同用。 |
+| `SubscriptionOptions.of(onValue)` / `.mapped(mapper, onValue)` | 必填的 `onValue` 接收值和上下文；可选 mapper 在检查后执行。容器是可修改的独立快照。原始值沿用 Java SDK 的类型（数字为 `Integer` / `Long` / `Double`）。 |
+| `onMissing(handler)` / `onError(handler)` | 可选。`onError` 正常返回可处理该订阅的 `type`、`constant`、`handler` 错误并继续同相交付；错误未处理或 `onError` 自身抛错会关闭选择器。线错误不进入 `onError`。 |
+
+回调在喂入流的线程上同步运行，不得重入选择器。mapper 返回 `CompletionStage` 或 `Future` 会产生 `handler` 错误。线语法错误用 `XaiopSyntaxError`；`XaiopSelectorError.code` 区分 `unsupported-operator`、`utf8`、`type`、`constant`、`handler`、`busy` 和 `closed`。订阅错误带 `path`、`phase` 和 `line`，回调异常可用 `getCause()` 取得。致命线错误关闭选择器，已交付的结果仍有效；非法 UTF-8 所在的解码块不会交付其中的有效前缀。
+
+**数据模式的算子范围：** `>`、`-`、`>name`、`>name-`、`>a>b`、`<`、`<name`、`.`、`#…`、`key:value`、`:value`，以及仅使用普通键段的 `@path`。`@path` 可以重新进入已存在的具名数组继续追加。带类型段的 `@`、选择、广播、模糊定位、删除、插入、移动、复制、改名和元素地址构造均要求 `ALL`。形似算子的 `%a:1` 仍是 Content。`DATA` 遇到范围外算子会明确拒绝。
+
+**性能：** `ALL` 保留完整执行器状态，只为已订阅的值生成快照。`DATA` 预编译路径，保留必要的具名容器形状和真实数组下标，对未订阅正文仍做 UTF-8 和转义检查，但不累积或转换其值。整树订阅、大型已订阅子树及常量检查仍需保留用到的数据。在 `xaiop-sdk/java` 下运行 `mvn -Dtest=XaiopSelectorTest test` 可执行共享语料、稀疏分配和受限堆回归测试。
 
 ---
 

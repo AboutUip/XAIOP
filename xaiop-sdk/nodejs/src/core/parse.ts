@@ -1,17 +1,15 @@
 // @ts-nocheck
-import { cloneJson } from "./clone.js";
+import { cloneJson, setJsonKey } from "./clone.js";
 import { CompatPolicy, resolveCompatOptions } from "./compat.js";
 import { decodeWireLabel } from "./label-escape.js";
 
 /** @typedef {'object'|'array'|'fragment'|'scalar'} NodeKind */
-/** @typedef {import("./compat.js").CompatFixId} CompatFixId */
+type CompatFixId = keyof typeof import("./compat.js").COMPAT_FIX_DEFAULTS;
 
-/**
- * @typedef {{
- *   compat?: boolean|import("./compat.js").CompatPolicy|Partial<Record<CompatFixId, boolean>>,
- *   symbolKeys?: boolean,
- * }} ParseOptions
- */
+interface ParseOptions {
+  compat?: boolean | CompatPolicy | Partial<Record<CompatFixId, boolean>>;
+  symbolKeys?: boolean;
+}
 
 /**
  * Deterministic XAIOP parser (protocol v0.8.0).
@@ -36,11 +34,7 @@ export class XaiopSyntaxError extends Error {
  * Semantic notation is `"a":{}` (not a standalone JSON document `{"a":{}}`).
  */
 export class XaiopFragment {
-  /** @param {Record<string, unknown>} entries */
-  constructor(entries) {
-    /** @type {Record<string, unknown>} */
-    this.entries = entries;
-  }
+  constructor(public entries: Record<string, unknown>) {}
 
   get isFragment() {
     return true;
@@ -110,7 +104,7 @@ export class LiveXaiopParser {
   /**
    * @param {boolean|import("./compat.js").CompatPolicy|Partial<Record<CompatFixId, boolean>>|ParseOptions} [compatOrOptions=false]
    */
-  constructor(compatOrOptions = false) {
+  constructor(compatOrOptions: boolean | CompatPolicy | Partial<Record<CompatFixId, boolean>> | ParseOptions = false) {
     const { compat, symbolKeys } = resolveParseOptions(compatOrOptions);
     this._p = Parser.createLive(compat, symbolKeys);
   }
@@ -950,7 +944,7 @@ class Parser {
       );
     }
     const obj = /** @type {Record<string, unknown>} */ (cur.value);
-    const existing = obj[name];
+    const existing = name === "__proto__" && !Object.hasOwn(obj, name) ? undefined : obj[name];
     if (
       existing !== undefined &&
       existing !== null &&
@@ -965,7 +959,7 @@ class Parser {
       return;
     }
     const next = {};
-    obj[name] = next;
+    setJsonKey(obj, name, next);
     this.stack.push({ kind: "object", value: next, viaKey: name });
   }
 
@@ -995,7 +989,7 @@ class Parser {
       return;
     }
     const next = [];
-    obj[name] = next;
+    setJsonKey(obj, name, next);
     this.stack.push({ kind: "array", value: next, viaKey: name });
   }
 
@@ -1034,7 +1028,7 @@ class Parser {
         { line: this.lineNo },
       );
     }
-    obj[key] = value;
+    setJsonKey(obj, key, value);
   }
 
   /** @param {string} path */
@@ -1154,14 +1148,14 @@ class Parser {
         );
       }
       const obj = /** @type {Record<string, unknown>} */ (cur.value);
-      const existing = obj[seg];
+      const existing = seg === "__proto__" && !Object.hasOwn(obj, seg) ? undefined : obj[seg];
       const isLast = i === segments.length - 1;
 
       if (Array.isArray(existing)) {
         if (!isLast) {
           // Need named children further down — replace array with object.
           const next = {};
-          obj[seg] = next;
+          setJsonKey(obj, seg, next);
           this.stack.push({ kind: "object", value: next, viaKey: seg });
         } else {
           this.stack.push({ kind: "array", value: existing, viaKey: seg });
@@ -1184,7 +1178,7 @@ class Parser {
 
       // Missing or scalar → create empty object and enter.
       const next = {};
-      obj[seg] = next;
+      setJsonKey(obj, seg, next);
       this.stack.push({ kind: "object", value: next, viaKey: seg });
     }
   }
@@ -1900,7 +1894,7 @@ class Parser {
     for (const k of Object.keys(obj)) delete obj[k];
     for (let i = 0; i < entries.length; i++) {
       const k = entries[i][0];
-      obj[k === oldName ? newName : k] = entries[i][1];
+      setJsonKey(obj, k === oldName ? newName : k, entries[i][1]);
     }
     const stacks = this.broadcastStacks ? this.broadcastStacks : [this.stack];
     for (let s = 0; s < stacks.length; s++) {
@@ -2199,7 +2193,7 @@ class Parser {
     }
     for (let i = 0; i < plan.creates.length; i++) {
       const c = plan.creates[i];
-      c.parent[c.key] = c.value;
+      setJsonKey(c.parent, c.key, c.value);
     }
     let landed = plan.index;
     if (!copy && plan.sameArray) {
@@ -2217,7 +2211,7 @@ class Parser {
       }
     }
     if (plan.mode === "key") {
-      plan.finalParent[plan.key] = value;
+      setJsonKey(plan.finalParent, plan.key, value);
       const vk = jsonKind(value);
       this.stack =
         vk === "scalar"
@@ -2242,7 +2236,7 @@ class Parser {
         this.docKind = "object";
         this.fragmentEntries = null;
       } else if (e.op === "set") {
-        e.obj[e.key] = e.value;
+        setJsonKey(e.obj, e.key, e.value);
       }
     }
     this.broadcastStacks = null;
@@ -2804,7 +2798,7 @@ function parseIndexRange(raw) {
  * @param {string} path
  * @param {boolean} symbolKeys
  */
-function pathHasTypedSegment(path, symbolKeys) {
+export function pathHasTypedSegment(path, symbolKeys) {
   if (!path) return false;
   const parts = path.split(">");
   for (let i = 0; i < parts.length; i++) {
@@ -3194,7 +3188,7 @@ function arrayElementIndex(arr, el, lineNo) {
  * @param {number} lineNo
  * @param {boolean} [symbolKeys]
  */
-function assertName(name, lineNo, symbolKeys = false) {
+export function assertName(name, lineNo, symbolKeys = false) {
   if (!name || /\s/.test(name) || name.includes(":")) {
     throw new XaiopSyntaxError(`invalid label name: ${JSON.stringify(name)}`, {
       line: lineNo,
@@ -3213,7 +3207,7 @@ function assertName(name, lineNo, symbolKeys = false) {
  * @param {string} op
  * @returns {string[]}
  */
-function splitPathSegments(path, lineNo, op, symbolKeys = false) {
+export function splitPathSegments(path, lineNo, op, symbolKeys = false) {
   if (!path) {
     throw new XaiopSyntaxError(`empty ${op} path`, { line: lineNo });
   }

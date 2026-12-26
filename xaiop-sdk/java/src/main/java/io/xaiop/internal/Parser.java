@@ -171,6 +171,12 @@ public final class Parser {
     return root;
   }
 
+  /** Live tree for path projection, including the bindings of a fragment. Do not mutate it. */
+  public Object selectionRoot() {
+    if (docKind == DocKind.FRAGMENT) return fragmentEntries;
+    return root != null ? root : Map.of();
+  }
+
   public boolean isCompatibilityMode() {
     return compat != null;
   }
@@ -1513,47 +1519,33 @@ public final class Parser {
     return out;
   }
 
-  private static void assertName(String name, int lineNo, boolean symbolKeys) {
+  public static void assertName(String name, int lineNo, boolean symbolKeys) {
     if (name == null || name.isEmpty()) {
       throw new XaiopSyntaxError("invalid label name: " + Json.stringify(name), lineNo);
     }
-    if (symbolKeys) {
-      if (name.indexOf(':') >= 0) {
-        throw new XaiopSyntaxError("invalid label name: " + Json.stringify(name), lineNo);
-      }
-      for (int i = 0; i < name.length(); i++) {
-        char c = name.charAt(i);
-        if (Character.isWhitespace(c) && c != 0x1F) {
-          throw new XaiopSyntaxError("invalid label name: " + Json.stringify(name), lineNo);
-        }
-      }
-      return;
-    }
-    // STRICT ASCII-oriented pass (same rejects as before: whitespace / : / @ / &).
     for (int i = 0; i < name.length(); i++) {
       char c = name.charAt(i);
-      if (c >= 0x80) {
-        for (int j = i; j < name.length(); j++) {
-          char u = name.charAt(j);
-          if (Character.isWhitespace(u)) {
-            throw new XaiopSyntaxError("invalid label name: " + Json.stringify(name), lineNo);
-          }
-        }
-        if (name.indexOf(':') >= 0 || name.indexOf('@') >= 0 || name.indexOf('&') >= 0) {
-          throw new XaiopSyntaxError("invalid label name: " + Json.stringify(name), lineNo);
-        }
-        return;
-      }
-      if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ':' || c == '@' || c == '&') {
-        throw new XaiopSyntaxError("invalid label name: " + Json.stringify(name), lineNo);
-      }
-      if (Character.isWhitespace(c)) {
+      if (c == ':' || (!symbolKeys && (c == '@' || c == '&')) || isLabelSpace(c)) {
         throw new XaiopSyntaxError("invalid label name: " + Json.stringify(name), lineNo);
       }
     }
   }
 
+  /** ECMAScript whitespace, matching the wire label check in the reference parser. */
+  private static boolean isLabelSpace(char c) {
+    if (c < 0x80) return c == ' ' || (c >= '\t' && c <= '\r');
+    if (c >= 0x2000 && c <= 0x200A) return true;
+    return switch (c) {
+      case '\u00A0', '\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF' -> true;
+      default -> false;
+    };
+  }
+
   private List<String> splitPathSegments(String path, int lineNo, String op) {
+    return splitPathSegments(path, lineNo, op, symbolKeys);
+  }
+
+  public static List<String> splitPathSegments(String path, int lineNo, String op, boolean symbolKeys) {
     if (path == null || path.isEmpty()) {
       throw new XaiopSyntaxError("empty " + op + " path", lineNo);
     }
@@ -1567,7 +1559,7 @@ public final class Parser {
           invalid = true;
           break;
         }
-        segments.add(logicalName(path.substring(start, i)));
+        segments.add(LabelEscape.decodeWireLabel(path.substring(start, i), symbolKeys));
         start = i + 1;
       }
     }
@@ -1575,7 +1567,7 @@ public final class Parser {
       if (start >= n) {
         invalid = true;
       } else {
-        segments.add(logicalName(path.substring(start)));
+        segments.add(LabelEscape.decodeWireLabel(path.substring(start), symbolKeys));
       }
     }
     if (invalid) {
@@ -2727,6 +2719,10 @@ public final class Parser {
   }
 
   private boolean pathHasTypedSegment(String path) {
+    return pathHasTypedSegment(path, symbolKeys);
+  }
+
+  public static boolean pathHasTypedSegment(String path, boolean symbolKeys) {
     if (path == null || path.isEmpty()) return false;
     for (String raw : splitKeepEmpty(path)) {
       if (raw.isEmpty()) continue;

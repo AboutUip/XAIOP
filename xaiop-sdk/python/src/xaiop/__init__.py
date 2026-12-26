@@ -64,7 +64,7 @@ from .compile import (
 )
 from .encode import DOT_POLICY, encode_sync
 from .engine import PROTOCOL_VERSION, SDK_VERSION, XaiopEngine
-from .errors import XaiopEncodeError, XaiopSyntaxError
+from .errors import XaiopEncodeError, XaiopSelectorError, XaiopSelectorErrorCode, XaiopSyntaxError
 from .fragment import XaiopFragment
 from .history import HISTORY_NODE_KIND, ParseHistory, RangeError
 from .label_escape import (
@@ -87,6 +87,7 @@ from .modes import ALL_STREAM_MODES, STREAM_MODES, normalize_modes
 from .parse import LiveParser, parse_sync
 from .phase_encode import encode_phase_json, encode_phase_object
 from .schedule import schedule_immediate
+from .selector import XaiopSelectionContext, XaiopSelector, XaiopSelectorPath, XaiopSelectorType
 from .states import STREAM_IDLE_LIKE, STREAM_STATUS, is_stream_busy
 from .stream import TRANSPORT_KIND, XaiopStream, chunks_of, open_transport
 from .types import (
@@ -175,6 +176,12 @@ __all__ = [
     "XaiopWsHub",
     "XaiopFragment",
     "XaiopResumeLogError",
+    "XaiopSelectionContext",
+    "XaiopSelector",
+    "XaiopSelectorError",
+    "XaiopSelectorErrorCode",
+    "XaiopSelectorPath",
+    "XaiopSelectorType",
     "XaiopSyntaxError",
     "XaiopTypeError",
     "__version__",

@@ -54,7 +54,7 @@ Node remains the reference for locked product choices; Python is an official por
 0. [Runtime scope and entrypoints](#0-runtime-scope-and-entrypoints)
 1. [Quick start](#1-quick-start)
 2. [Core concepts](#2-core-concepts)
-3. [Parse API](#3-parse-api)
+3. [Parse API](#3-parse-api) (incl. [§3.5 Phase selection](#xaiopselector))
 4. [Encode API](#4-encode-api)
 5. [Engine API](#5-engine-api) (incl. [§5.5 Type checking](#55-type-checking-instance))
 6. [Streaming API](#6-streaming-api) (incl. [§6.4 Line intercept](#64-line-intercept-on_line_intercept) · [§6.5 Annotation Span](#65-annotation-span-on_annotation_span) · phase `meta.seq`)
@@ -345,6 +345,51 @@ sink.on(["article", "body", "text"], "append", on_text=lambda text, ev: print(te
 sink.push(">\n>article\n>body\ntext:hello\n")
 sink.finish()
 ```
+
+<a id="xaiopselector"></a>
+
+### 3.5 `XaiopSelector`: phase subscriptions
+
+Register exact paths before reading the stream. The selector delivers values at each `.` and commits any final phase without a dot on `finish()`.
+
+```python
+from xaiop import XaiopSelector
+
+selector = XaiopSelector(operators="data")
+selector.subscribe(
+    ["meta", "requestId"], type="string", take="first",
+    on_value=lambda request_id, ctx: print("request:", request_id),
+)
+selector.subscribe(
+    ["profile", "name"], type="string", map=lambda name, ctx: name.strip(),
+    on_value=lambda name, ctx: print(ctx.phase, name),
+    on_missing=lambda ctx: print("name removed"),
+)
+selector.push(">\n>meta\nrequestId:req-1\n.\n@profile\nname:Ada  ")
+selector.finish()
+```
+
+| Entry point | Contract |
+| --- | --- |
+| `XaiopSelector(*, operators="all", symbol_keys=False)` | `"all"` uses the strict `LiveParser` and executes all 0.8 operators. `"data"` opts into the construction subset below. |
+| `subscribe(path, *, on_value, type=None, take="all", constant=None, map=None, on_missing=None, on_error=None)` | Register before the first nonempty `push`. The path is a sequence of exact string keys or nonnegative safe integer indexes (`0` to `2**53 - 1`). `"1"` is an object key; `1` is the original array index. Use `[]` for the whole document. A container subscription gets a complete subtree; a fragment root delivers its entries as a `dict`. |
+| `push(chunk)` / `finish()` | Both return the selector and invoke handlers synchronously. Use `str` throughout a stream, or UTF-8 `bytes`, `bytearray`, or C-contiguous `memoryview`. Chunks may split characters, lines, or escapes. An initial BOM and LF, CRLF, or CR are supported. Feed document text after separating any transport frames. |
+
+The last write within a phase wins. Present paths are delivered in registration order, even if unchanged; a previously present path triggers `on_missing(ctx)` once when it disappears. A path that has never been present does not invoke a handler; wire `null` is delivered as `None`. `finish()` does not deliver a dot-committed phase again. `XaiopSelectionContext` is frozen; its `path` is a tuple, `phase` and `line` start at `1`, and `boundary` is `"dot"` or `"eof"`.
+
+| Subscription option | Behavior |
+| --- | --- |
+| `type` | Accepts an existing Python type expression (e.g. `array<object<id:int>>`), a `TYPE` descriptor, or a nonempty sequence of alternatives. `number` matches finite numbers excluding booleans; `boolean` aliases `bool`. For subscriptions, `int` matches integers in the safe range, including `1.0`; `float` matches the other finite numbers. Values keep their Python representation, and checks never coerce strings (`n:42` is numeric, `n: 42` is text). |
+| `take="first"` | Retires after the first successful `on_value` delivery. In data mode, retired payloads are released when no remaining subscription needs them. |
+| `constant="verify"` | Remembers the first raw value that passes the type check. Later changes or disappearance are errors; object key order is ignored, array order matters. Numbers compare as binary64 for parity with Node, while delivered values keep their Python precision. Cannot be combined with `take="first"`. |
+| `map(value, ctx)` / `on_value(value, ctx)` | The optional mapper runs after type and constant checks; `on_value` receives its result, or the original value when no mapper is set. Each handler receives its own container snapshot. |
+| `on_missing(ctx)` / `on_error(error)` | Optional. Returning normally from `on_error` handles a subscription's `type`, `constant`, or `handler` error and allows other subscriptions to continue. An unhandled error or a failing `on_error` closes the selector. Wire errors are raised directly. |
+
+Handlers must be synchronous; awaitables and reentrant selector calls are rejected. `XaiopSyntaxError` reports malformed wire. `XaiopSelectorError.code` is `unsupported-operator`, `utf8`, `type`, `constant`, `handler`, `busy`, or `closed`. Subscription errors carry `path`, `phase`, and `line`; the original handler or UTF-8 exception is available as `cause`. Stream errors close the selector; prior deliveries remain valid. No valid prefix of a failed UTF-8 decoding block is delivered.
+
+**Data-mode operators:** `>`, `-`, `>name`, `>name-`, `>a>b`, `<`, `<name`, `.`, `#…`, `key:value`, `:value`, and `@path` with only ordinary keys. `@path` can re-enter a named array and append to it. Typed `@` segments, selection, broadcast, delete, insert, move, copy, rename, and addressed elements require `"all"`. Lines such as `%a:1` are Content. Unsupported operators fail rather than switching modes.
+
+**Cost:** `"all"` keeps the full live tree and snapshots only the requested paths. `"data"` keeps cursor state, the named container shape needed for plain `@`, and original array positions. It scans unselected values for line boundaries, UTF-8, and escapes without buffering whole payloads, converting them, or storing unselected array element trees. Selecting the whole document or a large subtree incurs the corresponding storage and snapshot cost.
 
 ---
 
@@ -1037,6 +1082,7 @@ Package map (modules): see [ALIGNMENT.md](ALIGNMENT.md) §4.
 | --- | --- |
 | `XaiopSyntaxError` | Illegal wire; optional `.line`. Strict: fail immediately. Compat: still raises when recovery fails or the error changes |
 | `XaiopByteError` | Byte-scan failure. `.code` is `syntax` / `utf8` / `address-operator` / `closed` / `no-tree` |
+| `XaiopSelectorError` | Phase-selection failure; see [§3.5](#xaiopselector) for codes and context |
 | `XaiopEncodeError` | Illegal encode input / options / rejected keys; optional `.path` (e.g. `$.meta.name`) |
 | `XaiopTypeError` | Type registry / freeze / schema check failure; optional `.path` / `.expected` / `.actual` / `.polarity` |
 | `XaiopControlError` | Unknown / malformed control frame (soft by default; see §7.6) |

@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "sparse-array-across-phases",
+      "modes": ["all", "data"],
+      "wire": ">\n>items-\n:alpha\n:beta\n.\n@items\nid:3\n.\n>items-\n-\n:null\n.\n",
+      "paths": [["items", 1], ["items", 2, "id"], ["items", 3, 0], ["items", "1"]],
+      "events": [
+        { "index": 0, "phase": 1, "line": 5, "boundary": "dot", "value": "beta" },
+        { "index": 0, "phase": 2, "line": 8, "boundary": "dot", "value": "beta" },
+        { "index": 1, "phase": 2, "line": 8, "boundary": "dot", "value": 3 },
+        { "index": 0, "phase": 3, "line": 12, "boundary": "dot", "value": "beta" },
+        { "index": 1, "phase": 3, "line": 12, "boundary": "dot", "value": 3 },
+        { "index": 2, "phase": 3, "line": 12, "boundary": "dot", "value": null }
+      ]
+    },
+    {
+      "id": "overwrite-ancestor-and-recreate-at-eof",
+      "modes": ["all", "data"],
+      "wire": ">\n>profile\nname:Draft\nname:Ada\n.\nprofile:disabled\n.\n.\n@profile\nname:Grace",
+      "paths": [["profile", "name"]],
+      "events": [
+        { "index": 0, "phase": 1, "line": 5, "boundary": "dot", "value": "Ada" },
+        { "index": 0, "phase": 2, "line": 7, "boundary": "dot", "missing": true },
+        { "index": 0, "phase": 4, "line": 10, "boundary": "eof", "value": "Grace" }
+      ]
+    },
+    {
+      "id": "exact-jump-and-sibling-pop",
+      "modes": ["all", "data"],
+      "wire": ">\r\n>a>b\r\nname:no\r\n<c\r\nname:yes\r\n>hidden\r\nname:no\r\n@a>c\r\nname:final\r\n.\r\n\r\n",
+      "paths": [["a", "c", "name"]],
+      "events": [{ "index": 0, "phase": 1, "line": 10, "boundary": "dot", "value": "final" }]
+    },
+    {
+      "id": "symbol-keys-and-operator-shaped-content",
+      "modes": ["all", "data"],
+      "symbolKeys": true,
+      "wire": ">\n@\u001f?key\n'key:yes\n+count:2\n%a:true\n^a:null\n.~:data\n-:data2\n\u001f#note: hello\\n世界😀\n.\n",
+      "paths": [["?key"]],
+      "events": [
+        { "index": 0, "phase": 1, "line": 10, "boundary": "dot", "value": { "'key": "yes", "+count": 2, "%a": true, "^a": null, ".~": "data", "-": "data2", "#note": "hello\n世界😀" } }
+      ]
+    },
+    {
+      "id": "root-array-nested-slots-and-eof",
+      "modes": ["all", "data"],
+      "wire": "-\r:name-at-zero\r-\r:null\r<\r.\r>\rname:row\r<\r:last",
+      "paths": [[1, 0], [2, "name"], [3], ["1", 0]],
+      "events": [
+        { "index": 0, "phase": 1, "line": 6, "boundary": "dot", "value": null },
+        { "index": 0, "phase": 2, "line": 10, "boundary": "eof", "value": null },
+        { "index": 1, "phase": 2, "line": 10, "boundary": "eof", "value": "row" },
+        { "index": 2, "phase": 2, "line": 10, "boundary": "eof", "value": "last" }
+      ]
+    },
+    {
+      "id": "unwatched-array-replaced-before-exact-entry",
+      "modes": ["all", "data"],
+      "wire": ">\n>profile\nname:before\n>history-\n:old\n.\n@profile\nhistory:replaced\n@profile>history\n>details\n<\n<\nname:after\n.\n",
+      "paths": [["profile", "name"]],
+      "events": [
+        { "index": 0, "phase": 1, "line": 6, "boundary": "dot", "value": "before" },
+        { "index": 0, "phase": 2, "line": 14, "boundary": "dot", "value": "after" }
+      ]
+    },
+    {
+      "id": "all-copy-move-rename-delete-unwatched-source",
+      "modes": ["all"],
+      "wire": ">\n>hidden\ntitle:ready\n.\n^hidden>title>>public>title\n.\n~hidden>title>>public>other\n@public\n%other>name\n&public>title\n.\n",
+      "paths": [["public", "title"], ["public", "name"]],
+      "events": [
+        { "index": 0, "phase": 2, "line": 6, "boundary": "dot", "value": "ready" },
+        { "index": 0, "phase": 3, "line": 11, "boundary": "dot", "missing": true },
+        { "index": 1, "phase": 3, "line": 11, "boundary": "dot", "value": "ready" }
+      ]
+    },
+    {
+      "id": "all-predicate-uses-unwatched-field",
+      "modes": ["all"],
+      "wire": ">\n>items-\n>\nstatus:pending\n<\n>\nstatus:done\n.\n@items\n?*status:pending\nchecked:true\n.\n",
+      "paths": [["items", 0, "checked"], ["items", 1, "checked"]],
+      "events": [{ "index": 0, "phase": 2, "line": 12, "boundary": "dot", "value": true }]
+    }
+  ]
+}

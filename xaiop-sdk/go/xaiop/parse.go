@@ -99,6 +99,8 @@ type parser struct {
 	elemAddrs map[uintptr]*addrList
 	// Canonical *[]any for one absolute walk, so move/copy sees one header per array.
 	canon map[uintptr]*[]any
+	// Optional wire order for consumers matching the Node executor's key order.
+	objectOrder map[uintptr][]string
 }
 
 func objFrame(obj map[string]any, via string) frame {
@@ -773,7 +775,7 @@ func (p *parser) createEnterNamedObject(name string) error {
 		}
 	}
 	nxt := make(map[string]any, 8)
-	obj[name] = nxt
+	p.writeObjectKey(obj, name, nxt)
 	p.stack = append(p.stack, objFrame(nxt, name))
 	return nil
 }
@@ -812,7 +814,7 @@ func (p *parser) createEnterNamedArray(name string) error {
 	}
 	items := make([]any, 0, 8)
 	ptr := &items
-	obj[name] = items
+	p.writeObjectKey(obj, name, items)
 	p.stack = append(p.stack, arrFrame(ptr, name))
 	return nil
 }
@@ -855,7 +857,7 @@ func (p *parser) writeContent(key string, value any) error {
 		obj = cur.value.(map[string]any)
 		cur.obj = obj
 	}
-	obj[key] = value
+	p.writeObjectKey(obj, key, value)
 	return nil
 }
 
@@ -866,8 +868,8 @@ func (p *parser) locatePath(path string) error {
 	if path == "" {
 		return p.syntax("empty = path")
 	}
+	p.syncOpenArrays()
 	if pathHasTypedSegment(path, p.symbolKeys) {
-		p.syncOpenArrays()
 		segs, err := splitTypedSegments(path, p.lineNo, "=", p.symbolKeys)
 		if err != nil {
 			return err
@@ -881,13 +883,13 @@ func (p *parser) locatePath(path string) error {
 	segsOf := func(raw string) []string {
 		return pathSegmentsOf(raw, p.symbolKeys)
 	}
-	found := fuzzyFind(tree, segsOf(path), nil, false)
+	found := p.fuzzyFind(tree, segsOf(path), nil, false)
 	if found == nil && p.compat != nil {
 		trimmed := strings.TrimSpace(path)
 		cleared := stripAllSpace(path)
 
 		if p.fixEnabled("locatePathTrim") && trimmed != "" && trimmed != path {
-			found = fuzzyFind(tree, segsOf(trimmed), nil, false)
+			found = p.fuzzyFind(tree, segsOf(trimmed), nil, false)
 		}
 
 		if found == nil &&
@@ -895,7 +897,7 @@ func (p *parser) locatePath(path string) error {
 			cleared != "" &&
 			cleared != path &&
 			cleared != trimmed {
-			found = fuzzyFind(tree, segsOf(cleared), nil, false)
+			found = p.fuzzyFind(tree, segsOf(cleared), nil, false)
 		}
 
 		if found == nil && p.fixEnabled("locatePathArraySuffix") {
@@ -913,7 +915,7 @@ func (p *parser) locatePath(path string) error {
 				}
 			}
 			if hasSuffix {
-				found = fuzzyFind(tree, segsOf(forSuffix), nil, true)
+				found = p.fuzzyFind(tree, segsOf(forSuffix), nil, true)
 			}
 		}
 	}
@@ -976,7 +978,7 @@ func (p *parser) exactEnter(path string) error {
 		if ptr, isPtr := existing.(*[]any); isPtr {
 			if !isLast {
 				nxt := map[string]any{}
-				obj[seg] = nxt
+				p.writeObjectKey(obj, seg, nxt)
 				p.stack = append(p.stack, frame{kind: kindObject, value: nxt, viaKey: seg})
 			} else {
 				p.stack = append(p.stack, frame{kind: kindArray, value: ptr, viaKey: seg})
@@ -986,7 +988,7 @@ func (p *parser) exactEnter(path string) error {
 		if arr, isArr := existing.([]any); isArr {
 			if !isLast {
 				nxt := make(map[string]any, 4)
-				obj[seg] = nxt
+				p.writeObjectKey(obj, seg, nxt)
 				p.stack = append(p.stack, frame{kind: kindObject, value: nxt, viaKey: seg})
 			} else {
 				ptr := &arr
@@ -1003,7 +1005,7 @@ func (p *parser) exactEnter(path string) error {
 		}
 
 		nxt := map[string]any{}
-		obj[seg] = nxt
+		p.writeObjectKey(obj, seg, nxt)
 		p.stack = append(p.stack, frame{kind: kindObject, value: nxt, viaKey: seg})
 	}
 	return nil
@@ -1013,8 +1015,8 @@ func (p *parser) broadcastEnter(path string) error {
 	if p.docKind == docNone {
 		return p.syntax("!path before any tree exists")
 	}
+	p.syncOpenArrays()
 	if pathHasTypedSegment(path, p.symbolKeys) {
-		p.syncOpenArrays()
 		segs, err := splitTypedSegments(path, p.lineNo, "!", p.symbolKeys)
 		if err != nil {
 			return err
@@ -1038,7 +1040,7 @@ func (p *parser) broadcastEnter(path string) error {
 	} else if _, ok := tree.([]any); ok {
 		rootKind = kindArray
 	}
-	collectPathMatches(tree, rootKind, segments, &matches, nil)
+	p.collectPathMatches(tree, rootKind, segments, &matches, nil)
 	if len(matches) == 0 {
 		return p.syntax("!path no match: " + path)
 	}
@@ -1232,6 +1234,7 @@ func (p *parser) deleteCurrentArrayElement() error {
 		}
 	}
 	for _, i := range uniq {
+		p.forgetObjectOrder((*parentPtr)[i])
 		p.removeElem(parentPtr, i)
 	}
 	landed := append([]frame(nil), stacks[0][:len(stacks[0])-1]...)
@@ -1363,7 +1366,8 @@ func (p *parser) deleteFromObject(start map[string]any, segments []string) error
 	if err := p.assertDeleteNotOnCursorChain(target); err != nil {
 		return err
 	}
-	delete(obj, last)
+	p.forgetObjectOrder(target)
+	p.removeObjectKey(obj, last)
 	return nil
 }
 
@@ -1415,7 +1419,12 @@ func sameRef(a, b any) bool {
 		}
 		return false
 	}
-	return va.Pointer() == vb.Pointer()
+	switch va.Kind() {
+	case reflect.Map, reflect.Slice, reflect.Pointer:
+		return va.Pointer() == vb.Pointer()
+	default:
+		return false
+	}
 }
 
 func isIndexSelector(s string) bool {
@@ -1464,20 +1473,17 @@ func asFloat(v any) (float64, bool) {
 
 func arrayElementIndex(arr []any, el frame) (int, error) {
 	vi := el.viaIndex
-	if vi >= 0 && vi < len(arr) && sameRef(arr[vi], el.value) {
-		return vi, nil
-	}
-	if vi >= 0 && vi < len(arr) && arr[vi] == el.value {
-		return vi, nil
+	if vi >= 0 && vi < len(arr) {
+		if el.kind == kindScalar || sameRef(arr[vi], el.value) {
+			return vi, nil
+		}
 	}
 	if el.kind != kindScalar {
 		for i, x := range arr {
-			if sameRef(x, el.value) || x == el.value {
+			if sameRef(x, el.value) {
 				return i, nil
 			}
 		}
-	} else if vi >= 0 && vi < len(arr) {
-		return vi, nil
 	}
 	return -1, errBareAmpMissing
 }
@@ -1730,41 +1736,14 @@ func stripBOM(s string) string {
 }
 
 func assertName(name string, lineNo int, symbolKeys bool) error {
-	if name == "" {
+	if name == "" || strings.ContainsRune(name, ':') || !symbolKeys && strings.ContainsAny(name, "@&") {
 		return &SyntaxError{Message: "invalid label name: " + repr(name), Line: lineNo}
 	}
-	if symbolKeys {
-		for _, c := range name {
-			if unicode.IsSpace(c) && c != 0x1F {
-				return &SyntaxError{Message: "invalid label name: " + repr(name), Line: lineNo}
-			}
-		}
-		if strings.Contains(name, ":") {
+	for _, r := range name {
+		// Match the reference parser's ECMAScript whitespace class.
+		if r == '\ufeff' || r != '\u0085' && unicode.IsSpace(r) {
 			return &SyntaxError{Message: "invalid label name: " + repr(name), Line: lineNo}
 		}
-		return nil
-	}
-	// STRICT: single ASCII-oriented pass (Encode / normal wires).
-	if isOperatorHeadByte(name[0]) {
-		return &SyntaxError{Message: "invalid label name: " + repr(name), Line: lineNo}
-	}
-	for i := 0; i < len(name); i++ {
-		c := name[i]
-		if c >= 0x80 {
-			for _, r := range name[i:] {
-				if unicode.IsSpace(r) && r != 0x1F {
-					return &SyntaxError{Message: "invalid label name: " + repr(name), Line: lineNo}
-				}
-			}
-			break
-		}
-		switch c {
-		case ' ', '\t', '\n', '\r', ':', '@', '&':
-			return &SyntaxError{Message: "invalid label name: " + repr(name), Line: lineNo}
-		}
-	}
-	if name[len(name)-1] == '-' {
-		return &SyntaxError{Message: "invalid label name: " + repr(name), Line: lineNo}
 	}
 	return nil
 }
@@ -1889,6 +1868,11 @@ func parseValue(rawValue string, line int) (any, error) {
 		if n, ok := parseIntToken(payload); ok {
 			return n, nil
 		}
+		// An integer wider than int64 remains numeric instead of wrapping.
+		if len(payload) >= 19 && isIntToken(payload) {
+			f, _ := strconv.ParseFloat(payload, 64)
+			return f, nil
+		}
 		if isFloatToken(payload) {
 			f, _ := strconv.ParseFloat(payload, 64)
 			return f, nil
@@ -1912,23 +1896,38 @@ func parseIntToken(s string) (int64, bool) {
 	if i >= len(s) {
 		return 0, false
 	}
-	var n int64
+	var n uint64
+	limit := uint64(1<<63 - 1)
+	if neg {
+		limit++
+	}
 	for ; i < len(s); i++ {
 		c := s[i]
 		if c < '0' || c > '9' {
 			return 0, false
 		}
-		n = n*10 + int64(c-'0')
+		digit := uint64(c - '0')
+		if n > limit/10 || n == limit/10 && digit > limit%10 {
+			return 0, false
+		}
+		n = n*10 + digit
 	}
 	if neg {
-		n = -n
+		return -int64(n), true
 	}
-	return n, true
+	return int64(n), true
 }
 
 func isIntToken(s string) bool {
-	_, ok := parseIntToken(s)
-	return ok
+	if len(s) != 0 && (s[0] == '-' || s[0] == '+') {
+		s = s[1:]
+	}
+	for i := range len(s) {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return len(s) != 0
 }
 
 // isFloatToken mirrors the former floatTokenRE without regexp:
@@ -2037,7 +2036,7 @@ func tryExactDescend(
 	return stack
 }
 
-func collectPathMatches(
+func (p *parser) collectPathMatches(
 	node any,
 	nodeKind nodeKind,
 	segments []string,
@@ -2072,7 +2071,7 @@ func collectPathMatches(
 			if elArr {
 				kind = kindArray
 			}
-			collectPathMatches(el, kind, segments, out, append(trail, fr))
+			p.collectPathMatches(el, kind, segments, out, append(trail, fr))
 		}
 		return
 	}
@@ -2086,7 +2085,7 @@ func collectPathMatches(
 	startKey := segments[0]
 	if matched != nil {
 		*out = append(*out, matched)
-		for _, key := range sortedMapKeys(obj) {
+		for _, key := range p.objectKeys(obj) {
 			if key == startKey {
 				continue
 			}
@@ -2103,12 +2102,12 @@ func collectPathMatches(
 			if cArr {
 				kind = kindArray
 			}
-			collectPathMatches(child, kind, segments, out, append(trail, fr))
+			p.collectPathMatches(child, kind, segments, out, append(trail, fr))
 		}
 		return
 	}
 
-	for _, key := range sortedMapKeys(obj) {
+	for _, key := range p.objectKeys(obj) {
 		child := obj[key]
 		if child == nil {
 			continue
@@ -2122,7 +2121,7 @@ func collectPathMatches(
 		if cArr {
 			kind = kindArray
 		}
-		collectPathMatches(child, kind, segments, out, append(trail, fr))
+		p.collectPathMatches(child, kind, segments, out, append(trail, fr))
 	}
 }
 
@@ -2135,7 +2134,7 @@ func sortedMapKeys(obj map[string]any) []string {
 	return keys
 }
 
-func fuzzyFind(node any, segments []string, trail []frame, allowArrayCreateSuffix bool) []frame {
+func (p *parser) fuzzyFind(node any, segments []string, trail []frame, allowArrayCreateSuffix bool) []frame {
 	if len(segments) == 0 {
 		if len(trail) > 0 {
 			return trail
@@ -2155,7 +2154,7 @@ func fuzzyFind(node any, segments []string, trail []frame, allowArrayCreateSuffi
 		arrPtr, _ := asArrayPtr(node)
 		fr := frame{kind: kindArray, value: arrPtr}
 		for _, el := range arr {
-			hit := fuzzyFind(el, segments, append(trail, fr), allowArrayCreateSuffix)
+			hit := p.fuzzyFind(el, segments, append(trail, fr), allowArrayCreateSuffix)
 			if hit != nil {
 				return hit
 			}
@@ -2190,7 +2189,7 @@ func fuzzyFind(node any, segments []string, trail []frame, allowArrayCreateSuffi
 			_, cMap := child.(map[string]any)
 			_, cArr := asArrayNode(child)
 			if cMap || cArr {
-				return fuzzyFind(child, rest, base, allowArrayCreateSuffix)
+				return p.fuzzyFind(child, rest, base, allowArrayCreateSuffix)
 			}
 		}
 		return nil
@@ -2211,7 +2210,8 @@ func fuzzyFind(node any, segments []string, trail []frame, allowArrayCreateSuffi
 		}
 	}
 
-	for _, child := range obj {
+	for _, key := range p.objectKeys(obj) {
+		child := obj[key]
 		if child == nil {
 			continue
 		}
@@ -2220,7 +2220,7 @@ func fuzzyFind(node any, segments []string, trail []frame, allowArrayCreateSuffi
 		if !cMap && !cArr {
 			continue
 		}
-		if hit := fuzzyFind(child, segments, append(trail, fr), allowArrayCreateSuffix); hit != nil {
+		if hit := p.fuzzyFind(child, segments, append(trail, fr), allowArrayCreateSuffix); hit != nil {
 			return hit
 		}
 	}

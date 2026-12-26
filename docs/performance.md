@@ -65,6 +65,21 @@ Full narrative: [meta/release-notes-2026-08-09-sdk-extreme-perf-internal.md](met
 
 **Constraints for that round (still in force for follow-ups):** no new dependencies; product tree types unchanged (`Object` / `dict` / `LinkedHashMap` / `map[string]any`); Compat×8 / WS deep logic untouched.
 
+<a id="node-selector"></a>
+
+### Node.js selector benchmark
+
+Run from the repository root against the locally built SDK:
+
+```bash
+npm --prefix xaiop-sdk/nodejs run build:ts
+node xaiop-sdk/timing/node/selector.mjs
+```
+
+`all` and `data` receive identical UTF-8 chunks, phases, subscriptions and callbacks. Fixtures cover sparse subscriptions with long escaped or short payloads, a structure-heavy array selecting only its last item, and dense subscriptions in single- and multi-phase streams. Throughput and first-delivery latency are medians of nine runs. A separate run samples JS heap after each `push` and measures retained heap after forced GC before `finish()`, both relative to pre-parse heap. The sampled maximum is neither an instantaneous peak nor RSS; dense subscriptions can retain more heap in data mode. Pass `--baseline <previous build's dist/core/index.js>` to add the old `data` mode to the same comparison. This is not a `JSON.parse` gate.
+
+A separate regression test feeds ~80 MiB each of ignored Content, Content on a retired path, and annotation text in chunks to data mode in a child with `--max-old-space-size=40`. The test guards against whole-line buffering, independently of machine speed.
+
 ---
 
 ## 2. LLM metrics (archived)

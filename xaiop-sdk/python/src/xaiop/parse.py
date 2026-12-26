@@ -15,7 +15,6 @@ from .label_escape import decode_wire_label
 NodeKind = Literal["object", "array", "fragment", "scalar"]
 DocKind = Literal["none", "object", "array", "fragment"]
 
-_OPERATOR_HEADS = frozenset("><=!&#.-?")
 # Content keys never start with these in STRICT Encode wires (includes @).
 _OPERATOR_LINE_HEADS = frozenset("><=!&#.-@?")
 # Operators only when the line has no colon. A colon keeps the 0.7 content line.
@@ -1312,30 +1311,7 @@ def _array_element_index(arr: list[Any], el: Frame, line_no: int) -> int:
     )
 
 
-def assert_name(name: str, line_no: int, symbol_keys: bool = False) -> None:
-    if not name:
-        raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)
-    if symbol_keys:
-        if ":" in name or any(c.isspace() and ord(c) != 0x1F for c in name):
-            raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)
-        return
-    # STRICT ASCII-oriented fast path (Encode / normal wires).
-    head = name[0]
-    if head in _OPERATOR_HEADS or name.endswith("-"):
-        raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)
-    for i, c in enumerate(name):
-        o = ord(c)
-        if o >= 0x80:
-            if any(ch.isspace() and ord(ch) != 0x1F for ch in name[i:]):
-                raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)
-            if ":" in name or "@" in name or "&" in name:
-                raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)
-            return
-        if c == " " or c == "\t" or c == "\n" or c == "\r" or c == ":" or c == "@" or c == "&":
-            raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)
-        # Other Unicode whitespace in ASCII range (rare): fall through to full check.
-        if c.isspace():
-            raise XaiopSyntaxError(f"invalid label name: {name!r}", line=line_no)
+assert_name = wire08.assert_wire_name
 
 
 def split_path_segments(
@@ -1419,7 +1395,12 @@ def parse_value(raw_value: str, *, line_no: int | None = None) -> Any:
         or ("0" <= payload[0] <= "9")
     ):
         if is_int_token(payload):
-            return int(payload)
+            try:
+                return int(payload)
+            except ValueError:
+                # Python may cap decimal int conversion. Valid wire numbers
+                # still have the same binary64 fallback as float tokens.
+                return float(payload)
         if is_float_token(payload):
             return float(payload)
     return payload
@@ -1431,12 +1412,8 @@ def is_int_token(s: str) -> bool:
     i = 0
     if s[0] in "-+":
         i = 1
-    if i >= len(s):
-        return False
-    for j in range(i, len(s)):
-        if not s[j].isdigit():
-            return False
-    return True
+    digits = s[i:]
+    return digits.isascii() and digits.isdecimal()
 
 
 def is_float_token(s: str) -> bool:

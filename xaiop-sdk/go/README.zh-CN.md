@@ -4,6 +4,8 @@
 
 指南：[../../docs/sdk/go/README.zh-CN.md](../../docs/sdk/go/README.zh-CN.md) · [ALIGNMENT](../../docs/sdk/go/ALIGNMENT.zh-CN.md) · [API](../../docs/sdk/go/API.zh-CN.md)
 
+本源码提供 [`XaiopSelector`](../../docs/sdk/go/API.zh-CN.md#xaiopselector) 按相位选择订阅，并支持显式开启稀疏数据模式。
+
 | 项 | 状态 |
 | --- | --- |
 | `ProtocolVersion` | **0.7.0** |

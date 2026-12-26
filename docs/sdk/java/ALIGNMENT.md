@@ -44,6 +44,7 @@ Pin the Maven artifact version; read `Xaiop.PROTOCOL_VERSION` for the wire packa
 | Engine store (`XaiopEngine`) | ✅ | ✅ | Sync-first (`*Sync`); async via `CompletableFuture` |
 | Live parse (`LiveXaiopParser`) | ✅ | ✅ | Nested as `Parse.LiveXaiopParser` |
 | Byte scan (`XaiopByteParser`) | ✅ | ✅ | Nested `XaiopByteParser.Sink`. Same event sequences as Node §3.4. `onCancel` / `onRecover` / `onEvent` |
+| Phase selection (`XaiopSelector`) | ✅ | ✅ | [§3.5](API.md#35-xaiopselector); shared selector corpus, `ALL` and sparse `DATA` modes |
 | `&` delete | ✅ | ✅ | Protocol **0.6.0** |
 | `#` annotation ignore (parse) | ✅ | ✅ | Protocol **0.6.0** |
 | Checkpoint Diff (`.` phase / window-merge) | ✅ | ✅ | Default `mergeChunkWindow=true` |

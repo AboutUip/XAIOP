@@ -27,7 +27,7 @@ export function cloneJson(value: unknown): unknown {
     const out: Record<string, unknown> = {};
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
-      out[k] = cloneJson(src[k]);
+      setJsonKey(out, k, cloneJson(src[k]));
     }
     return out;
   }
@@ -39,5 +39,14 @@ export function cloneJson(value: unknown): unknown {
     } catch {
       return value;
     }
+  }
+}
+
+/** Write an own JSON key, including the name of Object.prototype's legacy setter. */
+export function setJsonKey(target: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === "__proto__") {
+    Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
+  } else {
+    target[key] = value;
   }
 }

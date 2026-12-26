@@ -25,10 +25,13 @@ For the full Python API (parse / encode / engine / stream / WS / control / types
 ```python
 from xaiop import (
     parse_sync, encode_sync, LiveParser, XaiopByteParser, XaiopSink, materialize,
+    XaiopSelector,
     XaiopEngine, DotCheckpointEngine, XaiopStream, XaiopWs,
     CompatPolicy, TypeRegistry, AnnotationSpan,
 )
 ```
+
+Use [`XaiopSelector`](API.md#xaiopselector) to subscribe to exact document paths at phase boundaries.
 
 Optional extras: `pip install "xaiop[http,ws]"` (`httpx`, `websockets`).
 

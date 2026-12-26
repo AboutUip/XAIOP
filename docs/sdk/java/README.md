@@ -30,6 +30,7 @@ wire version. Java has no `xaiop/browser` subpath — listen and connect share o
 | --- | --- |
 | `Parse` / `Parse.LiveXaiopParser` / `XaiopFragment` | Done |
 | `XaiopByteParser` / `XaiopByteParser.Sink` | Done |
+| `XaiopSelector` phase subscriptions | [All operators or sparse data mode](API.md#35-xaiopselector) |
 | `CompatPolicy` (8 fixes, individually toggleable) | Done |
 | `Encode` (all `dotPolicy` modes incl. path arrays) | Done |
 | `Merge` / inject (`overwrite` / `keep`) | Done |

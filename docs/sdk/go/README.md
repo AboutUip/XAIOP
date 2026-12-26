@@ -10,7 +10,7 @@
 | SDK | **0.19.0** |
 | Parity | [ALIGNMENT.md](ALIGNMENT.md) · [API.md](API.md) |
 
-**Implemented:** Node-aligned product surface (parse · Compat ×8 · encode · merge · engine · stream · WS · control · typeCheck · intercept / Annotation Span · `symbolKeys` · byte scan `NewXaiopByteParser`). **Out of scope:** browser (same as Java / Python).
+**Implemented:** Node-aligned product surface (parse · Compat ×8 · encode · merge · engine · stream · WS · control · typeCheck · intercept / Annotation Span · `symbolKeys` · byte scan `NewXaiopByteParser` · phase subscriptions [`XaiopSelector`](API.md#xaiopselector)). **Out of scope:** browser (same as Java / Python).
 
 ## Install
 
@@ -34,6 +34,7 @@ Module: [pkg.go.dev@v0.19.0](https://pkg.go.dev/github.com/AboutUip/XAIOP/xaiop-
 ```bash
 cd xaiop-sdk/go && go test ./...
 cd xaiop-sdk/conformance && npm run golden:go && npm run core-wire
+cd xaiop-sdk/conformance && npm run selector -- go
 ```
 
 | Gate | Result |

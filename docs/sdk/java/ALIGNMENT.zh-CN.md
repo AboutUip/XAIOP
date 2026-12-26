@@ -44,6 +44,7 @@
 | Engine 存储（`XaiopEngine`） | ✅ | ✅ | 以同步为主（`*Sync`）；异步用 `CompletableFuture` |
 | Live parse（`LiveXaiopParser`） | ✅ | ✅ | 嵌套为 `Parse.LiveXaiopParser` |
 | 字节扫描（`XaiopByteParser`） | ✅ | ✅ | 嵌套 `XaiopByteParser.Sink`。事件序列同 Node §3.4。`onCancel` / `onRecover` / `onEvent` |
+| 相位选择订阅（`XaiopSelector`） | ✅ | ✅ | [§3.5](API.zh-CN.md#35-xaiopselector)；共享选择器语料，支持 `ALL` 和稀疏 `DATA` 模式 |
 | `&` 删除 | ✅ | ✅ | 协议 **0.6.0** |
 | `#` 注释忽略（parse） | ✅ | ✅ | 协议 **0.6.0** |
 | Checkpoint Diff（`.` 相位 / 窗口合并） | ✅ | ✅ | 默认 `mergeChunkWindow=true` |

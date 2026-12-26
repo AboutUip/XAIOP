@@ -38,7 +38,7 @@
 0. [运行时范围与入口](#0-运行时范围与入口)
 1. [快速开始](#1-快速开始)
 2. [核心概念](#2-核心概念)
-3. [解析 API](#3-解析-api)（含 [§3.4 字节扫描](#34-xaiopbyteparser--xaiopsink)）
+3. [解析 API](#3-解析-api)（含 [§3.4 字节扫描](#34-xaiopbyteparser--xaiopsink) · [§3.5 选择订阅](#xaiopselector)）
 4. [编码 API](#4-编码-api)
 5. [引擎 API](#5-引擎-api)（含 [§5.5 类型检查](#55-类型检查实例)）
 6. [流式 API](#6-流式-api)（含 [§6.4 行拦截](#64-行拦截-onlineintercept) · [§6.5 Annotation Span](#65-annotation-span-onannotationspan) · 相位 `meta.seq`）
@@ -354,6 +354,53 @@ sink.finish();
 相位快照仍在 `.`。传输若只按整行 flush，`content-text` 会退化为换行时的一次交付。那是传输，不是这套 API 把结构提前提交。
 
 `recover` 默认 `"off"`。`"structure"` 在非进入/退出的错误行上丢掉该行；进入或 `<name` 失败时向后配平，直到单独的 `.` 或对应的 `<` 回到出错前的层。`"guess"` 不因行错误停下，按错误类别把该行改写成一个还能留下的节点。两种恢复都不能和严格 `parseSync` 比终树，也不能同时打开。广播进行中，`structure` 不做配平，只丢掉这一行。猜模式遇到非法 UTF-8 时换成 U+FFFD 继续。恢复事件是 `recover`（`action` 为 `drop` / `skip` / `rewrite`）。已经吐出的正文若被放弃，再发 `content-cancel`。
+
+<a id="xaiopselector"></a>
+
+### 3.5 `XaiopSelector`：按相位选择订阅（Node.js）
+
+在读流之前注册要消费的路径。选择器在每个 `.` 交付订阅结果；最后一相没有 `.` 时，由 `finish()` 提交。
+
+```js
+import { XaiopSelector } from "@xuan0104/xaiop";
+
+const selector = new XaiopSelector({ operators: "data" });
+selector.subscribe(["meta", "requestId"], {
+  type: "string",
+  take: "first",
+  onValue: (id) => console.log("request:", id),
+});
+selector.subscribe(["profile", "name"], {
+  type: "string",
+  map: (name) => String(name).trim(),
+  onValue: (name, { phase }) => console.log(phase, name),
+  onMissing: () => console.log("name removed"),
+});
+selector.push(">\n>meta\nrequestId:req-1\n.\n@profile\nname:Ada  ");
+selector.finish();
+```
+
+| 入口 | 约定 |
+| --- | --- |
+| `new XaiopSelector({ operators?, symbolKeys? })` | `operators: "all"` 默认，执行完整 0.8 算子。`"data"` 是显式构造子集。`symbolKeys` 与 `parseSync` 相同，默认关。 |
+| `subscribe(path, options)` | 在第一次非空 `push` 前注册。路径是键和下标的数组：`"1"` 是对象键，`1` 是原始数组下标，`[]` 订阅整份文档。容器订阅交付完整子树；片段根交付其键值对象。 |
+| `push(chunk)` / `finish()` | 同步并返回 `this`。一条流始终用字符串或始终用 UTF-8 `Uint8Array`（包含 Node `Buffer`）；支持任意分片、初始 BOM、LF、CRLF 和 CR。这里接收文档流，传输帧应先拆出。 |
+
+同一相位内以后写为准。每一相按注册顺序交付存在的值，即使值和上一相相同；此前通过输入检查的路径消失时，调用一次 `onMissing(context)`。从未存在的路径不触发回调，真实 `null` 照常交付。`finish()` 不会重复交付刚由 `.` 提交且没有后续内容的一相。`context` 包含只读 `path`、从 `1` 开始的 `phase` 和 `line`、以及 `boundary: "dot" | "eof"`。
+
+| 订阅选项 | 语义与成本 |
+| --- | --- |
+| `type` | 可选的输入类型检查，不做转换。接受现有类型表达式（如 `string`、`int`、`array<object<id:int>>`）、`TYPE` 类型或它们的非空联合数组。另支持有限数值 `number` 和 `boolean`（等同 `bool`）。`n:42` 是数字，`n: 42` 是字符串。 |
+| `take: "first"` | 第一个通过检查且成功交付的相位值之后结束订阅，默认 `"all"`。数据模式下，其他订阅不再需要的值可以释放，后续也不用再转换；同相内仍以后写为准。 |
+| `constant: "verify"` | 记住第一个通过输入检查的原始相位值。后续变化或消失报错；对象按键和值递归比较，数组按顺序比较。该选项需要保留并比较数据，不能与 `take: "first"` 同用。 |
+| `map(value, context)` / `onValue(value, context)` | 可选 `map` 在类型和常量检查之后处理数据，必填 `onValue` 消费其结果（无 `map` 时收到原值）。容器是该订阅自己的快照，修改它不会改变文档或其他订阅。 |
+| `onMissing(context)` / `onError(error)` | 可选。用 `onError` 处理 `type`、`constant`、`handler` 错误后，可继续同相其他订阅；未处理则抛出并关闭。`onError` 自身抛错也会关闭。线错误不进入订阅的 `onError`。 |
+
+回调须同步，不能重入或继续注册。线语法错误用 `XaiopSyntaxError`；`XaiopSelectorError.code` 区分 `unsupported-operator`、`utf8`、`type`、`constant`、`handler`、`busy` 和 `closed`。订阅错误带 `path`、`phase` 和 `line`，handler 异常可从 `cause` 取得。输入错误关闭选择器，已交付的结果仍有效；非法 UTF-8 所在的解码块不会交付其中的有效前缀。
+
+**数据模式的算子范围：** `>`、`-`、`>name`、`>name-`、`>a>b`、`<`、`<name`、`.`、`#…`、`key:value`、`:value`，以及仅使用普通键段的 `@path`。`@path` 可以进入已存在的具名数组，后续继续追加；含未转义下标或元素地址形式的路径、选择、广播、删除、插入、移动、复制、改名和元素地址构造均要求 `"all"`。`%a:1` 等带冒号的值写入仍属于 Content。数据模式遇到范围外算子时明确拒绝，不会自动转为全量。
+
+**性能边界：** `"all"` 会保留通用算子可能访问的历史数据，但只为订阅路径构造交付快照。`"data"` 预编译路径，维护游标、必要的具名容器形状和真实数组计数；未订阅正文只扫描行界、做 UTF-8 / 转义等必要校验，不定型、不写入值，也不累积一整条未订阅正文。最适合少量路径和大量未订阅正文；整树订阅、复杂校验及 handler 会增加工作量。可复跑的基准见 [SDK 性能](../../performance.zh-CN.md#node-selector)。
 
 ---
 

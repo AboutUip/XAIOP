@@ -40,6 +40,7 @@ This tree is SDK **0.19.0** for protocol **0.8.0** Frozen. `expectWire` bytes ma
 | Merge / inject | ✅ | ✅ | `MergeJSON` · `MergeToJSON` / `MergeToXAIOP` · Engine inject |
 | Engine store | ✅ | ✅ | `Engine` sync-first |
 | Live parse | ✅ | ✅ | `LiveParser` |
+| Phase subscriptions (`XaiopSelector`) | ✅ | ✅ | `all` and `data`; shared `conformance/selector/cases.json` corpus. See [API](API.md#xaiopselector) |
 | Byte scan | ✅ | ✅ | `NewXaiopByteParser` / `NewXaiopSink`. `OnHooks` cancel/recover, `OnEvent`. `!` hits ordered by object key |
 | `&` delete / `#` ignore | ✅ | ✅ | Cursor-chain forbid · cover tombstones |
 | Checkpoint Diff / cover / history | ✅ | ✅ | `xaiop/stream` |

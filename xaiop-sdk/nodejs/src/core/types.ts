@@ -9,16 +9,14 @@
 import { formatJsonPath, parseJsonPath } from "./encode.js";
 import { CONTROL_NS, CONTROL_NAME, encodeControlFrame } from "./control.js";
 
-/** @typedef {'int'|'float'|'bool'|'string'|'null'|'object'|'array'|'any'} TypeKind */
+export type TypeKind = "int" | "float" | "bool" | "string" | "null" | "object" | "array" | "any";
 /** @typedef {'allow'|'deny'} TypePolarity */
 
-/**
- * @typedef {{
- *   kind: TypeKind,
- *   fields?: Record<string, CanonicalType>,
- *   element?: CanonicalType,
- * }} CanonicalType
- */
+export interface CanonicalType {
+  kind: TypeKind;
+  fields?: Record<string, CanonicalType>;
+  element?: CanonicalType;
+}
 
 /**
  * @typedef {{

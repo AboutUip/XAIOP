@@ -266,8 +266,14 @@ func CanonicalizeType(input any) (map[string]any, error) {
 	case KindInt, KindFloat, KindBool, KindString, KindNull, KindAny:
 		return map[string]any{"kind": kind}, nil
 	case KindObject:
-		if fields, ok := m["fields"].(map[string]any); ok && fields != nil {
-			return ObjectType(fields)
+		if fields := m["fields"]; fields != nil {
+			object, ok := fields.(map[string]any)
+			if !ok {
+				return nil, fmt.Errorf("object type fields must be a plain object")
+			}
+			if object != nil {
+				return ObjectType(object)
+			}
 		}
 		return map[string]any{"kind": KindObject}, nil
 	case KindArray:

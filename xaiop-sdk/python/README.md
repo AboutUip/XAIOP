@@ -2,7 +2,7 @@
 
 Official product SDK (`xaiop` **0.19.0**, protocol **0.8.0** Frozen).
 
-Guide: [../../docs/sdk/python/README.md](../../docs/sdk/python/README.md)
+Guide: [../../docs/sdk/python/README.md](../../docs/sdk/python/README.md) · Phase subscriptions: [`XaiopSelector`](../../docs/sdk/python/API.md#xaiopselector)
 Parity: [../../docs/sdk/python/ALIGNMENT.md](../../docs/sdk/python/ALIGNMENT.md)
 Demo: [../../demos/python/](../../demos/python/)
 

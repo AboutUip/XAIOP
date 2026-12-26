@@ -25,10 +25,13 @@
 ```python
 from xaiop import (
     parse_sync, encode_sync, LiveParser, XaiopByteParser, XaiopSink, materialize,
+    XaiopSelector,
     XaiopEngine, DotCheckpointEngine, XaiopStream, XaiopWs,
     CompatPolicy, TypeRegistry, AnnotationSpan,
 )
 ```
+
+用 [`XaiopSelector`](API.zh-CN.md#xaiopselector) 在相位边界订阅精确的文档路径。
 
 可选 extras：`pip install "xaiop[http,ws]"`（`httpx`、`websockets`）。
 

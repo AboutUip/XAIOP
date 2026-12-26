@@ -54,7 +54,7 @@ Node 仍为产品选择锁定的参考实现；Python 为同可观测语义水�
 0. [运行时范围与入口](#0-运行时范围与入口)
 1. [快速开始](#1-快速开始)
 2. [核心概念](#2-核心概念)
-3. [解析 API](#3-解析-api)
+3. [解析 API](#3-解析-api)（含 [§3.5 相位订阅](#xaiopselector)）
 4. [编码 API](#4-编码-api)
 5. [引擎 API](#5-引擎-api)（含 [§5.5 类型检查](#55-类型检查实例)）
 6. [流式 API](#6-流式-api)（含 [§6.4 行拦截](#64-行拦截-on_line_intercept) · [§6.5 Annotation Span](#65-annotation-span-on_annotation_span) · 相位 `meta.seq`）
@@ -345,6 +345,51 @@ sink.on(["article", "body", "text"], "append", on_text=lambda text, ev: print(te
 sink.push(">\n>article\n>body\ntext:hello\n")
 sink.finish()
 ```
+
+<a id="xaiopselector"></a>
+
+### 3.5 `XaiopSelector`：按相位选择订阅
+
+读取前注册要消费的路径。选择器在每个 `.` 交付订阅的值；最后一相没有 `.` 时，由 `finish()` 提交。
+
+```python
+from xaiop import XaiopSelector
+
+selector = XaiopSelector(operators="data")
+selector.subscribe(
+    ["meta", "requestId"], type="string", take="first",
+    on_value=lambda request_id, ctx: print("request:", request_id),
+)
+selector.subscribe(
+    ["profile", "name"], type="string", map=lambda name, ctx: name.strip(),
+    on_value=lambda name, ctx: print(ctx.phase, name),
+    on_missing=lambda ctx: print("name removed"),
+)
+selector.push(">\n>meta\nrequestId:req-1\n.\n@profile\nname:Ada  ")
+selector.finish()
+```
+
+| 入口 | 约定 |
+| --- | --- |
+| `XaiopSelector(*, operators="all", symbol_keys=False)` | `"all"` 使用严格 `LiveParser` 执行完整 0.8 算子；`"data"` 显式启用下述构造子集。 |
+| `subscribe(path, *, on_value, type=None, take="all", constant=None, map=None, on_missing=None, on_error=None)` | 在第一次非空 `push` 前注册。路径是由精确字符串键或非负安全整数下标（`0` 到 `2**53 - 1`）组成的序列。`"1"` 是对象键，`1` 是原始数组下标，`[]` 订阅整份文档。容器订阅交付完整子树；片段根交付其键值字典。 |
+| `push(chunk)` / `finish()` | 同步执行回调并返回选择器。每条流使用 `str`，或使用 UTF-8 `bytes`、`bytearray`、C 连续的 `memoryview`。支持任意分片、初始 BOM、LF、CRLF 和 CR。这里接收文档流，传输帧应先拆出。 |
+
+同一相位以后写为准。每相按注册顺序交付存在的值，即使和上一相相同；此前存在的路径消失时调用一次 `on_missing(ctx)`。从未存在的路径不触发回调；线上的 `null` 作为 `None` 交付。`finish()` 不会重复交付刚由 `.` 提交且没有后续内容的一相。`XaiopSelectionContext` 为只读对象，`path` 是元组，`phase` 和 `line` 从 `1` 开始，`boundary` 为 `"dot"` 或 `"eof"`。
+
+| 订阅选项 | 语义 |
+| --- | --- |
+| `type` | 接受现有 Python 类型表达式（如 `array<object<id:int>>`）、`TYPE` 描述符或它们的非空联合序列。`number` 匹配有限数值（布尔值除外），`boolean` 等同于 `bool`。订阅检查中的 `int` 匹配安全范围内的整数（包括 `1.0`），`float` 匹配其余有限数值。检查不转换 Python 值，也不强制转换字符串（`n:42` 是数值，`n: 42` 是字符串）。 |
+| `take="first"` | 第一次成功调用 `on_value` 后结束订阅。数据模式会释放其他订阅不再需要的值。 |
+| `constant="verify"` | 记住第一个通过类型检查的原始值。后续变化或消失报错；对象忽略键顺序，数组按顺序比较。数值按 binary64 比较，与 Node 一致；交付的值保留 Python 原有精度。不能与 `take="first"` 同用。 |
+| `map(value, ctx)` / `on_value(value, ctx)` | 可选的 `map` 在类型和常量检查后运行；`on_value` 接收它的结果，无 `map` 时接收原值。每个订阅收到自己的容器快照。 |
+| `on_missing(ctx)` / `on_error(error)` | 可选。`on_error` 正常返回后，选择器可继续同相其他订阅；可处理 `type`、`constant`、`handler` 错误。未处理的错误或 `on_error` 自身失败均会关闭选择器。线错误直接抛出。 |
+
+回调须同步，不能返回可等待对象，也不能重入选择器。线语法错误用 `XaiopSyntaxError`；`XaiopSelectorError.code` 区分 `unsupported-operator`、`utf8`、`type`、`constant`、`handler`、`busy` 和 `closed`。订阅错误带 `path`、`phase` 和 `line`；回调或 UTF-8 的原始异常可从 `cause` 取得。流错误会关闭选择器，已交付的结果仍有效；非法 UTF-8 所在解码块的有效前缀不会交付。
+
+**数据模式算子范围：** `>`、`-`、`>name`、`>name-`、`>a>b`、`<`、`<name`、`.`、`#…`、`key:value`、`:value`，以及仅使用普通键段的 `@path`。`@path` 可以进入具名数组并继续追加。带类型的 `@` 路径段、选择、广播、删除、插入、移动、复制、改名和元素地址均要求 `"all"`。`%a:1` 等带冒号的写入仍属于 Content。遇到范围外算子直接报错，不会自动切换模式。
+
+**性能边界：** `"all"` 保留完整的活树，只为订阅路径生成快照。`"data"` 维护游标、普通 `@` 所需的具名容器形状，以及数组的原始下标；未订阅值只做行界、UTF-8 和转义等必要扫描，不转换、不累积整条正文，也不存储未订阅的数组元素树。订阅整树或大子树需要相应的存储和快照开销。
 
 ---
 
@@ -1037,6 +1082,7 @@ engine.set_compat_forced_root(False)  # 模式关闭时返回 False
 | --- | --- |
 | `XaiopSyntaxError` | 非法线文；可选 `.line`。严格：立即失败。Compat：恢复失败或错误变化时仍抛 |
 | `XaiopByteError` | 字节扫描失败。`.code` 为 `syntax` / `utf8` / `address-operator` / `closed` / `no-tree` |
+| `XaiopSelectorError` | 相位选择失败；错误码和上下文见 [§3.5](#xaiopselector) |
 | `XaiopEncodeError` | 非法 encode 输入 / 选项 / 拒绝的键；可选 `.path`（例如 `$.meta.name`） |
 | `XaiopTypeError` | 类型注册表 / 冻结 / schema 检查失败；可选 `.path` / `.expected` / `.actual` / `.polarity` |
 | `XaiopControlError` | 未知 / 畸形控制帧（默认软处理；见 §7.6） |

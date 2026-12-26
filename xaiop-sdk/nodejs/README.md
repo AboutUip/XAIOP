@@ -37,6 +37,8 @@ const frag = await engine.get(fragId);
 console.log(frag instanceof XaiopFragment); // true
 ```
 
+The SDK in this tree also offers [`XaiopSelector`](https://github.com/AboutUip/XAIOP/blob/main/docs/sdk/nodejs/API.md#xaiopselector) for phase subscriptions. Register paths before feeding the stream and opt into `operators: "data"` to skip conversion and storage of unselected payload in construction-only streams.
+
 Full surface (stream · WS · types · Control Root · …): [docs/sdk/nodejs/API.md](https://github.com/AboutUip/XAIOP/blob/main/docs/sdk/nodejs/API.md).
 
 ## License

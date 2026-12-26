@@ -4,7 +4,7 @@
 
 官方产品端口：**0.19.0** · 协议 **0.8.0** Frozen。对等矩阵：[ALIGNMENT.zh-CN.md](ALIGNMENT.zh-CN.md) · API：[API.zh-CN.md](API.zh-CN.md)。
 
-**已实现：** 与 Node tip 对齐的产品面（parse · Compat ×8 · encode · merge · engine · stream · WS · control · typeCheck · 拦截 / Annotation Span · `symbolKeys` · 字节扫描 `NewXaiopByteParser`）。**范围外：** browser（同 Java / Python）。
+**已实现：** 与 Node tip 对齐的产品面（parse · Compat ×8 · encode · merge · engine · stream · WS · control · typeCheck · 拦截 / Annotation Span · `symbolKeys` · 字节扫描 `NewXaiopByteParser` · 相位选择订阅 [`XaiopSelector`](API.zh-CN.md#xaiopselector)）。**范围外：** browser（同 Java / Python）。
 
 ## 安装
 
@@ -28,6 +28,7 @@ wire, err := xaiop.Encode(v, xaiop.EncodeOptions{TrailingNewline: true})
 ```bash
 cd xaiop-sdk/go && go test ./...
 cd xaiop-sdk/conformance && npm run golden:go && npm run core-wire
+cd xaiop-sdk/conformance && npm run selector -- go
 ```
 
 | 门禁 | 结果 |

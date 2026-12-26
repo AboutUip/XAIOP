@@ -43,6 +43,7 @@ This document is the **definitive parity matrix** for the Python official port a
 | Engine store (`XaiopEngine`) | ✅ | ✅ | Sync-first |
 | Live parse (`LiveParser`) | ✅ | ✅ | `feed_text` / `feed_line` |
 | Byte scan (`XaiopByteParser` / `XaiopSink`) | ✅ | ✅ | Same event sequences as Node §3.4. `on_cancel` / `on_recover` / `on_event`. Joint fixture `conformance/byte-parse/cases.json` |
+| Phase selection (`XaiopSelector`) | ✅ | ✅ | Both `all` and `data` modes; shared fixture `conformance/selector/cases.json`. See [API §3.5](API.md#xaiopselector) |
 | `&` delete | ✅ | ✅ | Protocol **0.6.0** + cover tombstones |
 | `#` annotation ignore (parse) | ✅ | ✅ | Protocol **0.6.0** |
 | Checkpoint Diff (`.` phase / window-merge) | ✅ | ✅ | Default `mergeChunkWindow=true` |
@@ -77,6 +78,7 @@ Legend: ✅ = present and aligned at observable-semantics level.
 | `encode` / `encodeAsync` | **none** (sync-first; same as no `parse_async`) |
 | `LiveXaiopParser` | `LiveParser` (`feed_text` / `feed_line`) |
 | `XaiopByteParser` / `XaiopSink` | `XaiopByteParser` / `XaiopSink` (`symbol_keys`, `demux_control`; `on_text` / `on_commit`) |
+| `XaiopSelector` | `XaiopSelector` (`symbol_keys`; `on_value` / `on_missing` / `on_error`) |
 | `materializeSnapshot` | `materialize` / `materialize_snapshot` |
 | Annotation Span keep (`undefined`) | `AnnotationSpan.KEEP` |
 | `for await (chunks())` | sync iterator `chunks()` / `chunks_of` |

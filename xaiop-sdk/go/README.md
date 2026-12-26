@@ -4,6 +4,8 @@ Official product Go port (`xaiop` module **0.17.0**, protocol **0.7.0** Frozen).
 
 Guide: [../../docs/sdk/go/README.md](../../docs/sdk/go/README.md) · [ALIGNMENT](../../docs/sdk/go/ALIGNMENT.md) · [API](../../docs/sdk/go/API.md)
 
+The current source includes [`XaiopSelector`](../../docs/sdk/go/API.md#xaiopselector) for phase subscriptions, with an opt-in sparse data mode.
+
 ## Install
 
 Module tag `xaiop-sdk/go/v0.17.0`.

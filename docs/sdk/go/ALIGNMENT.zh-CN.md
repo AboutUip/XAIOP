@@ -40,6 +40,7 @@
 | Merge / inject | ✅ | ✅ | `MergeJSON` · Engine inject |
 | Engine 存储 | ✅ | ✅ | `Engine` sync-first |
 | Live parse | ✅ | ✅ | `LiveParser` |
+| 相位选择订阅（`XaiopSelector`） | ✅ | ✅ | `all` 和 `data`；共享语料 `conformance/selector/cases.json`。见 [API](API.zh-CN.md#xaiopselector) |
 | 字节扫描 | ✅ | ✅ | `NewXaiopByteParser` / `NewXaiopSink`。`OnHooks` 作废/恢复，`OnEvent`。`!` 命中按键名排序 |
 | `&` 删除 / `#` 忽略 | ✅ | ✅ | Cursor 链禁止 · cover 墓碑 |
 | Checkpoint Diff / cover / history | ✅ | ✅ | `xaiop/stream` |

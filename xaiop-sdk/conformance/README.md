@@ -15,6 +15,7 @@ Python ↔ Go **core-wire** (STRICT protocol track, **not** product golden): [`c
 | `../go/cmd/dump-goldens` | Go product NDJSON dump |
 | `compare.mjs` | Deep-equal trees/diffs; byte-equal wire |
 | `core-wire/` | Python ↔ Go STRICT corpus (`cases.json`) + dump/compare |
+| [`selector/cases.json`](selector/cases.json) | Shared phase subscription fixtures. Paths use string keys and numeric indexes; event `index` refers to the 0-based subscription, and `missing: true` is distinct from `value: null`. |
 | `fuzz/` | Mutation fuzz (Node + Java) |
 | `out/` | Generated NDJSON dumps (gitignored) |
 
@@ -35,6 +36,10 @@ Case ids must match across runtimes. Stream cases use `DotCheckpointEngine` with
 `complex` · `stream-phases` (`stream:phases`) · `overwrite-id` · `delete-phases` · `at-array-d2` · `bang-broadcast` · `d1-named-enter` · `locate-equals` · `hash-ignore` · `at-exact`
 
 ## Run locally
+
+### Phase subscription conformance
+
+From `xaiop-sdk/conformance`, run `npm run selector`. The runner builds the Node SDK and checks the shared ordered event expectations in each runtime's tests. Optionally pass a runtime list, e.g. `npm run selector -- node python`. Install each selected SDK's normal test prerequisites first.
 
 ### Node ↔ Java golden
 

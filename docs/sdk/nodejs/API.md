@@ -38,7 +38,7 @@ This repository’s **SDK focus is Node.js**; other-language ports need not matc
 0. [Runtime scope and entrypoints](#0-runtime-scope-and-entrypoints)
 1. [Quick start](#1-quick-start)
 2. [Core concepts](#2-core-concepts)
-3. [Parse API](#3-parse-api) (incl. [§3.4 Byte scan](#34-xaiopbyteparser--xaiopsink))
+3. [Parse API](#3-parse-api) (incl. [§3.4 Byte scan](#34-xaiopbyteparser--xaiopsink) · [§3.5 Selector](#xaiopselector))
 4. [Encode API](#4-encode-api)
 5. [Engine API](#5-engine-api) (incl. [§5.5 Type checking](#55-type-checking-instance))
 6. [Streaming API](#6-streaming-api) (incl. [§6.4 Line intercept](#64-line-intercept-onlineintercept) · [§6.5 Annotation Span](#65-annotation-span-onannotationspan) · phase `meta.seq`)
@@ -355,6 +355,53 @@ sink.finish();
 Phase snapshots stay at `.`. If the transport flushes only whole lines, `content-text` collapses to one delivery at newline. That is the transport. This API does not commit structure early.
 
 `recover` defaults to `"off"`. `"structure"` drops a bad line that is not an enter or exit. A failed enter or `<name` skips forward until a lone `.` or the `<` that returns to the frame from before the error. `"guess"` does not stop on a bad line. It rewrites that line from the error class into a node that can stay. Neither recovery matches strict `parseSync`, and they cannot be combined. While broadcast is active, `structure` does not balance; it drops the line. Guess mode replaces illegal UTF-8 with U+FFFD and continues. Recovery emits `recover` (`action` is `drop`, `skip`, or `rewrite`). If text already streamed for a line that is then abandoned, a `content-cancel` follows.
+
+<a id="xaiopselector"></a>
+
+### 3.5 `XaiopSelector`: phase subscriptions (Node.js)
+
+Register consumer paths before feeding the stream. The selector publishes at each `.` and at `finish()` if there is an unterminated phase.
+
+```js
+import { XaiopSelector } from "@xuan0104/xaiop";
+
+const selector = new XaiopSelector({ operators: "data" });
+selector.subscribe(["meta", "requestId"], {
+  type: "string",
+  take: "first",
+  onValue: (id) => console.log("request:", id),
+});
+selector.subscribe(["profile", "name"], {
+  type: "string",
+  map: (name) => String(name).trim(),
+  onValue: (name, { phase }) => console.log(phase, name),
+  onMissing: () => console.log("name removed"),
+});
+selector.push(">\n>meta\nrequestId:req-1\n.\n@profile\nname:Ada  ");
+selector.finish();
+```
+
+| API | Contract |
+| --- | --- |
+| `new XaiopSelector({ operators?, symbolKeys? })` | `operators: "all"` is the default and executes the full 0.8 operator set. `"data"` opts into a construction subset. `symbolKeys` defaults to false, as in `parseSync`. |
+| `subscribe(path, options)` | Register before the first non-empty `push`. `"1"` is an object key, `1` is an original array index, and `[]` selects the whole document. A container selection gets the complete subtree; a root fragment is exposed as its bindings object. |
+| `push(chunk)` / `finish()` | Synchronous, chainable. Feed either strings throughout or UTF-8 `Uint8Array` chunks throughout (including Node `Buffer`). Supports arbitrary chunk boundaries, an initial BOM, LF, CRLF, and CR. Feed document data after separating any transport frames. |
+
+Later writes win within a phase. Every phase delivers present values in registration order, even when unchanged. `onMissing(context)` fires once when a path that previously passed input validation disappears. A path that was never present does not fire; a real `null` is a value. `finish()` does not duplicate the last dot phase if nothing followed it. `context` carries read-only `path`, 1-based `phase` and `line`, and `boundary: "dot" | "eof"`.
+
+| Subscription option | Behavior and cost |
+| --- | --- |
+| `type` | Optional input check with no coercion. Accepts existing type expressions (e.g. `string`, `int`, `array<object<id:int>>`), `TYPE` values, or a nonempty union array. Also accepts finite `number` and `boolean` (alias for `bool`). `n:42` is a number; `n: 42` is a string. |
+| `take: "first"` | Ends the subscription after its first valid, successfully delivered phase value; defaults to `"all"`. Data mode can release values that no remaining subscription needs and skip their later conversions. Later writes still win within the first phase. |
+| `constant: "verify"` | Remembers the first raw phase value that passes input validation. Later changes or disappearance are errors. Object key order does not matter; array order does. Requires retaining and comparing data; cannot be combined with `take: "first"`. |
+| `map(value, context)` / `onValue(value, context)` | Optional `map` runs after type and constant checks; required `onValue` consumes its result, or the untransformed value when omitted. Container snapshots belong to that subscription; mutations do not affect the document or other subscriptions. |
+| `onMissing(context)` / `onError(error)` | Optional. Handling `type`, `constant`, or `handler` errors in `onError` allows the phase to continue to other subscriptions. Without it, or if it throws, the selector throws and closes. Wire errors bypass subscription `onError`. |
+
+Callbacks must be synchronous and must not reenter the selector. Wire syntax errors use `XaiopSyntaxError`; `XaiopSelectorError.code` distinguishes `unsupported-operator`, `utf8`, `type`, `constant`, `handler`, `busy`, and `closed`. Subscription errors carry `path`, `phase`, and `line`; handler errors carry the original `cause`. Input errors close the selector. Deliveries already made remain valid; a UTF-8 decoding block containing invalid bytes does not deliver the valid prefix in that same block.
+
+**Data operator subset:** `>`, `-`, `>name`, `>name-`, `>a>b`, `<`, `<name`, `.`, `#…`, `key:value`, `:value`, and `@path` with plain key segments. `@path` can enter an existing named array for further appends. Paths with unescaped index or address forms, selection, broadcasts, deletion, insertion, moves, copies, renames, and addressed creation require `"all"`. Colon writes such as `%a:1` are still Content. An out-of-subset operator is rejected; there is no automatic switch to full mode.
+
+**Performance:** `"all"` retains the history needed by arbitrary operators and only snapshots subscribed paths. `"data"` compiles paths ahead of time and tracks the cursor, named container shape, and original array lengths. Unselected payload is scanned and checked for UTF-8 and escape syntax without value conversion, tree writes, or whole-line payload buffering. Sparse subscriptions with large ignored fields benefit most; full-tree subscriptions, complex checks and handlers cost more. See the reproducible [performance benchmark](../../performance.md#node-selector).
 
 ---
 

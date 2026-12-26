@@ -28,6 +28,7 @@ Java packages remain `io.xaiop.*`. Guide: [../../docs/sdk/java/README.md](../../
 | Area | State |
 | --- | --- |
 | Parse / Encode / Merge / Engine / Compat×8 | Done |
+| `XaiopSelector` phase subscriptions | [Strict document selection](../../docs/sdk/java/API.md#35-xaiopselector) |
 | `&` delete · `#` annotation ignore (protocol **0.6.0**) | Done |
 | `DotCheckpointEngine` (cover · history · Diff isolation · `@` Diff · buffer compact) | Done |
 | `XaiopStream` (HTTP / SSE / RAW / WebSocket; cover · history · typeCheck · intercept · Annotation Span · control · `chunks()`) | Done |
@@ -50,6 +51,7 @@ There is no automated Node↔Java golden comparison in CI. See
 | Area | Classes |
 | --- | --- |
 | Core | `ParseTest` · `LiveParseTest` · `XaiopTest` · `CompatTest` · `EncodeTest` · `EncodeRobustTest` · `MergeTest` · `MergeRobustTest` · `EngineTest` · `SymbolKeysTest` |
+| Phase selection | `XaiopSelectorTest` (shared corpus, fragmented input, scarce heap and sparse allocation) |
 | Protocol ops | `BangAtTest` · `AmpDeleteTest` · `HashAnnotationTest` |
 | Checkpoint | `CheckpointTest` · `CheckpointRobustTest` · `HistoryTest` · `CheckpointDiffIsolationTest` · `CheckpointBufferCompactTest` |
 | Stream | `StreamTest` · `StreamHttpTest` · `StreamConsistencyTest` · `StreamAdvancedTest` · `StreamControlTest` |
@@ -72,6 +74,7 @@ Stage timing (same stage names as Node/Python/Go): from [`../timing/`](../timing
 src/main/java/io/xaiop/
   Xaiop.java             facade: parse · encode · merge · checkpoint · stream · ws
   Parse.java             parse / LiveXaiopParser (+ cursorRestoreLines)
+  XaiopSelector.java     phase subscriptions (ALL / DATA)
   Encode.java / Merge.java / XaiopEngine.java / …
   types/                 TYPE · TypeRegistry · TypeFreezeSession · XaiopTypeError
   control/               ControlDemux · ControlPlaneHost · ResumeWireLog · …

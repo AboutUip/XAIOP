@@ -586,8 +586,7 @@ func (p *parser) renameLine(line string) error {
 	if _, exists := obj[newName]; exists {
 		return p.syntax("rename target exists: " + strconv.Quote(newName))
 	}
-	delete(obj, oldName)
-	obj[newName] = val
+	p.renameObjectKey(obj, oldName, newName, val)
 	p.retargetViaKey(obj, oldName, newName)
 	return nil
 }
@@ -1261,19 +1260,19 @@ func (p *parser) planDest(segs []typedSeg, src sourceRef, copy bool) (*movePlan,
 func (p *parser) commitMove(src sourceRef, plan *movePlan, copy bool) {
 	value := src.value
 	if copy {
-		value = cloneValue(src.value)
+		value = p.cloneForCopy(src.value)
 	}
 	value = publishArray(value)
 	if !copy {
 		if src.via.mode == "key" {
-			delete(src.via.obj, src.via.key)
+			p.removeObjectKey(src.via.obj, src.via.key)
 		} else if src.via.arr != nil {
 			p.removeElem(src.via.arr, src.via.index)
 			src.via.hold.save()
 		}
 	}
 	for _, c := range plan.creates {
-		c.parent[c.key] = c.value
+		p.writeObjectKey(c.parent, c.key, c.value)
 	}
 	landed := plan.index
 	if !copy && plan.same && src.via.arr != nil {
@@ -1292,7 +1291,7 @@ func (p *parser) commitMove(src sourceRef, plan *movePlan, copy bool) {
 		}
 	}
 	if plan.mode == "key" {
-		plan.finalObj[plan.key] = value
+		p.writeObjectKey(plan.finalObj, plan.key, value)
 		if jsonKindOf(value) == kindScalar {
 			p.stack = append([]frame(nil), plan.trail...)
 		} else {
@@ -1319,7 +1318,7 @@ func (p *parser) exactTyped(segs []typedSeg) error {
 			p.docKind = docObject
 			p.fragmentEntries = nil
 		case "set":
-			e.obj[e.key] = e.value
+			p.writeObjectKey(e.obj, e.key, e.value)
 		}
 	}
 	p.broadcastStacks = nil
@@ -1545,7 +1544,7 @@ func (p *parser) fuzzyTyped(node any, nk nodeKind, segs []typedSeg, trail []fram
 			}
 		}
 	}
-	for _, k := range sortedMapKeys(obj) {
+	for _, k := range p.objectKeys(obj) {
 		child := obj[k]
 		ck := jsonKindOf(child)
 		if ck != kindObject && ck != kindArray {
@@ -1638,7 +1637,7 @@ func (p *parser) collectTyped(node any, nk nodeKind, segs []typedSeg, out *[][]f
 		if _, exists := obj[startKey]; exists {
 			if hit := p.tryExactTyped(fr, trail, segs); hit != nil {
 				*out = append(*out, hit)
-				for _, k := range sortedMapKeys(obj) {
+				for _, k := range p.objectKeys(obj) {
 					if k == startKey {
 						continue
 					}
@@ -1653,7 +1652,7 @@ func (p *parser) collectTyped(node any, nk nodeKind, segs []typedSeg, out *[][]f
 			}
 		}
 	}
-	for _, k := range sortedMapKeys(obj) {
+	for _, k := range p.objectKeys(obj) {
 		child := obj[k]
 		ck := jsonKindOf(child)
 		if ck == kindScalar {
@@ -1957,10 +1956,14 @@ func (p *parser) applyDeletePlans(plans []delPlan) {
 	})
 	for _, plan := range dels {
 		if plan.op == "delKey" {
-			delete(plan.obj, plan.key)
+			p.forgetObjectOrder(plan.obj[plan.key])
+			p.removeObjectKey(plan.obj, plan.key)
 			continue
 		}
-		p.removeElem(plan.arr, plan.index)
+		if plan.index >= 0 && plan.index < len(*plan.arr) {
+			p.forgetObjectOrder((*plan.arr)[plan.index])
+			p.removeElem(plan.arr, plan.index)
+		}
 		plan.hold.save()
 	}
 }

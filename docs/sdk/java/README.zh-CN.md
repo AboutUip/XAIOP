@@ -28,6 +28,7 @@
 | --- | --- |
 | `Parse` / `Parse.LiveXaiopParser` / `XaiopFragment` | 已完成 |
 | `XaiopByteParser` / `XaiopByteParser.Sink` | 已完成 |
+| `XaiopSelector` 按相位订阅 | [全量算子或稀疏数据模式](API.zh-CN.md#35-xaiopselector) |
 | `CompatPolicy`（8 项修复，可逐项开关） | 已完成 |
 | `Encode`（全部 `dotPolicy` 模式，含路径数组） | 已完成 |
 | `Merge` / inject（`overwrite` / `keep`） | 已完成 |

@@ -64,6 +64,21 @@ npm run bench:go:json-gate
 
 **约束（后续仍适用）：** 零新依赖；产品树类型不变；不动 Compat×8 / WS 深逻辑。
 
+<a id="node-selector"></a>
+
+### Node.js 选择订阅器
+
+从仓库根目录运行；使用本地编译的 SDK，避免测到已安装的其他版本：
+
+```bash
+npm --prefix xaiop-sdk/nodejs run build:ts
+node xaiop-sdk/timing/node/selector.mjs
+```
+
+`all` 和 `data` 使用相同的 UTF-8 分片、相位、订阅和回调。语料覆盖稀疏订阅（长转义正文、短正文）、结构行密集的稀疏数组（只订阅最后一项），以及单相或跨相的整数组订阅。脚本报告九次运行的吞吐与首值延迟中位数。内存另外测量：每次 `push` 返回后采样 JS heap，末次 `push` 之后、`finish()` 之前强制 GC 测保留堆，均相对解析前。采样峰值不是瞬时峰值或 RSS；密集订阅的保留堆可能高于全量模式。可传 `--baseline <旧构建的 dist/core/index.js>` 让脚本用同一组输入增加旧版 `data` 对照。这个基准不与 `JSON.parse` 作门槛比较。
+
+测试还在 `--max-old-space-size=40` 的独立进程中验证：数据模式能逐块接收三条各约 80 MiB 的无关正文、已经结束订阅的正文和注解行。此测试锁的是不累积整行的行为，不是吞吐门槛。
+
 ---
 
 ## 2. LLM 指标（已封存）

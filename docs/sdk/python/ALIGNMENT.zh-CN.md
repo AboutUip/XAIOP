@@ -42,6 +42,7 @@
 | Merge / inject | ✅ | ✅ | 仅离线 |
 | `XaiopEngine` | ✅ | ✅ | sync-first |
 | Live parse | ✅ | ✅ | `LiveParser` |
+| 相位选择订阅（`XaiopSelector`） | ✅ | ✅ | `all` 和 `data`；共享语料 `conformance/selector/cases.json`。见 [API §3.5](API.zh-CN.md#xaiopselector) |
 | `&` 删除 | ✅ | ✅ | + cover 墓碑 Diff |
 | `#` 注解忽略 | ✅ | ✅ | |
 | Checkpoint Diff | ✅ | ✅ | 默认 window-merge |
@@ -69,6 +70,7 @@
 | `encode` / `encodeAsync` | **无**（同步优先；与没有 `parse_async` 相同） |
 | `LiveXaiopParser` | `LiveParser` |
 | `XaiopByteParser` / `XaiopSink` | `XaiopByteParser` / `XaiopSink`（`symbol_keys`、`demux_control`、`recover`；`on_text` / `on_commit` / `on_cancel` / `on_recover` / `on_event`） |
+| `XaiopSelector` | `XaiopSelector`（`symbol_keys`；`on_value` / `on_missing` / `on_error`） |
 | Annotation Span keep（`undefined`） | `AnnotationSpan.KEEP` |
 | `for await (chunks())` | 同步迭代 `chunks()` |
 | `jumpTo` / `viewRange` / `getAfter` | `jump_to` / `view_range` / `get_after` |
